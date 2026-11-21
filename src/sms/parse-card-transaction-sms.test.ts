@@ -49,6 +49,43 @@ describe('parseCardTransactionSms', () => {
     expect(parseCardTransactionSms(sms)?.referenceNo).toBe('xxxx');
   });
 
+  describe('"Your POS PURCHASE from ***card" format', () => {
+    const POS_SAMPLE =
+      'Your POS PURCHASE from ***7959 for 245.00 MVR at EYDIA, MV on 17.08.26 11:57 was processed successfully. Approval Code: xxx';
+
+    it('parses the real sample message', () => {
+      expect(parseCardTransactionSms(POS_SAMPLE)).toEqual({
+        cardLast4: '7959',
+        occurredAt: '2026-08-17T11:57:00+05:00',
+        currency: 'MVR',
+        amountMinor: 24500,
+        merchant: 'EYDIA',
+        merchantCountry: 'MV',
+        transactionType: 'POS PURCHASE',
+        status: 'processed',
+        approvalCode: 'xxx',
+      });
+    });
+
+    it('splits only the trailing country code off merchants that contain commas', () => {
+      const sms = POS_SAMPLE.replace('EYDIA, MV', 'FOO, BAR PVT LTD, MV');
+      expect(parseCardTransactionSms(sms)).toMatchObject({
+        merchant: 'FOO, BAR PVT LTD',
+        merchantCountry: 'MV',
+      });
+    });
+
+    it('accepts merchants without a country code', () => {
+      const sms = POS_SAMPLE.replace('EYDIA, MV', 'EYDIA');
+      expect(parseCardTransactionSms(sms)).toMatchObject({ merchant: 'EYDIA' });
+      expect(parseCardTransactionSms(sms)?.merchantCountry).toBeUndefined();
+    });
+
+    it('accepts a trailing period after the approval code', () => {
+      expect(parseCardTransactionSms(`${POS_SAMPLE}.`)?.approvalCode).toBe('xxx');
+    });
+  });
+
   it('returns null for messages in other formats', () => {
     expect(parseCardTransactionSms('Your OTP is 123456')).toBeNull();
   });
