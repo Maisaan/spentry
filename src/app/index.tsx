@@ -1,17 +1,32 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, Text } from 'react-native';
 
-export default function Index() {
+import { TransactionRow } from '@/components/transaction-row';
+import { useTransactions } from '@/db/use-transactions';
+
+export default function TransactionsScreen() {
+  const { transactions, unrecognizedCount } = useTransactions();
+
   return (
-    <View style={styles.container}>
-      <Text>Spentry</Text>
-    </View>
+    <FlatList
+      data={transactions}
+      keyExtractor={(transaction) => String(transaction.id)}
+      renderItem={({ item }) => <TransactionRow transaction={item} />}
+      contentInsetAdjustmentBehavior="automatic"
+      ListHeaderComponent={
+        unrecognizedCount > 0 ? (
+          <Text style={styles.notice}>{unrecognizedCount} SMS not recognized yet</Text>
+        ) : undefined
+      }
+      ListEmptyComponent={
+        <Text style={styles.empty}>
+          No transactions yet. They appear here after your bank SMS automation runs.
+        </Text>
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  notice: { padding: 16, color: '#a15c00' },
+  empty: { padding: 32, textAlign: 'center', color: '#666' },
 });
