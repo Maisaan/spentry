@@ -6,8 +6,9 @@ const SAMPLE =
   'Transaction from 2207 on 21/11/26 at 19:00:21 for MVR300.00 at STOCKMAN was processed. Reference No:xxxx, Approval Code:xxx.';
 
 describe('parseCardTransactionSms', () => {
-  it('parses the real sample message', () => {
+  it('parses the real BML sample message', () => {
     expect(parseCardTransactionSms(SAMPLE)).toEqual({
+      bank: 'BML',
       cardLast4: '2207',
       occurredAt: '2026-11-21T19:00:21+05:00',
       currency: 'MVR',
@@ -19,10 +20,11 @@ describe('parseCardTransactionSms', () => {
     });
   });
 
-  it('parses a real foreign-currency message with a space-padded merchant', () => {
+  it('parses a real BML foreign-currency message with a space-padded merchant', () => {
     const sms =
       'Transaction from 2207 on 06/11/26 at 09:36:00 for USD17.99 at Netflix.com               was processed. Reference No:xxx, Approval Code:xx.';
     expect(parseCardTransactionSms(sms)).toEqual({
+      bank: 'BML',
       cardLast4: '2207',
       occurredAt: '2026-11-06T09:36:00+05:00',
       currency: 'USD',
@@ -49,12 +51,13 @@ describe('parseCardTransactionSms', () => {
     expect(parseCardTransactionSms(sms)?.referenceNo).toBe('xxxx');
   });
 
-  describe('"Your POS PURCHASE from ***card" format', () => {
+  describe('MIB', () => {
     const POS_SAMPLE =
       'Your POS PURCHASE from ***7959 for 245.00 MVR at EYDIA, MV on 17.08.26 11:57 was processed successfully. Approval Code: xxx';
 
     it('parses the real sample message', () => {
       expect(parseCardTransactionSms(POS_SAMPLE)).toEqual({
+        bank: 'MIB',
         cardLast4: '7959',
         occurredAt: '2026-08-17T11:57:00+05:00',
         currency: 'MVR',
