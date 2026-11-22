@@ -36,10 +36,13 @@ enum BankSmsInboxStore {
   }
 
   private static func directory() throws -> URL {
-    let inbox = try FileManager.default
+    var inbox = try FileManager.default
       .url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
       .appendingPathComponent("BankSmsInbox", isDirectory: true)
-    try FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
+    if !FileManager.default.fileExists(atPath: inbox.path) {
+      try FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
+      try inbox.excludeFromBackup()
+    }
     return inbox
   }
 }

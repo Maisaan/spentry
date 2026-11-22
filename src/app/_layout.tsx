@@ -5,9 +5,12 @@ import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native'
 import { colors } from '@/constants/colors';
 import { migrateDatabase } from '@/db/database';
 import { reparseUnrecognizedSms } from '@/db/sms-store';
+import { excludeDirectoryFromBackup } from '@/native/backup-exclusion';
 import { BankSmsInboxProvider } from '@/sms/bank-sms-inbox-provider';
 
 async function prepareDatabase(db: SQLiteDatabase) {
+  // Bank SMS stay on this device only: no iCloud or computer backups. Covers the WAL sidecars too.
+  await excludeDirectoryFromBackup(db.databasePath.slice(0, db.databasePath.lastIndexOf('/')));
   await migrateDatabase(db);
   await reparseUnrecognizedSms(db);
 }

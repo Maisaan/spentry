@@ -42,7 +42,8 @@
       "reactCompiler": true,
       "inlineModules": {
         "watchedDirectories": [
-          "app-intents"
+          "app-intents",
+          "native"
         ]
       }
     }
