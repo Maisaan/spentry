@@ -30,6 +30,16 @@ describe('parseCardTransactionSms', () => {
       });
     });
 
+    it('parses a real message with an ungrouped four-digit amount', () => {
+      const sms =
+        'Transaction from 2207 on 21/11/26 at 18:13:28 for MVR1367.00 at SUPERMART was processed. Reference No:xxxxxx, Approval Code:xxxxx.';
+      expect(parseCardTransactionSms(sms)).toMatchObject({
+        occurredAt: '2026-11-21T18:13:28+05:00',
+        amountMinor: 136700,
+        merchant: 'SUPERMART',
+      });
+    });
+
     it('keeps multi-word merchants, even ones containing "was"', () => {
       const sms = SAMPLE.replace('STOCKMAN', 'WAS MART MALE');
       expect(parseCardTransactionSms(sms)?.merchant).toBe('WAS MART MALE');
