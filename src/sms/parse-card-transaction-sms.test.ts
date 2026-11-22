@@ -76,6 +76,17 @@ describe('parseCardTransactionSms', () => {
       });
     });
 
+    it('parses a real message with an ungrouped four-digit amount and a numbered merchant', () => {
+      const sms =
+        'Your POS PURCHASE from ***7959 for 1476.01 MVR at ADK PHARMACY 19, MV on 13.08.25 10:23 was processed successfully. Approval Code: xxxx';
+      expect(parseCardTransactionSms(sms)).toMatchObject({
+        occurredAt: '2025-08-13T10:23:00+05:00',
+        amountMinor: 147601,
+        merchant: 'ADK PHARMACY 19',
+        merchantCountry: 'MV',
+      });
+    });
+
     it('splits only the trailing country code off merchants that contain commas', () => {
       const sms = SAMPLE.replace('EYDIA, MV', 'FOO, BAR PVT LTD, MV');
       expect(parseCardTransactionSms(sms)).toMatchObject({
