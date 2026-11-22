@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { colors } from '@/constants/colors';
 import type { StoredTransaction } from '@/db/sms-store';
 
 const amountFormat = new Intl.NumberFormat('en', {
@@ -37,10 +38,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#ccc',
+    borderBottomColor: colors.separator,
   },
   details: { flex: 1, gap: 2 },
-  merchant: { fontSize: 16, fontWeight: '600' },
-  meta: { fontSize: 13, color: '#666' },
-  amount: { fontSize: 16, fontVariant: ['tabular-nums'] },
+  merchant: { fontSize: 16, fontWeight: '600', color: colors.label },
+  meta: { fontSize: 13, color: colors.secondaryLabel },
+  amount: { fontSize: 16, fontVariant: ['tabular-nums'], color: colors.label },
 });

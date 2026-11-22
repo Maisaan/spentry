@@ -1,10 +1,23 @@
-import { FlatList, StyleSheet, Text } from 'react-native';
+import { Link } from 'expo-router';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { TransactionRow } from '@/components/transaction-row';
-import { useTransactions } from '@/db/use-transactions';
+import { colors } from '@/constants/colors';
+import { loadTransactionsOverview } from '@/db/sms-store';
+import { useDatabaseQuery } from '@/db/use-database-query';
+import { useBankSmsInboxProblem } from '@/sms/bank-sms-inbox-provider';
 
 export default function TransactionsScreen() {
-  const { transactions, unrecognizedCount } = useTransactions();
+  const overview = useDatabaseQuery(loadTransactionsOverview);
+  const inboxProblem = useBankSmsInboxProblem();
+
+  if (overview.status === 'loading') return null;
+
+  if (overview.status === 'error') {
+    return <Text style={[styles.message, styles.error]}>Couldn&apos;t load transactions: {overview.message}</Text>;
+  }
+
+  const { transactions, unrecognizedCount } = overview.data;
 
   return (
     <FlatList
@@ -13,12 +26,17 @@ export default function TransactionsScreen() {
       renderItem={({ item }) => <TransactionRow transaction={item} />}
       contentInsetAdjustmentBehavior="automatic"
       ListHeaderComponent={
-        unrecognizedCount > 0 ? (
-          <Text style={styles.notice}>{unrecognizedCount} SMS not recognized yet</Text>
-        ) : undefined
+        <View>
+          {inboxProblem && <Text style={[styles.notice, styles.error]}>{inboxProblem}</Text>}
+          {unrecognizedCount > 0 && (
+            <Link href="/unrecognized" style={[styles.notice, styles.warning]}>
+              {unrecognizedCount} SMS not recognized. Review ›
+            </Link>
+          )}
+        </View>
       }
       ListEmptyComponent={
-        <Text style={styles.empty}>
+        <Text style={styles.message}>
           No transactions yet. They appear here after your bank SMS automation runs.
         </Text>
       }
@@ -27,6 +45,8 @@ export default function TransactionsScreen() {
 }
 
 const styles = StyleSheet.create({
-  notice: { padding: 16, color: '#a15c00' },
-  empty: { padding: 32, textAlign: 'center', color: '#666' },
+  notice: { paddingHorizontal: 16, paddingVertical: 12, fontSize: 15 },
+  warning: { color: colors.warning },
+  error: { color: colors.destructive },
+  message: { padding: 32, textAlign: 'center', color: colors.secondaryLabel },
 });

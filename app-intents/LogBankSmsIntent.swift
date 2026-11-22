@@ -10,12 +10,15 @@ struct LogBankSmsIntent: AppIntent {
   @Parameter(title: "Message")
   var message: String
 
+  static var parameterSummary: some ParameterSummary {
+    Summary("Log bank SMS \(\.$message)")
+  }
+
   @MainActor
   func perform() async throws -> some IntentResult {
-    await AppIntentDispatcher.shared.dispatch(
-      name: "logBankSms",
-      params: ["message": .string(message)]
-    )
+    try BankSmsInboxStore.append(message: message)
+    // Carries no SMS data: it only wakes a running JS consumer to drain the inbox.
+    await AppIntentDispatcher.shared.dispatch(name: "bankSmsInboxChanged")
     return .result()
   }
 }

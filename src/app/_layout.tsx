@@ -1,9 +1,11 @@
-import { Stack } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type ErrorBoundaryProps } from 'expo-router';
 import { SQLiteProvider, type SQLiteDatabase } from 'expo-sqlite';
+import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 
+import { colors } from '@/constants/colors';
 import { migrateDatabase } from '@/db/database';
 import { reparseUnrecognizedSms } from '@/db/sms-store';
-import { BankSmsIntentHandler } from '@/sms/bank-sms-intent-handler';
+import { BankSmsInboxProvider } from '@/sms/bank-sms-inbox-provider';
 
 async function prepareDatabase(db: SQLiteDatabase) {
   await migrateDatabase(db);
@@ -11,15 +13,43 @@ async function prepareDatabase(db: SQLiteDatabase) {
 }
 
 export default function RootLayout() {
+  const colorScheme = useColorScheme();
+
   return (
-    <SQLiteProvider
-      databaseName="spentry.db"
-      onInit={prepareDatabase}
-      options={{ enableChangeListener: true }}>
-      <BankSmsIntentHandler />
-      <Stack>
-        <Stack.Screen name="index" options={{ title: 'Transactions' }} />
-      </Stack>
-    </SQLiteProvider>
+    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+      <SQLiteProvider databaseName="spentry.db" onInit={prepareDatabase}>
+        <BankSmsInboxProvider>
+          <Stack>
+            <Stack.Screen name="index" options={{ title: 'Transactions' }} />
+            <Stack.Screen name="unrecognized" options={{ title: 'Unrecognized SMS' }} />
+          </Stack>
+        </BankSmsInboxProvider>
+      </SQLiteProvider>
+    </ThemeProvider>
   );
 }
+
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return (
+    <View style={styles.errorScreen}>
+      <Text style={styles.errorTitle}>Spentry couldn&apos;t start</Text>
+      <Text style={styles.errorMessage}>{error.message}</Text>
+      <Pressable onPress={retry} accessibilityRole="button">
+        <Text style={styles.retry}>Try again</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  errorScreen: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: 32,
+    gap: 12,
+    backgroundColor: colors.background,
+  },
+  errorTitle: { fontSize: 20, fontWeight: '600', color: colors.label },
+  errorMessage: { fontSize: 15, color: colors.secondaryLabel },
+  retry: { fontSize: 17, color: colors.tint },
+});
