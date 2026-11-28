@@ -176,7 +176,10 @@ function EditForm({ transaction, onDone }: { transaction: TransactionDetail; onD
         </View>
       </View>
       <Text style={styles.footnote}>
-        To change the currency, type it before the amount, like “USD 20”. The original SMS stays as the bank sent it.
+        {transaction.kind === 'card'
+          ? `A new name applies to every purchase the bank calls “${transaction.merchantInSms}”, including future ones. `
+          : ''}
+        To change the currency, type it before the amount, like “USD 20”.
       </Text>
     </View>
   );

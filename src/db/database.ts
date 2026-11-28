@@ -65,6 +65,12 @@ const MIGRATIONS = [
   ALTER TABLE transactions_v2 RENAME TO transactions;
   CREATE INDEX transactions_occurred_at ON transactions (occurred_at DESC, id DESC);
   `,
+  `
+  CREATE TABLE merchant_names (
+    merchant_in_sms TEXT PRIMARY KEY,
+    display_name TEXT NOT NULL
+  );
+  `,
 ];
 
 export async function migrateDatabase(db: Database): Promise<void> {

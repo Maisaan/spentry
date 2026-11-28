@@ -6,7 +6,8 @@ import type { TransferDetails } from '@/transactions/transfer-reply';
 
 import { writeTransaction, type Database, type SqlParam } from './database';
 
-export type StoredCardTransaction = CardTransaction & { id: number; kind: 'card' };
+/** `merchant` is the name to show (yours, if you renamed it); `merchantInSms` is how the bank wrote it. */
+export type StoredCardTransaction = CardTransaction & { id: number; kind: 'card'; merchantInSms: string };
 /** `merchant` holds whoever received the transfer. */
 export type StoredTransfer = Pick<CardTransaction, 'bank' | 'occurredAt' | 'currency' | 'amountMinor' | 'merchant'> & {
   id: number;
@@ -102,16 +103,36 @@ export async function logTransfer(db: Database, smsId: number, transfer: Transfe
 
 export type TransactionEdit = Pick<StoredTransaction, 'merchant' | 'currency' | 'amountMinor'>;
 
-/** The original SMS is kept untouched, so the bank's version stays visible next to the edit. */
+/**
+ * A card purchase's new name renames that merchant everywhere, including future SMS;
+ * a transfer's name and any amount change apply to that one transaction.
+ */
 export async function editTransaction(db: Database, transactionId: number, edit: TransactionEdit): Promise<void> {
   await writeTransaction(db, async () => {
+    const row = await db.getFirstAsync<{ kind: StoredTransaction['kind']; merchant: string }>(
+      'SELECT kind, merchant FROM transactions WHERE id = ?',
+      transactionId,
+    );
+    if (!row) throw new Error('That transaction no longer exists.');
+
     await db.runAsync(
-      'UPDATE transactions SET merchant = ?, currency = ?, amount_minor = ? WHERE id = ?',
-      edit.merchant,
+      'UPDATE transactions SET currency = ?, amount_minor = ? WHERE id = ?',
       edit.currency,
       edit.amountMinor,
       transactionId,
     );
+    if (row.kind === 'transfer') {
+      await db.runAsync('UPDATE transactions SET merchant = ? WHERE id = ?', edit.merchant, transactionId);
+    } else if (edit.merchant === row.merchant) {
+      await db.runAsync('DELETE FROM merchant_names WHERE merchant_in_sms = ?', row.merchant);
+    } else {
+      await db.runAsync(
+        `INSERT INTO merchant_names (merchant_in_sms, display_name) VALUES (?, ?)
+         ON CONFLICT (merchant_in_sms) DO UPDATE SET display_name = excluded.display_name`,
+        row.merchant,
+        edit.merchant,
+      );
+    }
   });
 }
 
@@ -161,7 +182,7 @@ export async function loadTransactionsOverview(
 export async function getTransactionDetail(db: Database, transactionId: number): Promise<TransactionDetail | null> {
   const row = await db.getFirstAsync<TransactionRow & { sms_body: string }>(
     `SELECT ${TRANSACTION_COLUMNS}, s.body AS sms_body
-     FROM transactions t JOIN sms_messages s ON s.id = t.sms_id
+     FROM ${TRANSACTIONS_WITH_NAMES} JOIN sms_messages s ON s.id = t.sms_id
      WHERE t.id = ?`,
     transactionId,
   );
@@ -175,7 +196,11 @@ export async function listUnrecognizedSms(db: Database): Promise<UnrecognizedSms
   return rows.map((sms) => ({ ...sms, possibleTransferBank: possibleTransferBank(sms.body) }));
 }
 
-const TRANSACTION_COLUMNS = `t.id, t.kind, t.bank, t.card_last4, t.occurred_at, t.currency, t.amount_minor, t.merchant,
+const TRANSACTIONS_WITH_NAMES = `transactions t
+  LEFT JOIN merchant_names n ON t.kind = 'card' AND n.merchant_in_sms = t.merchant`;
+
+const TRANSACTION_COLUMNS = `t.id, t.kind, t.bank, t.card_last4, t.occurred_at, t.currency, t.amount_minor,
+  COALESCE(n.display_name, t.merchant) AS merchant, t.merchant AS merchant_in_sms,
   t.merchant_country, t.reference_no, t.approval_code`;
 
 export async function listTransactions(
@@ -195,13 +220,14 @@ export async function listTransactions(
   }
   const searchText = search?.trim();
   if (searchText) {
-    conditions.push("t.merchant LIKE ? ESCAPE '\\'");
-    params.push(`%${searchText.replace(/[\\%_]/g, '\\$&')}%`);
+    const pattern = `%${searchText.replace(/[\\%_]/g, '\\$&')}%`;
+    conditions.push("(t.merchant LIKE ? ESCAPE '\\' OR n.display_name LIKE ? ESCAPE '\\')");
+    params.push(pattern, pattern);
   }
 
   const rows = await db.getAllAsync<TransactionRow>(
     `SELECT ${TRANSACTION_COLUMNS}
-     FROM transactions t
+     FROM ${TRANSACTIONS_WITH_NAMES}
      ${conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''}
      ORDER BY t.occurred_at DESC, t.id DESC`,
     ...params,
@@ -237,6 +263,7 @@ type TransactionRow = {
   currency: string;
   amount_minor: number;
   merchant: string;
+  merchant_in_sms: string;
   merchant_country: string | null;
   reference_no: string | null;
   approval_code: string | null;
@@ -258,6 +285,7 @@ function toStoredTransaction(row: TransactionRow): StoredTransaction {
   return {
     ...shared,
     kind: 'card',
+    merchantInSms: row.merchant_in_sms,
     cardLast4: row.card_last4,
     merchantCountry: row.merchant_country ?? undefined,
     referenceNo: row.reference_no ?? undefined,

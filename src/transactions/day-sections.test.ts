@@ -13,6 +13,7 @@ const transaction = (id: number, occurredAt: string, currency: string, amountMin
   currency,
   amountMinor,
   merchant: `SHOP ${id}`,
+  merchantInSms: `SHOP ${id}`,
   approvalCode: 'x',
 });
 

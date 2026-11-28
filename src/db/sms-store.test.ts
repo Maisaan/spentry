@@ -201,6 +201,59 @@ describe('sms store', () => {
     });
   });
 
+  describe('merchant names', () => {
+    const SECOND_STOCKMAN = BML_SMS.replace('19:00:21', '20:00:00').replace('MVR300.00', 'MVR50.00');
+
+    it('renames a merchant on past and future purchases, and finds it by either name', async () => {
+      await ingestSms(db, BML_SMS, RECEIVED_AT);
+      const [first] = await listTransactions(db);
+
+      await editTransaction(db, first.id, { merchant: 'Stockman', currency: 'MVR', amountMinor: 30000 });
+      await ingestSms(db, SECOND_STOCKMAN, RECEIVED_AT);
+
+      const purchases = await listTransactions(db);
+      expect(purchases.map((t) => [t.merchant, t.amountMinor])).toEqual([
+        ['Stockman', 5000],
+        ['Stockman', 30000],
+      ]);
+      expect(purchases[0]).toMatchObject({ merchantInSms: 'STOCKMAN' });
+      expect(await listTransactions(db, { search: 'stockm' })).toHaveLength(2);
+      expect(await listTransactions(db, { search: 'Stockman' })).toHaveLength(2);
+    });
+
+    it('changes an amount on one purchase only', async () => {
+      await ingestSms(db, BML_SMS, RECEIVED_AT);
+      await ingestSms(db, SECOND_STOCKMAN, RECEIVED_AT);
+      const [latest] = await listTransactions(db);
+
+      await editTransaction(db, latest.id, { merchant: 'STOCKMAN', currency: 'MVR', amountMinor: 6000 });
+
+      expect((await listTransactions(db)).map((t) => t.amountMinor)).toEqual([6000, 30000]);
+    });
+
+    it('goes back to the bank’s name when renamed to it', async () => {
+      await ingestSms(db, BML_SMS, RECEIVED_AT);
+      const [purchase] = await listTransactions(db);
+
+      await editTransaction(db, purchase.id, { merchant: 'Stockman', currency: 'MVR', amountMinor: 30000 });
+      await editTransaction(db, purchase.id, { merchant: 'STOCKMAN', currency: 'MVR', amountMinor: 30000 });
+
+      expect(await db.getAllAsync('SELECT * FROM merchant_names')).toEqual([]);
+    });
+
+    it('renames a transfer on its own', async () => {
+      await ingestSms(db, 'BML Internet Banking: Your One Time Password is 566302. Do not share your OTP.', RECEIVED_AT);
+      await ingestSms(db, 'BML Internet Banking: Your One Time Password is 777777. Do not share your OTP.', RECEIVED_AT);
+      const otps = await listUnrecognizedSms(db);
+      for (const otp of otps) await logTransfer(db, otp.id, { recipient: 'Ali', currency: 'MVR', amountMinor: 100 });
+      const [transfer] = await listTransactions(db);
+
+      await editTransaction(db, transfer.id, { merchant: 'Ali Mohamed', currency: 'MVR', amountMinor: 100 });
+
+      expect((await listTransactions(db)).map((t) => t.merchant).sort()).toEqual(['Ali', 'Ali Mohamed']);
+    });
+  });
+
   it('deletes a transaction for good, so reparsing does not bring it back', async () => {
     await ingestSms(db, BML_SMS, RECEIVED_AT);
     const [stored] = await listTransactions(db);
@@ -255,6 +308,7 @@ describe('sms store', () => {
         currency: 'MVR',
         amountMinor: 30000,
         merchant: 'STOCKMAN',
+        merchantInSms: 'STOCKMAN',
         merchantCountry: undefined,
         referenceNo: 'x',
         approvalCode: 'y',
