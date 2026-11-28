@@ -6,6 +6,7 @@ import { groupByDay } from './day-sections';
 
 const transaction = (id: number, occurredAt: string, currency: string, amountMinor: number): StoredTransaction => ({
   id,
+  kind: 'card',
   bank: 'BML',
   cardLast4: '2207',
   occurredAt,

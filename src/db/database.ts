@@ -35,6 +35,36 @@ const MIGRATIONS = [
 
   CREATE INDEX transactions_occurred_at ON transactions (occurred_at DESC, id DESC);
   `,
+  // SQLite can't drop NOT NULL in place, so the table is rebuilt to let transfers go without card details.
+  `
+  CREATE TABLE transactions_v2 (
+    id INTEGER PRIMARY KEY,
+    sms_id INTEGER NOT NULL UNIQUE REFERENCES sms_messages (id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('card', 'transfer')),
+    bank TEXT NOT NULL,
+    card_last4 TEXT,
+    occurred_at TEXT NOT NULL,
+    currency TEXT NOT NULL,
+    amount_minor INTEGER NOT NULL,
+    merchant TEXT NOT NULL,
+    merchant_country TEXT,
+    reference_no TEXT,
+    approval_code TEXT,
+    CHECK (kind = 'transfer' OR (card_last4 IS NOT NULL AND approval_code IS NOT NULL))
+  );
+
+  INSERT INTO transactions_v2 (
+    id, sms_id, kind, bank, card_last4, occurred_at, currency, amount_minor, merchant,
+    merchant_country, reference_no, approval_code
+  )
+  SELECT id, sms_id, 'card', bank, card_last4, occurred_at, currency, amount_minor, merchant,
+         merchant_country, reference_no, approval_code
+  FROM transactions;
+
+  DROP TABLE transactions;
+  ALTER TABLE transactions_v2 RENAME TO transactions;
+  CREATE INDEX transactions_occurred_at ON transactions (occurred_at DESC, id DESC);
+  `,
 ];
 
 export async function migrateDatabase(db: Database): Promise<void> {

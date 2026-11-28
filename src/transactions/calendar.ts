@@ -26,6 +26,11 @@ export function maldivesToday(now: Date): LocalDate {
   return new Date(now.getTime() + MALDIVES_OFFSET_MS).toISOString().slice(0, 10);
 }
 
+/** The same instant written as Maldives local time, matching the timestamps parsed from bank SMS. */
+export function maldivesIsoTimestamp(instant: Date): string {
+  return `${new Date(instant.getTime() + MALDIVES_OFFSET_MS).toISOString().slice(0, 19)}+05:00`;
+}
+
 export function monthOf(date: LocalDate): Month {
   return date.slice(0, 7);
 }

@@ -10,6 +10,7 @@ import {
   listTransactions,
   listUnrecognizedSms,
   loadTransactionsOverview,
+  logTransfer,
   reparseUnrecognizedSms,
 } from './sms-store';
 
@@ -35,7 +36,7 @@ describe('sms store', () => {
     const transactions = await listTransactions(db);
     expect(transactions.map((t) => t.merchant)).toEqual(['STOCKMAN', 'EYDIA']);
     expect(transactions[1]).toMatchObject({ bank: 'MIB', amountMinor: 24500, merchantCountry: 'MV' });
-    expect(transactions[0].merchantCountry).toBeUndefined();
+    expect(transactions[0]).toMatchObject({ kind: 'card', merchantCountry: undefined });
   });
 
   it('orders same-minute transactions by arrival, newest first', async () => {
@@ -59,16 +60,16 @@ describe('sms store', () => {
     };
     await expect(ingestSms(db, BML_SMS, RECEIVED_AT, failingParse)).rejects.toThrow('parser crashed');
 
-    expect(await loadTransactionsOverview(db)).toMatchObject({ transactions: [], unrecognizedCount: 0 });
+    expect(await loadTransactionsOverview(db)).toMatchObject({ transactions: [], unreadableSmsCount: 0 });
   });
 
   it('keeps unrecognized SMS and parses them once a parser supports them', async () => {
     await ingestSms(db, BML_SMS, RECEIVED_AT, recognizeNothing);
-    expect(await loadTransactionsOverview(db)).toMatchObject({ unrecognizedCount: 1 });
+    expect(await loadTransactionsOverview(db)).toMatchObject({ unreadableSmsCount: 1 });
 
     await reparseUnrecognizedSms(db);
 
-    expect(await loadTransactionsOverview(db)).toMatchObject({ unrecognizedCount: 0 });
+    expect(await loadTransactionsOverview(db)).toMatchObject({ unreadableSmsCount: 0 });
     expect(await listTransactions(db)).toHaveLength(1);
   });
 
@@ -152,8 +153,8 @@ describe('sms store', () => {
       expect(november.map((t) => t.merchant)).toEqual(['LAST', 'STOCKMAN', 'EYDIA', 'FIRST']);
     });
 
-    it('lists one card', async () => {
-      const mib = await listTransactions(db, { card: { bank: 'MIB', cardLast4: '7959' } });
+    it('lists one bank', async () => {
+      const mib = await listTransactions(db, { bank: 'MIB' });
       expect(mib.map((t) => t.merchant)).toEqual(['EYDIA']);
     });
 
@@ -166,13 +167,10 @@ describe('sms store', () => {
       expect(await listTransactions(db, { search: '_' })).toEqual([]);
     });
 
-    it('reports cards and whether earlier months have transactions', async () => {
+    it('reports banks and whether earlier months have transactions', async () => {
       const november = await loadTransactionsOverview(db, { month: '2026-11' });
       expect(november).toMatchObject({
-        cards: [
-          { bank: 'BML', cardLast4: '2207' },
-          { bank: 'MIB', cardLast4: '7959' },
-        ],
+        banks: ['BML', 'MIB'],
         hasAnyTransactions: true,
         hasEarlierTransactions: true,
       });
@@ -195,7 +193,58 @@ describe('sms store', () => {
     await deleteTransaction(db, stored.id);
     await reparseUnrecognizedSms(db);
 
-    expect(await loadTransactionsOverview(db)).toMatchObject({ transactions: [], unrecognizedCount: 0 });
+    expect(await loadTransactionsOverview(db)).toMatchObject({ transactions: [], unreadableSmsCount: 0 });
+  });
+
+  it('counts possible transfers apart from unreadable SMS', async () => {
+    await ingestSms(db, 'BML Internet Banking: Your One Time Password is 566302. Do not share your OTP.', RECEIVED_AT);
+    await ingestSms(db, 'Your OTP is 123456', RECEIVED_AT);
+
+    expect(await loadTransactionsOverview(db)).toMatchObject({ possibleTransferCount: 1, unreadableSmsCount: 1 });
+  });
+
+  it('refuses to log a transfer against an SMS that is not a one-time password', async () => {
+    await ingestSms(db, 'Your OTP is 123456', RECEIVED_AT);
+    const [sms] = await listUnrecognizedSms(db);
+
+    await expect(logTransfer(db, sms.id, { recipient: 'Ali', currency: 'MVR', amountMinor: 100 })).rejects.toThrow(
+      'no longer waiting',
+    );
+  });
+
+  it('keeps card transactions when upgrading from the first schema', async () => {
+    const legacy = createInMemoryDatabase();
+    await legacy.execAsync(`
+      CREATE TABLE sms_messages (id INTEGER PRIMARY KEY, body TEXT NOT NULL UNIQUE, received_at TEXT NOT NULL);
+      CREATE TABLE transactions (
+        id INTEGER PRIMARY KEY,
+        sms_id INTEGER NOT NULL UNIQUE REFERENCES sms_messages (id) ON DELETE CASCADE,
+        bank TEXT NOT NULL, card_last4 TEXT NOT NULL, occurred_at TEXT NOT NULL, currency TEXT NOT NULL,
+        amount_minor INTEGER NOT NULL, merchant TEXT NOT NULL, merchant_country TEXT, reference_no TEXT,
+        approval_code TEXT NOT NULL
+      );
+      INSERT INTO sms_messages VALUES (1, 'sms', '2026-11-21T14:00:30.000Z');
+      INSERT INTO transactions VALUES (7, 1, 'BML', '2207', '2026-11-21T19:00:21+05:00', 'MVR', 30000, 'STOCKMAN', NULL, 'x', 'y');
+      PRAGMA user_version = 1;
+    `);
+
+    await migrateDatabase(legacy);
+
+    expect(await listTransactions(legacy)).toEqual([
+      {
+        id: 7,
+        kind: 'card',
+        bank: 'BML',
+        cardLast4: '2207',
+        occurredAt: '2026-11-21T19:00:21+05:00',
+        currency: 'MVR',
+        amountMinor: 30000,
+        merchant: 'STOCKMAN',
+        merchantCountry: undefined,
+        referenceNo: 'x',
+        approvalCode: 'y',
+      },
+    ]);
   });
 
   it('migrates an already migrated database without changes', async () => {

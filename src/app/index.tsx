@@ -5,9 +5,10 @@ import { Pressable, ScrollView, SectionList, StyleSheet, Text, View } from 'reac
 import { TransactionRow } from '@/components/transaction-row';
 import { colors } from '@/constants/colors';
 import type { Database } from '@/db/database';
-import { loadTransactionsOverview, type Card, type TransactionsOverview } from '@/db/sms-store';
+import { loadTransactionsOverview, type TransactionsOverview } from '@/db/sms-store';
 import { useDatabaseQuery } from '@/db/use-database-query';
 import { useBankSmsInboxProblem } from '@/sms/bank-sms-inbox-provider';
+import type { Bank } from '@/sms/card-transaction';
 import { dayTitle, maldivesToday, monthOf, monthTitle, shiftMonth } from '@/transactions/calendar';
 import { groupByDay } from '@/transactions/day-sections';
 import { formatAmount, formatMoney, HOME_CURRENCY, totalsByCurrency } from '@/transactions/money';
@@ -16,13 +17,13 @@ export default function TransactionsScreen() {
   const today = maldivesToday(new Date());
   const currentMonth = monthOf(today);
   const [month, setMonth] = useState(currentMonth);
-  const [card, setCard] = useState<Card | undefined>();
+  const [bank, setBank] = useState<Bank | undefined>();
   const [search, setSearch] = useState('');
   const isSearching = search.trim() !== '';
 
   const loadOverview = useCallback(
-    (db: Database) => loadTransactionsOverview(db, isSearching ? { card, search } : { card, month }),
-    [card, isSearching, month, search],
+    (db: Database) => loadTransactionsOverview(db, isSearching ? { bank, search } : { bank, month }),
+    [bank, isSearching, month, search],
   );
   const overview = useDatabaseQuery(loadOverview);
 
@@ -61,8 +62,8 @@ export default function TransactionsScreen() {
             today={today}
             monthName={monthTitle(month, today)}
             search={isSearching ? search.trim() : undefined}
-            card={card}
-            onCardChange={setCard}
+            bank={bank}
+            onBankChange={setBank}
           />
         )
       )}
@@ -75,13 +76,13 @@ type TransactionListProps = {
   today: string;
   monthName: string;
   search: string | undefined;
-  card: Card | undefined;
-  onCardChange: (card: Card | undefined) => void;
+  bank: Bank | undefined;
+  onBankChange: (bank: Bank | undefined) => void;
 };
 
-function TransactionList({ overview, today, monthName, search, card, onCardChange }: TransactionListProps) {
+function TransactionList({ overview, today, monthName, search, bank, onBankChange }: TransactionListProps) {
   const inboxProblem = useBankSmsInboxProblem();
-  const { transactions, cards, unrecognizedCount } = overview;
+  const { transactions, banks, possibleTransferCount, unreadableSmsCount } = overview;
 
   return (
     <SectionList
@@ -100,25 +101,27 @@ function TransactionList({ overview, today, monthName, search, card, onCardChang
       ListHeaderComponent={
         <View>
           {inboxProblem && <Text style={[styles.notice, styles.error]}>{inboxProblem}</Text>}
-          {search === undefined && <MonthSummary overview={overview} card={card} />}
-          {cards.length > 1 && <CardFilter cards={cards} selected={card} onChange={onCardChange} />}
-          {unrecognizedCount > 0 && <ReviewBanner count={unrecognizedCount} />}
+          {search === undefined && <MonthSummary overview={overview} bank={bank} />}
+          {banks.length > 1 && <BankFilter banks={banks} selected={bank} onChange={onBankChange} />}
+          {possibleTransferCount + unreadableSmsCount > 0 && (
+            <ReviewBanner possibleTransferCount={possibleTransferCount} unreadableSmsCount={unreadableSmsCount} />
+          )}
         </View>
       }
       ListEmptyComponent={
         <Text style={styles.message}>
-          {emptyMessage({ search, monthName, card, hasAnyTransactions: overview.hasAnyTransactions })}
+          {emptyMessage({ search, monthName, bank, hasAnyTransactions: overview.hasAnyTransactions })}
         </Text>
       }
     />
   );
 }
 
-function MonthSummary({ overview, card }: { overview: TransactionsOverview; card: Card | undefined }) {
+function MonthSummary({ overview, bank }: { overview: TransactionsOverview; bank: Bank | undefined }) {
   const totals = totalsByCurrency(overview.transactions);
   const homeTotal = totals.find((total) => total.currency === HOME_CURRENCY)?.amountMinor ?? 0;
   const foreignTotals = totals.filter((total) => total.currency !== HOME_CURRENCY);
-  const spentOn = card ? `spent on ${card.bank} ••${card.cardLast4}` : 'spent';
+  const spentOn = bank ? `spent from ${bank}` : 'spent';
 
   return (
     <View style={styles.summary}>
@@ -133,27 +136,20 @@ function MonthSummary({ overview, card }: { overview: TransactionsOverview; card
   );
 }
 
-function CardFilter({
-  cards,
+function BankFilter({
+  banks,
   selected,
   onChange,
 }: {
-  cards: Card[];
-  selected: Card | undefined;
-  onChange: (card: Card | undefined) => void;
+  banks: Bank[];
+  selected: Bank | undefined;
+  onChange: (bank: Bank | undefined) => void;
 }) {
-  const isSelected = (card: Card) => selected?.bank === card.bank && selected.cardLast4 === card.cardLast4;
-
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
       <Chip label="All" selected={!selected} onPress={() => onChange(undefined)} />
-      {cards.map((card) => (
-        <Chip
-          key={`${card.bank}-${card.cardLast4}`}
-          label={`${card.bank} ••${card.cardLast4}`}
-          selected={isSelected(card)}
-          onPress={() => onChange(card)}
-        />
+      {banks.map((bank) => (
+        <Chip key={bank} label={bank} selected={selected === bank} onPress={() => onChange(bank)} />
       ))}
     </ScrollView>
   );
@@ -171,12 +167,24 @@ function Chip({ label, selected, onPress }: { label: string; selected: boolean; 
   );
 }
 
-function ReviewBanner({ count }: { count: number }) {
+function ReviewBanner({
+  possibleTransferCount,
+  unreadableSmsCount,
+}: {
+  possibleTransferCount: number;
+  unreadableSmsCount: number;
+}) {
+  const parts: string[] = [];
+  if (possibleTransferCount > 0) {
+    parts.push(possibleTransferCount === 1 ? '1 possible transfer' : `${possibleTransferCount} possible transfers`);
+  }
+  if (unreadableSmsCount > 0) parts.push(`${unreadableSmsCount} unreadable SMS`);
+
   return (
     <Link href="/review" asChild>
       <Pressable style={styles.review}>
-        <Text style={styles.reviewText}>
-          {count === 1 ? "1 SMS couldn't be read" : `${count} SMS couldn't be read`}
+        <Text style={styles.reviewText} numberOfLines={1}>
+          {parts.join(' · ')}
         </Text>
         <View style={styles.reviewButton}>
           <Text style={styles.reviewButtonText}>Review</Text>
@@ -193,18 +201,18 @@ function RowSeparator() {
 function emptyMessage({
   search,
   monthName,
-  card,
+  bank,
   hasAnyTransactions,
 }: {
   search: string | undefined;
   monthName: string;
-  card: Card | undefined;
+  bank: Bank | undefined;
   hasAnyTransactions: boolean;
 }): string {
-  if (search !== undefined) return `No purchases match “${search}”.`;
+  if (search !== undefined) return `Nothing matches “${search}”.`;
   if (!hasAnyTransactions) return 'No transactions yet. They appear here after your bank SMS automation runs.';
-  if (card) return `No purchases on ${card.bank} ••${card.cardLast4} in ${monthName}.`;
-  return `No purchases in ${monthName}.`;
+  if (bank) return `Nothing from ${bank} in ${monthName}.`;
+  return `Nothing spent in ${monthName}.`;
 }
 
 const styles = StyleSheet.create({

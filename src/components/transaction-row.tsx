@@ -22,7 +22,7 @@ export function TransactionRow({ transaction }: { transaction: StoredTransaction
           {merchant}
         </Text>
         <Text style={styles.meta}>
-          {bank} · {localTime}
+          {transaction.kind === 'transfer' ? `${bank} transfer` : bank} · {localTime}
         </Text>
       </View>
       <Text style={styles.amount}>{formatMoney(transaction)}</Text>

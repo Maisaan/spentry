@@ -5,9 +5,11 @@ import { AppState } from 'react-native';
 
 import { ingestSms } from '@/db/sms-store';
 import { describeError } from '@/describe-error';
+import { getNativeTransferReplies } from '@/modules/transfer-notifications';
 
 import { getNativeBankSmsInbox } from './bank-sms-inbox';
 import { drainBankSmsInbox } from './drain-bank-sms-inbox';
+import { drainTransferReplies } from './drain-transfer-replies';
 
 // Must match the dispatch name in app-intents/LogBankSmsIntent.swift.
 const INBOX_CHANGED_SIGNAL = 'bankSmsInboxChanged';
@@ -26,14 +28,19 @@ export function BankSmsInboxProvider({ children }: { children: ReactNode }) {
   const drain = useCallback(() => {
     drainQueue.current = drainQueue.current.then(async () => {
       try {
-        const result = await drainBankSmsInbox(getNativeBankSmsInbox(), (message, receivedAt) =>
+        const smsResult = await drainBankSmsInbox(getNativeBankSmsInbox(), (message, receivedAt) =>
           ingestSms(db, message, receivedAt),
         );
-        setProblem(
-          result.failedCount > 0
-            ? `${result.failedCount} bank SMS couldn't be saved yet: ${describeError(result.firstError)}`
-            : null,
-        );
+        const replyResult = await drainTransferReplies(db, getNativeTransferReplies());
+        if (smsResult.failedCount > 0) {
+          setProblem(`${smsResult.failedCount} bank SMS couldn't be saved yet: ${describeError(smsResult.firstError)}`);
+        } else if (replyResult.failedCount > 0) {
+          setProblem(
+            `${replyResult.failedCount} transfer replies couldn't be saved yet: ${describeError(replyResult.firstError)}`,
+          );
+        } else {
+          setProblem(null);
+        }
       } catch (error) {
         setProblem(`Couldn't read incoming bank SMS: ${describeError(error)}`);
       }

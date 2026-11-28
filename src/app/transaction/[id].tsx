@@ -19,24 +19,20 @@ export default function TransactionDetailScreen() {
 
   if (detail.status === 'loading') return null;
   if (detail.status === 'error') {
-    return <Text style={[styles.message, styles.destructive]}>Couldn&apos;t load this purchase: {detail.message}</Text>;
+    return <Text style={[styles.message, styles.destructive]}>Couldn&apos;t load this: {detail.message}</Text>;
   }
-  if (!detail.data) return <Text style={styles.message}>This purchase was deleted.</Text>;
+  if (!detail.data) return <Text style={styles.message}>This was deleted.</Text>;
   return <Detail transaction={detail.data} />;
 }
 
 function Detail({ transaction }: { transaction: TransactionDetail }) {
   const db = useSQLiteContext();
-  const { merchant, currency, amountMinor, bank, cardLast4, merchantCountry, referenceNo, approvalCode, smsBody } =
-    transaction;
-  const fields: [label: string, value: string][] = [];
-  fields.push(['Card', `${bank} ••${cardLast4}`]);
-  if (merchantCountry) fields.push(['Country', merchantCountry]);
-  if (referenceNo) fields.push(['Reference', referenceNo]);
-  fields.push(['Approval code', approvalCode]);
+  const { merchant, currency, amountMinor, smsBody } = transaction;
+  const isTransfer = transaction.kind === 'transfer';
+  const noun = isTransfer ? 'transfer' : 'purchase';
 
   const confirmDelete = () => {
-    Alert.alert('Delete this purchase?', 'Its SMS is deleted too. This can’t be undone.', [
+    Alert.alert(`Delete this ${noun}?`, 'Its SMS is deleted too. This can’t be undone.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -44,7 +40,7 @@ function Detail({ transaction }: { transaction: TransactionDetail }) {
         onPress: () =>
           deleteTransaction(db, transaction.id)
             .then(() => router.back())
-            .catch((error: unknown) => Alert.alert('Couldn’t delete the purchase', describeError(error))),
+            .catch((error: unknown) => Alert.alert(`Couldn’t delete the ${noun}`, describeError(error))),
       },
     ]);
   };
@@ -64,7 +60,7 @@ function Detail({ transaction }: { transaction: TransactionDetail }) {
       </View>
 
       <View style={styles.group}>
-        {fields.map(([label, value], index) => (
+        {detailFields(transaction).map(([label, value], index) => (
           <View key={label} style={[styles.field, index > 0 && styles.fieldDivider]}>
             <Text style={styles.fieldLabel}>{label}</Text>
             <Text style={styles.fieldValue} selectable>
@@ -79,15 +75,33 @@ function Detail({ transaction }: { transaction: TransactionDetail }) {
         {smsBody}
       </Text>
 
+      {isTransfer && (
+        <Text style={styles.note}>BML doesn&apos;t text transfer amounts, so the name and amount are yours.</Text>
+      )}
       {currency !== HOME_CURRENCY && (
         <Text style={styles.note}>Charged in {currency}. Not converted to {HOME_CURRENCY}.</Text>
       )}
 
       <Pressable onPress={confirmDelete} accessibilityRole="button" style={styles.deleteButton}>
-        <Text style={[styles.deleteLabel, styles.destructive]}>Delete Purchase</Text>
+        <Text style={[styles.deleteLabel, styles.destructive]}>{isTransfer ? 'Delete Transfer' : 'Delete Purchase'}</Text>
       </Pressable>
     </View>
   );
+}
+
+function detailFields(transaction: TransactionDetail): [label: string, value: string][] {
+  if (transaction.kind === 'transfer') {
+    return [
+      ['From', `${transaction.bank} account`],
+      ['Type', 'Transfer'],
+    ];
+  }
+  const { bank, cardLast4, merchantCountry, referenceNo, approvalCode } = transaction;
+  const fields: [label: string, value: string][] = [['Card', `${bank} ••${cardLast4}`]];
+  if (merchantCountry) fields.push(['Country', merchantCountry]);
+  if (referenceNo) fields.push(['Reference', referenceNo]);
+  fields.push(['Approval code', approvalCode]);
+  return fields;
 }
 
 const styles = StyleSheet.create({
