@@ -32,6 +32,11 @@ export default function TransactionsScreen() {
     <>
       <Stack.Title large>{monthTitle(month, today)}</Stack.Title>
       <Stack.Toolbar placement="left">
+        <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel="More">
+          <Stack.Toolbar.MenuAction icon="message.badge" onPress={() => router.push('/setup')}>
+            Set up SMS logging
+          </Stack.Toolbar.MenuAction>
+        </Stack.Toolbar.Menu>
         <Stack.Toolbar.Button icon="plus" accessibilityLabel="Add cash spending" onPress={() => router.push('/add')} />
       </Stack.Toolbar>
       <Stack.Toolbar placement="right">
@@ -113,9 +118,16 @@ function TransactionList({ overview, today, monthName, search, source, onSourceC
         </View>
       }
       ListEmptyComponent={
-        <Text style={styles.message}>
-          {emptyMessage({ search, monthName, source, hasAnyTransactions: overview.hasAnyTransactions })}
-        </Text>
+        <View style={styles.empty}>
+          <Text style={styles.message}>
+            {emptyMessage({ search, monthName, source, hasAnyTransactions: overview.hasAnyTransactions })}
+          </Text>
+          {!overview.hasAnyTransactions && (
+            <Link href="/setup" style={styles.emptyAction}>
+              Set up SMS logging
+            </Link>
+          )}
+        </View>
       }
     />
   );
@@ -261,7 +273,7 @@ function emptyMessage({
   hasAnyTransactions: boolean;
 }): string {
   if (search !== undefined) return `Nothing matches “${search}”.`;
-  if (!hasAnyTransactions) return 'No transactions yet. They appear here after your bank SMS automation runs.';
+  if (!hasAnyTransactions) return 'No transactions yet. They appear once Shortcuts passes your bank texts to Spentry.';
   if (source) return `Nothing from ${source} in ${monthName}.`;
   return `Nothing spent in ${monthName}.`;
 }
@@ -270,6 +282,8 @@ const styles = StyleSheet.create({
   content: { paddingBottom: 24 },
   notice: { paddingHorizontal: 20, paddingTop: 12, fontSize: 15 },
   error: { color: colors.destructive },
+  empty: { alignItems: 'center', gap: 4 },
+  emptyAction: { fontSize: 17, fontWeight: '600', color: colors.tint, paddingBottom: 32 },
   message: { padding: 32, textAlign: 'center', fontSize: 15, color: colors.secondaryLabel },
   summary: { paddingHorizontal: 20, paddingTop: 4 },
   summaryTotal: {

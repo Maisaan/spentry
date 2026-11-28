@@ -27,6 +27,7 @@ export default function RootLayout() {
             <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
               <Stack.Screen name="index" />
               <Stack.Screen name="review" options={{ title: 'Review', headerLargeTitleEnabled: true }} />
+              <Stack.Screen name="setup" options={{ title: 'SMS logging', headerLargeTitleEnabled: true }} />
               <Stack.Screen
                 name="add"
                 options={{
