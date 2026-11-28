@@ -8,17 +8,16 @@ const AUTOMATION_SHARE_URL: string | null = null;
 
 const STEPS = [
   {
-    title: 'Create a Message automation',
-    detail: 'In Shortcuts, open Automation, tap +, and choose Message.',
+    title: 'Start a shortcut',
+    detail: 'In Shortcuts, create a new shortcut and add the “When I receive a message” trigger.',
   },
   {
     title: 'Pick your banks',
-    detail: 'Under Sender, add BML and MIB as they appear in Messages. Choose Run Immediately, then Next.',
+    detail: 'Set Sender is to 455 for BML and IslamicBank for MIB. Keep Automation on and turn Confirm Before Run off.',
   },
   {
     title: 'Add “Log Bank SMS”',
-    detail:
-      'Start a new blank automation, search for Spentry and add Log Bank SMS. Tap Message, choose Shortcut Input, then tap it again and pick Content.',
+    detail: 'Search for Spentry, add Log Bank SMS, and set Message to Shortcut Input.',
   },
 ];
 
