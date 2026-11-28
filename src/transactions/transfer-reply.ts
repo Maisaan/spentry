@@ -19,8 +19,11 @@ export function parseTransferReply(reply: string): TransferDetails | null {
   return null;
 }
 
-/** Reads `500`, `1,250.50`, `USD 20` or `20 USD`; a bare amount is in the home currency. */
-export function parseAmount(text: string): Omit<TransferDetails, 'recipient'> | null {
+/** Reads `500`, `1,250.50`, `USD 20` or `20 USD`; a bare amount is in `defaultCurrency`. */
+export function parseAmount(
+  text: string,
+  defaultCurrency = HOME_CURRENCY,
+): Omit<TransferDetails, 'recipient'> | null {
   const match = text.trim().match(AMOUNT_ONLY);
   if (!match) return null;
   const [, currencyBefore, amount, currencyAfter] = match;
@@ -29,5 +32,5 @@ export function parseAmount(text: string): Omit<TransferDetails, 'recipient'> | 
   const [whole, fraction = ''] = amount.split('.');
   const amountMinor = toMinorUnits(`${whole}.${fraction.padEnd(2, '0')}`);
   if (!amountMinor) return null;
-  return { currency: (currencyBefore ?? currencyAfter ?? HOME_CURRENCY).toUpperCase(), amountMinor };
+  return { currency: (currencyBefore ?? currencyAfter ?? defaultCurrency).toUpperCase(), amountMinor };
 }

@@ -26,4 +26,9 @@ describe('parseAmount', () => {
     expect(parseAmount('1,25')).toBeNull();
     expect(parseAmount('12,500')).toEqual({ currency: 'MVR', amountMinor: 1250000 });
   });
+
+  it('keeps a bare amount in the given currency', () => {
+    expect(parseAmount('18', 'USD')).toEqual({ currency: 'USD', amountMinor: 1800 });
+    expect(parseAmount('MVR 18', 'USD')).toEqual({ currency: 'MVR', amountMinor: 1800 });
+  });
 });

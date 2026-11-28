@@ -5,6 +5,7 @@ import { createInMemoryDatabase } from './in-memory-database';
 import {
   deleteTransaction,
   deleteUnrecognizedSms,
+  editTransaction,
   getTransactionDetail,
   ingestSms,
   listTransactions,
@@ -184,6 +185,20 @@ describe('sms store', () => {
 
     expect(await getTransactionDetail(db, stored.id)).toEqual({ ...stored, smsBody: BML_SMS });
     expect(await getTransactionDetail(db, stored.id + 1)).toBeNull();
+  });
+
+  it('edits a transaction but keeps its original SMS', async () => {
+    await ingestSms(db, BML_SMS, RECEIVED_AT);
+    const [stored] = await listTransactions(db);
+
+    await editTransaction(db, stored.id, { merchant: 'Stockman', currency: 'MVR', amountMinor: 32000 });
+
+    expect(await getTransactionDetail(db, stored.id)).toMatchObject({
+      merchant: 'Stockman',
+      amountMinor: 32000,
+      cardLast4: '2207',
+      smsBody: BML_SMS,
+    });
   });
 
   it('deletes a transaction for good, so reparsing does not bring it back', async () => {

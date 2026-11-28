@@ -100,6 +100,21 @@ export async function logTransfer(db: Database, smsId: number, transfer: Transfe
   });
 }
 
+export type TransactionEdit = Pick<StoredTransaction, 'merchant' | 'currency' | 'amountMinor'>;
+
+/** The original SMS is kept untouched, so the bank's version stays visible next to the edit. */
+export async function editTransaction(db: Database, transactionId: number, edit: TransactionEdit): Promise<void> {
+  await writeTransaction(db, async () => {
+    await db.runAsync(
+      'UPDATE transactions SET merchant = ?, currency = ?, amount_minor = ? WHERE id = ?',
+      edit.merchant,
+      edit.currency,
+      edit.amountMinor,
+      transactionId,
+    );
+  });
+}
+
 export async function findSmsIdByBody(db: Database, body: string): Promise<number | null> {
   const row = await db.getFirstAsync<{ id: number }>('SELECT id FROM sms_messages WHERE body = ?', body.trim());
   return row?.id ?? null;

@@ -9,21 +9,20 @@ import { MerchantInitial } from './merchant-initial';
 
 export function TransactionRow({ transaction }: { transaction: StoredTransaction }) {
   const { id, merchant, bank, occurredAt } = transaction;
-  const localTime = occurredAt.slice(11, 16);
+  const meta = `${transaction.kind === 'transfer' ? `${bank} transfer` : bank} · ${occurredAt.slice(11, 16)}`;
 
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/transaction/[id]', params: { id } })}
       accessibilityRole="button"
+      accessibilityLabel={`${merchant}, ${formatMoney(transaction)}, ${meta}`}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       <MerchantInitial merchant={merchant} />
       <View style={styles.details}>
         <Text style={styles.merchant} numberOfLines={1}>
           {merchant}
         </Text>
-        <Text style={styles.meta}>
-          {transaction.kind === 'transfer' ? `${bank} transfer` : bank} · {localTime}
-        </Text>
+        <Text style={styles.meta}>{meta}</Text>
       </View>
       <Text style={styles.amount}>{formatMoney(transaction)}</Text>
     </Pressable>
