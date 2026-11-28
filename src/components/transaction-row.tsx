@@ -1,47 +1,40 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/constants/colors';
 import type { StoredTransaction } from '@/db/sms-store';
+import { formatMoney } from '@/transactions/money';
 
-const amountFormat = new Intl.NumberFormat('en', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
+import { MerchantInitial } from './merchant-initial';
 
 export function TransactionRow({ transaction }: { transaction: StoredTransaction }) {
-  const { merchant, currency, amountMinor, bank, cardLast4, occurredAt } = transaction;
-  const localDate = occurredAt.slice(0, 10);
+  const { id, merchant, bank, occurredAt } = transaction;
   const localTime = occurredAt.slice(11, 16);
 
   return (
-    <View style={styles.row}>
+    <Pressable
+      onPress={() => router.push({ pathname: '/transaction/[id]', params: { id } })}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+      <MerchantInitial merchant={merchant} />
       <View style={styles.details}>
         <Text style={styles.merchant} numberOfLines={1}>
           {merchant}
         </Text>
         <Text style={styles.meta}>
-          {bank} ••{cardLast4} · {localDate} {localTime}
+          {bank} · {localTime}
         </Text>
       </View>
-      <Text style={styles.amount}>
-        {currency} {amountFormat.format(amountMinor / 100)}
-      </Text>
-    </View>
+      <Text style={styles.amount}>{formatMoney(transaction)}</Text>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.separator,
-  },
-  details: { flex: 1, gap: 2 },
-  merchant: { fontSize: 16, fontWeight: '600', color: colors.label },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, height: 60 },
+  pressed: { backgroundColor: colors.fill },
+  details: { flex: 1, gap: 1 },
+  merchant: { fontSize: 16, fontWeight: '500', color: colors.label },
   meta: { fontSize: 13, color: colors.secondaryLabel },
-  amount: { fontSize: 16, fontVariant: ['tabular-nums'], color: colors.label },
+  amount: { fontSize: 16, fontWeight: '500', fontVariant: ['tabular-nums'], color: colors.label },
 });

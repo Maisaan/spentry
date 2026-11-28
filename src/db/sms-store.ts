@@ -1,12 +1,19 @@
-import type { CardTransaction } from '@/sms/card-transaction';
+import type { Bank, CardTransaction } from '@/sms/card-transaction';
+import { shiftMonth, type Month } from '@/transactions/calendar';
 import { parseCardTransactionSms } from '@/sms/parse-card-transaction-sms';
 
-import { writeTransaction, type Database } from './database';
+import { writeTransaction, type Database, type SqlParam } from './database';
 
 export type StoredTransaction = CardTransaction & { id: number };
+export type TransactionDetail = StoredTransaction & { smsBody: string };
 export type UnrecognizedSms = { id: number; body: string; receivedAt: string };
+export type Card = { bank: Bank; cardLast4: string };
+export type TransactionFilter = { month?: Month; card?: Card; search?: string };
 export type TransactionsOverview = {
   transactions: StoredTransaction[];
+  cards: Card[];
+  hasAnyTransactions: boolean;
+  hasEarlierTransactions: boolean;
   unrecognizedCount: number;
 };
 
@@ -62,12 +69,52 @@ export async function deleteUnrecognizedSms(db: Database, smsId: number): Promis
   });
 }
 
-export async function loadTransactionsOverview(db: Database): Promise<TransactionsOverview> {
-  const [transactions, unrecognized] = await Promise.all([
-    listTransactions(db),
+export async function deleteTransaction(db: Database, transactionId: number): Promise<void> {
+  await writeTransaction(db, async () => {
+    const row = await db.getFirstAsync<{ smsId: number }>(
+      'SELECT sms_id AS smsId FROM transactions WHERE id = ?',
+      transactionId,
+    );
+    if (!row) return;
+    // The SMS goes too, or the next launch's reparse would recreate the transaction from it.
+    await db.runAsync('DELETE FROM transactions WHERE id = ?', transactionId);
+    await db.runAsync('DELETE FROM sms_messages WHERE id = ?', row.smsId);
+  });
+}
+
+export async function loadTransactionsOverview(
+  db: Database,
+  filter: TransactionFilter = {},
+): Promise<TransactionsOverview> {
+  const [transactions, cards, flags, unrecognized] = await Promise.all([
+    listTransactions(db, filter),
+    db.getAllAsync<Card>(
+      'SELECT DISTINCT bank, card_last4 AS cardLast4 FROM transactions ORDER BY bank, card_last4',
+    ),
+    db.getFirstAsync<{ hasAny: number; hasEarlier: number }>(
+      `SELECT EXISTS (SELECT 1 FROM transactions) AS hasAny,
+              EXISTS (SELECT 1 FROM transactions WHERE occurred_at < ?) AS hasEarlier`,
+      filter.month ?? '',
+    ),
     db.getFirstAsync<{ count: number }>(`SELECT COUNT(*) AS count ${UNRECOGNIZED_SMS}`),
   ]);
-  return { transactions, unrecognizedCount: unrecognized?.count ?? 0 };
+  return {
+    transactions,
+    cards,
+    hasAnyTransactions: Boolean(flags?.hasAny),
+    hasEarlierTransactions: Boolean(flags?.hasEarlier),
+    unrecognizedCount: unrecognized?.count ?? 0,
+  };
+}
+
+export async function getTransactionDetail(db: Database, transactionId: number): Promise<TransactionDetail | null> {
+  const row = await db.getFirstAsync<TransactionRow & { sms_body: string }>(
+    `SELECT ${TRANSACTION_COLUMNS}, s.body AS sms_body
+     FROM transactions t JOIN sms_messages s ON s.id = t.sms_id
+     WHERE t.id = ?`,
+    transactionId,
+  );
+  return row && { ...toStoredTransaction(row), smsBody: row.sms_body };
 }
 
 export async function listUnrecognizedSms(db: Database): Promise<UnrecognizedSms[]> {
@@ -76,12 +123,36 @@ export async function listUnrecognizedSms(db: Database): Promise<UnrecognizedSms
   );
 }
 
-export async function listTransactions(db: Database): Promise<StoredTransaction[]> {
+const TRANSACTION_COLUMNS = `t.id, t.bank, t.card_last4, t.occurred_at, t.currency, t.amount_minor, t.merchant,
+  t.merchant_country, t.reference_no, t.approval_code`;
+
+export async function listTransactions(
+  db: Database,
+  { month, card, search }: TransactionFilter = {},
+): Promise<StoredTransaction[]> {
+  const conditions: string[] = [];
+  const params: SqlParam[] = [];
+  if (month) {
+    // occurred_at is ISO text in one fixed offset, so month bounds compare as strings and use the index.
+    conditions.push('t.occurred_at >= ? AND t.occurred_at < ?');
+    params.push(month, shiftMonth(month, 1));
+  }
+  if (card) {
+    conditions.push('t.bank = ? AND t.card_last4 = ?');
+    params.push(card.bank, card.cardLast4);
+  }
+  const searchText = search?.trim();
+  if (searchText) {
+    conditions.push("t.merchant LIKE ? ESCAPE '\\'");
+    params.push(`%${searchText.replace(/[\\%_]/g, '\\$&')}%`);
+  }
+
   const rows = await db.getAllAsync<TransactionRow>(
-    `SELECT id, bank, card_last4, occurred_at, currency, amount_minor, merchant,
-            merchant_country, reference_no, approval_code
-     FROM transactions
-     ORDER BY occurred_at DESC, id DESC`,
+    `SELECT ${TRANSACTION_COLUMNS}
+     FROM transactions t
+     ${conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''}
+     ORDER BY t.occurred_at DESC, t.id DESC`,
+    ...params,
   );
   return rows.map(toStoredTransaction);
 }

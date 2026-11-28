@@ -22,9 +22,18 @@ export default function RootLayout() {
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <SQLiteProvider databaseName="spentry.db" onInit={prepareDatabase}>
         <BankSmsInboxProvider>
-          <Stack>
-            <Stack.Screen name="index" options={{ title: 'Transactions' }} />
-            <Stack.Screen name="unrecognized" options={{ title: 'Unrecognized SMS' }} />
+          <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
+            <Stack.Screen name="index" />
+            <Stack.Screen name="review" options={{ title: 'Review', headerLargeTitleEnabled: true }} />
+            <Stack.Screen
+              name="transaction/[id]"
+              options={{
+                presentation: 'formSheet',
+                sheetAllowedDetents: 'fitToContents',
+                sheetGrabberVisible: true,
+                headerShown: false,
+              }}
+            />
           </Stack>
         </BankSmsInboxProvider>
       </SQLiteProvider>
