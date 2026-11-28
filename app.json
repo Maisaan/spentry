@@ -36,7 +36,8 @@
         }
       ],
       "expo-app-intents",
-      "expo-sqlite"
+      "expo-sqlite",
+      "./plugins/with-nvm-node-binary"
     ],
     "experiments": {
       "typedRoutes": true,
