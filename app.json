@@ -8,8 +8,9 @@
     "scheme": "spentry",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.man14x.spentry"
+      "bundleIdentifier": "com.maisaan.spentry",
+      "appleTeamId": "3CDG93VPPJ",
+      "icon": "./assets/expo.icon"
     },
     "android": {
       "adaptiveIcon": {
