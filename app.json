@@ -10,7 +10,10 @@
     "ios": {
       "bundleIdentifier": "com.maisaan.spentry",
       "appleTeamId": "3CDG93VPPJ",
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -48,6 +51,17 @@
           "native"
         ]
       }
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "6a136a02-4375-48fb-afb4-e9cc3ffd2bdd"
+      }
+    },
+    "owner": "man14x"
   }
 }
