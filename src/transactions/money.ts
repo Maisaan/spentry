@@ -6,8 +6,15 @@ export type CurrencyTotal = { currency: string; amountMinor: number };
 
 const amountFormat = new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+const roundedAmountFormat = new Intl.NumberFormat('en', { maximumFractionDigits: 0 });
+
 export function formatAmount(amountMinor: number): string {
   return amountFormat.format(amountMinor / 100);
+}
+
+/** To the nearest whole unit, for compact summaries. */
+export function formatRoundedAmount(amountMinor: number): string {
+  return roundedAmountFormat.format(Math.round(amountMinor / 100));
 }
 
 /** Home-currency amounts go unlabelled; every other currency is named. */

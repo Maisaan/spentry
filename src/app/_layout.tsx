@@ -1,6 +1,7 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type ErrorBoundaryProps } from 'expo-router';
 import { SQLiteProvider, type SQLiteDatabase } from 'expo-sqlite';
 import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { colors } from '@/constants/colors';
 import { migrateDatabase } from '@/db/database';
@@ -19,25 +20,36 @@ export default function RootLayout() {
   const colorScheme = useColorScheme();
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <SQLiteProvider databaseName="spentry.db" onInit={prepareDatabase}>
-        <BankSmsInboxProvider>
-          <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
-            <Stack.Screen name="index" />
-            <Stack.Screen name="review" options={{ title: 'Review', headerLargeTitleEnabled: true }} />
-            <Stack.Screen
-              name="transaction/[id]"
-              options={{
-                presentation: 'formSheet',
-                sheetAllowedDetents: 'fitToContents',
-                sheetGrabberVisible: true,
-                headerShown: false,
-              }}
-            />
-          </Stack>
-        </BankSmsInboxProvider>
-      </SQLiteProvider>
-    </ThemeProvider>
+    <GestureHandlerRootView style={styles.root}>
+      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+        <SQLiteProvider databaseName="spentry.db" onInit={prepareDatabase}>
+          <BankSmsInboxProvider>
+            <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
+              <Stack.Screen name="index" />
+              <Stack.Screen name="review" options={{ title: 'Review', headerLargeTitleEnabled: true }} />
+              <Stack.Screen
+                name="add"
+                options={{
+                  presentation: 'formSheet',
+                  sheetAllowedDetents: 'fitToContents',
+                  sheetGrabberVisible: true,
+                  headerShown: false,
+                }}
+              />
+              <Stack.Screen
+                name="transaction/[id]"
+                options={{
+                  presentation: 'formSheet',
+                  sheetAllowedDetents: 'fitToContents',
+                  sheetGrabberVisible: true,
+                  headerShown: false,
+                }}
+              />
+            </Stack>
+          </BankSmsInboxProvider>
+        </SQLiteProvider>
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -54,6 +66,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   errorScreen: {
     flex: 1,
     justifyContent: 'center',

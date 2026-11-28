@@ -47,6 +47,7 @@ describe('drainTransferReplies', () => {
         currency: 'MVR',
         amountMinor: 50000,
         merchant: 'Ali',
+        category: 'transfers',
       },
     ]);
     expect(await listUnrecognizedSms(db)).toEqual([]);

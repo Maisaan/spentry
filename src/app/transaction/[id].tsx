@@ -4,13 +4,21 @@ import { SymbolView } from 'expo-symbols';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { MerchantInitial } from '@/components/merchant-initial';
+import { CategoryIcon } from '@/components/category-icon';
+import { pickCategory } from '@/components/pick-category';
 import { colors } from '@/constants/colors';
 import type { Database } from '@/db/database';
-import { deleteTransaction, editTransaction, getTransactionDetail, type TransactionDetail } from '@/db/sms-store';
+import {
+  deleteTransaction,
+  editTransaction,
+  getTransactionDetail,
+  setTransactionCategory,
+  type TransactionDetail,
+} from '@/db/sms-store';
 import { useDatabaseQuery } from '@/db/use-database-query';
 import { describeError } from '@/describe-error';
 import { fullDateTime } from '@/transactions/calendar';
+import { categoryById } from '@/transactions/categories';
 import { formatAmount, HOME_CURRENCY } from '@/transactions/money';
 import { parseAmount } from '@/transactions/transfer-reply';
 
@@ -41,9 +49,20 @@ function Summary({ transaction, onEdit }: { transaction: TransactionDetail; onEd
   const db = useSQLiteContext();
   const { merchant, currency, amountMinor } = transaction;
   const noun = transaction.kind === 'transfer' ? 'transfer' : 'purchase';
+  const category = categoryById(transaction.category);
+
+  const chooseCategory = () =>
+    pickCategory(
+      transaction.kind === 'card' ? `Category for every purchase from ${merchant}` : 'Category',
+      (picked) =>
+        setTransactionCategory(db, transaction.id, picked).catch((error: unknown) =>
+          Alert.alert('Couldn’t change the category', describeError(error)),
+        ),
+    );
 
   const confirmDelete = () => {
-    Alert.alert(`Delete this ${noun}?`, 'Its SMS is deleted too. This can’t be undone.', [
+    const consequence = transaction.smsBody === null ? 'This can’t be undone.' : 'Its SMS is deleted too. This can’t be undone.';
+    Alert.alert(`Delete this ${noun}?`, consequence, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -64,7 +83,7 @@ function Summary({ transaction, onEdit }: { transaction: TransactionDetail; onEd
       </View>
 
       <View style={styles.hero}>
-        <MerchantInitial merchant={merchant} size={56} />
+        <CategoryIcon category={transaction.category} size={56} />
         <Text style={styles.merchant} selectable>
           {merchant}
         </Text>
@@ -84,10 +103,19 @@ function Summary({ transaction, onEdit }: { transaction: TransactionDetail; onEd
             </Text>
           </View>
         ))}
+        <Pressable
+          onPress={chooseCategory}
+          accessibilityRole="button"
+          accessibilityLabel={`Category, ${category.label}`}
+          style={[styles.field, styles.divider]}>
+          <Text style={styles.fieldLabel}>Category</Text>
+          <Text style={[styles.fieldValue, styles.link]}>{category.label}</Text>
+          <SymbolView name="chevron.up.chevron.down" size={12} weight="semibold" tintColor="gray" />
+        </Pressable>
       </View>
       <Footnote transaction={transaction} />
 
-      <OriginalSms transaction={transaction} />
+      {transaction.smsBody !== null && <OriginalSms smsBody={transaction.smsBody} />}
 
       <Pressable onPress={confirmDelete} accessibilityRole="button" style={styles.deleteButton}>
         <Text style={[styles.deleteLabel, styles.destructive]}>Delete {noun === 'transfer' ? 'Transfer' : 'Purchase'}</Text>
@@ -105,7 +133,7 @@ function Footnote({ transaction }: { transaction: TransactionDetail }) {
   return notes.length > 0 ? <Text style={styles.footnote}>{notes.join(' ')}</Text> : null;
 }
 
-function OriginalSms({ transaction }: { transaction: TransactionDetail }) {
+function OriginalSms({ smsBody }: { smsBody: string }) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -121,7 +149,7 @@ function OriginalSms({ transaction }: { transaction: TransactionDetail }) {
       </Pressable>
       {isOpen && (
         <Text style={[styles.sms, styles.divider]} selectable>
-          {transaction.smsBody}
+          {smsBody}
         </Text>
       )}
     </View>
@@ -152,7 +180,7 @@ function EditForm({ transaction, onDone }: { transaction: TransactionDetail; onD
 
       <View style={[styles.group, styles.editGroup]}>
         <View style={styles.field}>
-          <Text style={styles.fieldLabel}>{transaction.kind === 'transfer' ? 'Paid to' : 'Merchant'}</Text>
+          <Text style={styles.fieldLabel}>{transaction.kind === 'card' ? 'Merchant' : 'Paid to'}</Text>
           <TextInput
             style={styles.input}
             value={merchant}
@@ -206,6 +234,7 @@ function TextButton({
 }
 
 function summaryFields(transaction: TransactionDetail): [label: string, value: string][] {
+  if (transaction.kind === 'cash') return [['Paid with', 'Cash']];
   if (transaction.kind === 'transfer') return [['From', `${transaction.bank} account`]];
   const fields: [label: string, value: string][] = [['Card', `${transaction.bank} ••${transaction.cardLast4}`]];
   if (transaction.merchantCountry) fields.push(['Country', transaction.merchantCountry]);
@@ -231,6 +260,7 @@ const styles = StyleSheet.create({
   field: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46, paddingRight: 14 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
   fieldLabel: { fontSize: 16, color: colors.secondaryLabel },
+  link: { color: colors.tint },
   fieldValue: { flex: 1, fontSize: 16, color: colors.label, fontVariant: ['tabular-nums'], textAlign: 'right' },
   input: { flex: 1, fontSize: 16, color: colors.label, textAlign: 'right', paddingVertical: 12 },
   footnote: { fontSize: 13, lineHeight: 18, color: colors.secondaryLabel, marginTop: 8, marginHorizontal: 4 },

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { migrateDatabase, type Database } from '@/db/database';
 import { createInMemoryDatabase } from '@/db/in-memory-database';
-import { ingestSms, listTransactions } from '@/db/sms-store';
+import { ingestSms, listTransactions , sourceOf } from '@/db/sms-store';
 
 import type { BankSmsInbox, BankSmsInboxEntry } from './bank-sms-inbox';
 import { drainBankSmsInbox } from './drain-bank-sms-inbox';
@@ -77,7 +77,7 @@ describe('drainBankSmsInbox', () => {
     expect(result.failedCount).toBe(1);
     expect(result.firstError).toEqual(new Error('disk full'));
     expect(fake.remainingIds()).toEqual(['entry-0']);
-    expect((await listTransactions(db)).map((t) => t.bank)).toEqual(['MIB']);
+    expect((await listTransactions(db)).map(sourceOf)).toEqual(['MIB']);
   });
 
   it('does not duplicate a transaction when removal failed after it was stored', async () => {

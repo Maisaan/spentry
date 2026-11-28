@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { migrateDatabase, onWriteCommitted, writeTransaction, type Database } from './database';
 import { createInMemoryDatabase } from './in-memory-database';
 import {
+  addCashTransaction,
   deleteTransaction,
   deleteUnrecognizedSms,
   editTransaction,
@@ -13,6 +14,7 @@ import {
   loadTransactionsOverview,
   logTransfer,
   reparseUnrecognizedSms,
+  setTransactionCategory,
 } from './sms-store';
 
 const BML_SMS =
@@ -155,7 +157,7 @@ describe('sms store', () => {
     });
 
     it('lists one bank', async () => {
-      const mib = await listTransactions(db, { bank: 'MIB' });
+      const mib = await listTransactions(db, { source: 'MIB' });
       expect(mib.map((t) => t.merchant)).toEqual(['EYDIA']);
     });
 
@@ -168,10 +170,10 @@ describe('sms store', () => {
       expect(await listTransactions(db, { search: '_' })).toEqual([]);
     });
 
-    it('reports banks and whether earlier months have transactions', async () => {
+    it('reports sources and whether earlier months have transactions', async () => {
       const november = await loadTransactionsOverview(db, { month: '2026-11' });
       expect(november).toMatchObject({
-        banks: ['BML', 'MIB'],
+        sources: ['BML', 'MIB'],
         hasAnyTransactions: true,
         hasEarlierTransactions: true,
       });
@@ -238,7 +240,7 @@ describe('sms store', () => {
       await editTransaction(db, purchase.id, { merchant: 'Stockman', currency: 'MVR', amountMinor: 30000 });
       await editTransaction(db, purchase.id, { merchant: 'STOCKMAN', currency: 'MVR', amountMinor: 30000 });
 
-      expect(await db.getAllAsync('SELECT * FROM merchant_names')).toEqual([]);
+      expect(await db.getAllAsync('SELECT * FROM merchant_profiles')).toEqual([]);
     });
 
     it('renames a transfer on its own', async () => {
@@ -251,6 +253,59 @@ describe('sms store', () => {
       await editTransaction(db, transfer.id, { merchant: 'Ali Mohamed', currency: 'MVR', amountMinor: 100 });
 
       expect((await listTransactions(db)).map((t) => t.merchant).sort()).toEqual(['Ali', 'Ali Mohamed']);
+    });
+  });
+
+  describe('cash and categories', () => {
+    it('adds cash spending with no SMS, filed under Cash', async () => {
+      await ingestSms(db, BML_SMS, RECEIVED_AT);
+      await addCashTransaction(db, {
+        merchant: 'Fish market',
+        currency: 'MVR',
+        amountMinor: 12000,
+        category: 'groceries',
+        occurredAt: new Date('2026-11-21T03:00:00Z'),
+      });
+
+      const cash = await listTransactions(db, { source: 'Cash' });
+      expect(cash).toEqual([
+        {
+          id: expect.any(Number),
+          kind: 'cash',
+          occurredAt: '2026-11-21T08:00:00+05:00',
+          currency: 'MVR',
+          amountMinor: 12000,
+          merchant: 'Fish market',
+          category: 'groceries',
+        },
+      ]);
+      expect(await getTransactionDetail(db, cash[0].id)).toMatchObject({ smsBody: null });
+      expect(await loadTransactionsOverview(db)).toMatchObject({ sources: ['BML', 'Cash'] });
+
+      await deleteTransaction(db, cash[0].id);
+      expect(await listTransactions(db, { source: 'Cash' })).toEqual([]);
+    });
+
+    it('guesses a category from the merchant until one is chosen, then applies it to the merchant', async () => {
+      await ingestSms(db, BML_SMS.replace('STOCKMAN', 'SUPERMART'), RECEIVED_AT);
+      await ingestSms(db, BML_SMS.replace('STOCKMAN', 'SUPERMART').replace('19:00:21', '20:00:00'), RECEIVED_AT);
+      const [latest] = await listTransactions(db);
+      expect(latest.category).toBe('groceries');
+
+      await setTransactionCategory(db, latest.id, 'shopping');
+
+      expect((await listTransactions(db)).map((t) => t.category)).toEqual(['shopping', 'shopping']);
+    });
+
+    it('files transfers under Transfers unless told otherwise, one at a time', async () => {
+      await ingestSms(db, 'BML Internet Banking: Your One Time Password is 566302. Do not share your OTP.', RECEIVED_AT);
+      const [otp] = await listUnrecognizedSms(db);
+      await logTransfer(db, otp.id, { recipient: 'Ali', currency: 'MVR', amountMinor: 100 });
+      const [transfer] = await listTransactions(db);
+      expect(transfer.category).toBe('transfers');
+
+      await setTransactionCategory(db, transfer.id, 'food');
+      expect((await listTransactions(db))[0].category).toBe('food');
     });
   });
 
@@ -312,6 +367,7 @@ describe('sms store', () => {
         merchantCountry: undefined,
         referenceNo: 'x',
         approvalCode: 'y',
+        category: 'other',
       },
     ]);
   });

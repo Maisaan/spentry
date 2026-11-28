@@ -71,6 +71,46 @@ const MIGRATIONS = [
     display_name TEXT NOT NULL
   );
   `,
+  // Cash entries have no SMS or bank, and every transaction can carry a category.
+  `
+  CREATE TABLE transactions_v4 (
+    id INTEGER PRIMARY KEY,
+    sms_id INTEGER UNIQUE REFERENCES sms_messages (id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('card', 'transfer', 'cash')),
+    bank TEXT,
+    card_last4 TEXT,
+    occurred_at TEXT NOT NULL,
+    currency TEXT NOT NULL,
+    amount_minor INTEGER NOT NULL,
+    merchant TEXT NOT NULL,
+    merchant_country TEXT,
+    reference_no TEXT,
+    approval_code TEXT,
+    category TEXT,
+    CHECK (kind = 'cash' OR (sms_id IS NOT NULL AND bank IS NOT NULL)),
+    CHECK (kind <> 'card' OR (card_last4 IS NOT NULL AND approval_code IS NOT NULL))
+  );
+
+  INSERT INTO transactions_v4 (
+    id, sms_id, kind, bank, card_last4, occurred_at, currency, amount_minor, merchant,
+    merchant_country, reference_no, approval_code
+  )
+  SELECT id, sms_id, kind, bank, card_last4, occurred_at, currency, amount_minor, merchant,
+         merchant_country, reference_no, approval_code
+  FROM transactions;
+
+  DROP TABLE transactions;
+  ALTER TABLE transactions_v4 RENAME TO transactions;
+  CREATE INDEX transactions_occurred_at ON transactions (occurred_at DESC, id DESC);
+
+  CREATE TABLE merchant_profiles (
+    merchant_in_sms TEXT PRIMARY KEY,
+    display_name TEXT,
+    category TEXT
+  );
+  INSERT INTO merchant_profiles (merchant_in_sms, display_name) SELECT merchant_in_sms, display_name FROM merchant_names;
+  DROP TABLE merchant_names;
+  `,
 ];
 
 export async function migrateDatabase(db: Database): Promise<void> {
