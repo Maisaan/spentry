@@ -4,6 +4,10 @@ import type { Bank } from './card-transaction';
 // Must match possibleTransferSms in modules/transfer-notifications/ios/PossibleTransferNotifications.swift.
 const POSSIBLE_TRANSFER_SMS = /^BML Internet Banking: Your One Time Password is \d{4,8}\b/;
 
+// Scan to pay texts the same password, then the card purchase SMS within seconds.
+// Must match scanToPayWindow in modules/transfer-notifications/ios/PossibleTransferNotifications.swift.
+export const SCAN_TO_PAY_WINDOW_MS = 12_000;
+
 export function possibleTransferBank(body: string): Bank | null {
   return POSSIBLE_TRANSFER_SMS.test(body.trim()) ? 'BML' : null;
 }

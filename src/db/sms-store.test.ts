@@ -319,6 +319,44 @@ describe('sms store', () => {
     expect(await loadTransactionsOverview(db)).toMatchObject({ transactions: [], unreadableSmsCount: 0 });
   });
 
+  describe('scan to pay', () => {
+    const PASSWORD_SMS = 'BML Internet Banking: Your One Time Password is 566302. Do not share your OTP.';
+    const secondsAfter = (seconds: number) => new Date(RECEIVED_AT.getTime() + seconds * 1000);
+
+    it('drops the password SMS when a BML purchase follows within 12 seconds', async () => {
+      await ingestSms(db, PASSWORD_SMS, RECEIVED_AT);
+      await ingestSms(db, BML_SMS, secondsAfter(12));
+
+      expect(await loadTransactionsOverview(db)).toMatchObject({
+        transactions: [{ merchant: 'STOCKMAN' }],
+        possibleTransferCount: 0,
+      });
+    });
+
+    it('keeps the password SMS as a possible transfer when the purchase comes later', async () => {
+      await ingestSms(db, PASSWORD_SMS, RECEIVED_AT);
+      await ingestSms(db, BML_SMS, secondsAfter(13));
+
+      expect(await loadTransactionsOverview(db)).toMatchObject({ possibleTransferCount: 1 });
+    });
+
+    it('keeps the password SMS when the purchase is from another bank', async () => {
+      await ingestSms(db, PASSWORD_SMS, RECEIVED_AT);
+      await ingestSms(db, MIB_SMS, secondsAfter(5));
+
+      expect(await loadTransactionsOverview(db)).toMatchObject({ possibleTransferCount: 1 });
+    });
+
+    it('keeps a transfer already logged from the password SMS', async () => {
+      await ingestSms(db, PASSWORD_SMS, RECEIVED_AT);
+      const [otp] = await listUnrecognizedSms(db);
+      await logTransfer(db, otp.id, { recipient: 'Ali', currency: 'MVR', amountMinor: 100 });
+      await ingestSms(db, BML_SMS, secondsAfter(5));
+
+      expect((await listTransactions(db)).map((t) => t.kind).sort()).toEqual(['card', 'transfer']);
+    });
+  });
+
   it('counts possible transfers apart from unreadable SMS', async () => {
     await ingestSms(db, 'BML Internet Banking: Your One Time Password is 566302. Do not share your OTP.', RECEIVED_AT);
     await ingestSms(db, 'Your OTP is 123456', RECEIVED_AT);

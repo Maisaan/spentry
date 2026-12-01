@@ -1,6 +1,6 @@
 import type { Bank, CardTransaction } from '@/sms/card-transaction';
 import { parseCardTransactionSms } from '@/sms/parse-card-transaction-sms';
-import { possibleTransferBank } from '@/sms/possible-transfer';
+import { possibleTransferBank, SCAN_TO_PAY_WINDOW_MS } from '@/sms/possible-transfer';
 import { maldivesIsoTimestamp, shiftMonth, type Month } from '@/transactions/calendar';
 import { guessCategory, isCategoryId, type CategoryId } from '@/transactions/categories';
 import type { TransferDetails } from '@/transactions/transfer-reply';
@@ -61,8 +61,21 @@ export async function ingestSms(
     if (inserted.changes === 0) return;
 
     const transaction = parse(text);
-    if (transaction) await insertTransaction(db, inserted.lastInsertRowId, transaction);
+    if (!transaction) return;
+    await insertTransaction(db, inserted.lastInsertRowId, transaction);
+    await deleteScanToPayPasswords(db, transaction.bank, receivedAt);
   });
+}
+
+async function deleteScanToPayPasswords(db: Database, bank: Bank, purchaseReceivedAt: Date): Promise<void> {
+  const recentUnrecognized = await db.getAllAsync<{ id: number; body: string }>(
+    `SELECT s.id, s.body ${UNRECOGNIZED_SMS} AND s.received_at BETWEEN ? AND ?`,
+    new Date(purchaseReceivedAt.getTime() - SCAN_TO_PAY_WINDOW_MS).toISOString(),
+    purchaseReceivedAt.toISOString(),
+  );
+  for (const sms of recentUnrecognized) {
+    if (possibleTransferBank(sms.body) === bank) await db.runAsync('DELETE FROM sms_messages WHERE id = ?', sms.id);
+  }
 }
 
 export async function reparseUnrecognizedSms(

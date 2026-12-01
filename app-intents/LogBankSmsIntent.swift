@@ -18,6 +18,7 @@ struct LogBankSmsIntent: AppIntent {
   @MainActor
   func perform() async throws -> some IntentResult {
     try BankSmsInboxStore.append(message: message)
+    await PossibleTransferNotifications.cancelIfScanToPay(smsMessage: message)
     await PossibleTransferNotifications.notifyIfPossibleTransfer(smsMessage: message)
     // Carries no SMS data: it only wakes a running JS consumer to drain the inbox.
     await AppIntentDispatcher.shared.dispatch(name: "bankSmsInboxChanged")
