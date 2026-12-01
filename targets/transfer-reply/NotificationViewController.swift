@@ -56,12 +56,21 @@ final class NotificationViewController: UIViewController, UNNotificationContentE
       stack.topAnchor.constraint(equalTo: view.topAnchor, constant: 16),
       stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
       stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
+      stack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -16),
       buttons.heightAnchor.constraint(equalToConstant: 46),
     ])
-    preferredContentSize = CGSize(
-      width: view.bounds.width,
-      height: stack.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height + 32
-    )
+  }
+
+  override func viewDidLayoutSubviews() {
+    super.viewDidLayoutSubviews()
+    let fittingHeight = view.systemLayoutSizeFitting(
+      CGSize(width: view.bounds.width, height: UIView.layoutFittingCompressedSize.height),
+      withHorizontalFittingPriority: .required,
+      verticalFittingPriority: .fittingSizeLevel
+    ).height
+    if preferredContentSize.height != fittingHeight {
+      preferredContentSize = CGSize(width: view.bounds.width, height: fittingHeight)
+    }
   }
 
   func didReceive(_ notification: UNNotification) {
