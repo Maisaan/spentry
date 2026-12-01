@@ -12,6 +12,11 @@
       "appleTeamId": "3CDG93VPPJ",
       "config": {
         "usesNonExemptEncryption": false
+      },
+      "entitlements": {
+        "com.apple.security.application-groups": [
+          "group.com.maisaan.spentry"
+        ]
       }
     },
     "android": {
@@ -38,7 +43,8 @@
       ],
       "expo-app-intents",
       "expo-sqlite",
-      "./plugins/with-nvm-node-binary"
+      "./plugins/with-nvm-node-binary",
+      "@bacons/apple-targets"
     ],
     "experiments": {
       "typedRoutes": true,

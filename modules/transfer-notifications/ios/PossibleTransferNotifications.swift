@@ -24,7 +24,7 @@ public enum PossibleTransferNotifications {
     registerCategory()
     let content = UNMutableNotificationContent()
     content.title = "Possible BML transfer"
-    content.body = "Press and hold to log it: name, amount"
+    content.body = "Pull down to log it"
     content.categoryIdentifier = categoryIdentifier
     content.userInfo = [smsMessageKey: message]
     let trigger = UNTimeIntervalNotificationTrigger(timeInterval: scanToPayWindow, repeats: false)
