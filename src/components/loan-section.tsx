@@ -1,7 +1,9 @@
+import { Host, Toggle } from '@expo/ui/swift-ui';
+import { labelsHidden } from '@expo/ui/swift-ui/modifiers';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text, useColorScheme, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 
 import { colors, iconHex } from '@/constants/colors';
 import type { Database } from '@/db/database';
@@ -32,7 +34,9 @@ export function LoanSwitchRow({ transaction }: { transaction: TransactionDetail 
     <View style={[styles.field, styles.divider]}>
       <Text style={styles.label}>Loan</Text>
       <View style={styles.spacer} />
-      <Switch value={isLoan} onValueChange={toggle} accessibilityLabel="Loan" />
+      <Host matchContents>
+        <Toggle isOn={isLoan} onIsOnChange={toggle} label="Loan" modifiers={[labelsHidden()]} />
+      </Host>
     </View>
   );
 }
