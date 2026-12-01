@@ -6,6 +6,7 @@ import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-nativ
 
 import { CategoryIcon } from '@/components/category-icon';
 import { GlassButton } from '@/components/glass-button';
+import { LoanReturns, LoanSwitchRow } from '@/components/loan-section';
 import { colors } from '@/constants/colors';
 import type { Database } from '@/db/database';
 import {
@@ -54,7 +55,11 @@ function Summary({ transaction, onEdit }: { transaction: TransactionDetail; onEd
     router.push({ pathname: '/choose-category', params: { transactionId: transaction.id } });
 
   const confirmDelete = () => {
-    const consequence = transaction.smsBody === null ? 'This can’t be undone.' : 'Its SMS is deleted too. This can’t be undone.';
+    const hasSms = transaction.smsBody !== null;
+    const hasReturns = Boolean(transaction.loan?.returnedMinor);
+    const alsoDeleted =
+      hasSms && hasReturns ? 'Its SMS and returns are' : hasSms ? 'Its SMS is' : hasReturns ? 'Its returns are' : null;
+    const consequence = `${alsoDeleted ? `${alsoDeleted} deleted too. ` : ''}This can’t be undone.`;
     Alert.alert(`Delete this ${noun}?`, consequence, [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -105,8 +110,10 @@ function Summary({ transaction, onEdit }: { transaction: TransactionDetail; onEd
           <Text style={[styles.fieldValue, styles.link]}>{category.label}</Text>
           <SymbolView name="chevron.right" size={12} weight="semibold" tintColor="gray" />
         </Pressable>
+        <LoanSwitchRow transaction={transaction} />
       </View>
       <Footnote transaction={transaction} />
+      <LoanReturns transaction={transaction} />
 
       {transaction.smsBody !== null && <OriginalSms smsBody={transaction.smsBody} />}
 

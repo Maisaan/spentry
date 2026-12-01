@@ -277,6 +277,7 @@ describe('sms store', () => {
           amountMinor: 12000,
           merchant: 'Fish market',
           category: 'groceries',
+          loan: null,
         },
       ]);
       expect(await getTransactionDetail(db, cash[0].id)).toMatchObject({ smsBody: null });
@@ -406,6 +407,7 @@ describe('sms store', () => {
         referenceNo: 'x',
         approvalCode: 'y',
         category: 'other',
+        loan: null,
       },
     ]);
   });

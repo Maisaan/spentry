@@ -1,15 +1,16 @@
 import { Link, router, Stack } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, SectionList, StyleSheet, Text, useColorScheme, View } from 'react-native';
 
 import { CategoryBreakdown } from '@/components/category-breakdown';
 import { DaySectionHeader, RowSeparator } from '@/components/day-section';
 import { GlassButton } from '@/components/glass-button';
+import { IconsaxIcon } from '@/components/iconsax-icon';
 import { SourceFilter } from '@/components/source-filter';
 import { TransactionRow } from '@/components/transaction-row';
-import { colors } from '@/constants/colors';
+import { colors, iconHex } from '@/constants/colors';
 import type { Database } from '@/db/database';
-import { loadTransactionsOverview, type Source, type TransactionsOverview } from '@/db/sms-store';
+import { loadTransactionsOverview, type OwedLoans, type Source, type TransactionsOverview } from '@/db/sms-store';
 import { useDatabaseQuery } from '@/db/use-database-query';
 import { useBankSmsInboxProblem } from '@/sms/bank-sms-inbox-provider';
 import { maldivesToday, monthOf, monthTitle, shiftMonth, type Month } from '@/transactions/calendar';
@@ -35,6 +36,9 @@ export default function TransactionsScreen() {
       <Stack.Title large>{monthTitle(month, today)}</Stack.Title>
       <Stack.Toolbar placement="left">
         <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel="More">
+          <Stack.Toolbar.MenuAction icon="banknote" onPress={() => router.push('/loans')}>
+            Loans
+          </Stack.Toolbar.MenuAction>
           <Stack.Toolbar.MenuAction icon="message.badge" onPress={() => router.push('/setup')}>
             Set up SMS logging
           </Stack.Toolbar.MenuAction>
@@ -95,7 +99,7 @@ type TransactionListProps = {
 
 function TransactionList({ overview, today, month, monthName, search, source, onSourceChange }: TransactionListProps) {
   const inboxProblem = useBankSmsInboxProblem();
-  const { transactions, sources, possibleTransferCount, unreadableSmsCount } = overview;
+  const { transactions, sources, possibleTransferCount, unreadableSmsCount, owedLoans } = overview;
 
   return (
     <SectionList
@@ -111,6 +115,7 @@ function TransactionList({ overview, today, month, monthName, search, source, on
           {inboxProblem && <Text style={[styles.notice, styles.error]}>{inboxProblem}</Text>}
           {search === undefined && <MonthSummary overview={overview} month={month} source={source} />}
           {sources.length > 1 && <SourceFilter sources={sources} selected={source} onChange={onSourceChange} />}
+          {owedLoans.count > 0 && <OwedLoansBanner owedLoans={owedLoans} />}
           {possibleTransferCount + unreadableSmsCount > 0 && (
             <ReviewBanner possibleTransferCount={possibleTransferCount} unreadableSmsCount={unreadableSmsCount} />
           )}
@@ -174,11 +179,26 @@ function ReviewBanner({
   if (unreadableSmsCount > 0) parts.push(`${unreadableSmsCount} unreadable SMS`);
 
   return (
-    <View style={styles.review}>
-      <Text style={styles.reviewText} numberOfLines={1}>
+    <View style={[styles.banner, styles.reviewBanner]}>
+      <Text style={[styles.bannerText, styles.reviewBannerText]} numberOfLines={1}>
         {parts.join(' · ')}
       </Text>
       <GlassButton label="Review" onPress={() => router.push('/review')} size="small" prominent />
+    </View>
+  );
+}
+
+function OwedLoansBanner({ owedLoans }: { owedLoans: OwedLoans }) {
+  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const loans = owedLoans.count === 1 ? '1 loan' : `${owedLoans.count} loans`;
+
+  return (
+    <View style={[styles.banner, styles.loansBanner]}>
+      <IconsaxIcon name="moneyReceive" size={20} color={iconHex.repaid[scheme]} />
+      <Text style={[styles.bannerText, styles.loansBannerText]} numberOfLines={1}>
+        {loans} · {formatAmount(owedLoans.homeCurrencyOwedMinor)} owed to you
+      </Text>
+      <GlassButton label="Loans" onPress={() => router.push('/loans')} size="small" />
     </View>
   );
 }
@@ -217,17 +237,20 @@ const styles = StyleSheet.create({
   },
   summaryCurrency: { fontSize: 18, fontWeight: '500', letterSpacing: 0, color: colors.secondaryLabel },
   summaryDetail: { fontSize: 15, color: colors.secondaryLabel, marginTop: 2 },
-  review: {
+  banner: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 8,
     marginHorizontal: 20,
     marginTop: 16,
     paddingVertical: 10,
     paddingLeft: 14,
     paddingRight: 10,
     borderRadius: 12,
-    backgroundColor: colors.warningSurface,
   },
-  reviewText: { fontSize: 15, fontWeight: '500', color: colors.warningOnSurface },
+  bannerText: { flex: 1, fontSize: 15, fontWeight: '500' },
+  reviewBanner: { backgroundColor: colors.warningSurface },
+  reviewBannerText: { color: colors.warningOnSurface },
+  loansBanner: { backgroundColor: colors.successSurface },
+  loansBannerText: { color: colors.successOnSurface },
 });

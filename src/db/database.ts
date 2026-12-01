@@ -111,6 +111,20 @@ const MIGRATIONS = [
   INSERT INTO merchant_profiles (merchant_in_sms, display_name) SELECT merchant_in_sms, display_name FROM merchant_names;
   DROP TABLE merchant_names;
   `,
+  // Loans cascade from transactions, so a later rebuild that drops the transactions table would delete them all.
+  `
+  CREATE TABLE loans (
+    transaction_id INTEGER PRIMARY KEY REFERENCES transactions (id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE loan_returns (
+    id INTEGER PRIMARY KEY,
+    loan_id INTEGER NOT NULL REFERENCES loans (transaction_id) ON DELETE CASCADE,
+    returned_at TEXT NOT NULL,
+    amount_minor INTEGER NOT NULL CHECK (amount_minor > 0)
+  );
+  CREATE INDEX loan_returns_loan_id ON loan_returns (loan_id, returned_at);
+  `,
 ];
 
 export async function migrateDatabase(db: Database): Promise<void> {

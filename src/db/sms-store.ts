@@ -3,13 +3,17 @@ import { parseCardTransactionSms } from '@/sms/parse-card-transaction-sms';
 import { possibleTransferBank, SCAN_TO_PAY_WINDOW_MS } from '@/sms/possible-transfer';
 import { maldivesIsoTimestamp, shiftMonth, type Month } from '@/transactions/calendar';
 import { guessCategory, isCategoryId, type CategoryId } from '@/transactions/categories';
+import { HOME_CURRENCY } from '@/transactions/money';
 import type { TransferDetails } from '@/transactions/transfer-reply';
 
 import { writeTransaction, type Database, type SqlParam } from './database';
 
+/** Money lent out of a transaction, and how much of it has come back so far. */
+export type Loan = { returnedMinor: number; owedMinor: number; lastReturnedAt: string | null };
 type SharedFields = Pick<CardTransaction, 'occurredAt' | 'currency' | 'amountMinor' | 'merchant'> & {
   id: number;
   category: CategoryId;
+  loan: Loan | null;
 };
 /** `merchant` is the name to show (yours, if you renamed it); `merchantInSms` is how the bank wrote it. */
 export type StoredCardTransaction = CardTransaction & SharedFields & { kind: 'card'; merchantInSms: string };
@@ -21,7 +25,7 @@ export type StoredTransaction = StoredCardTransaction | StoredTransfer | StoredC
 export type Source = Bank | 'Cash';
 export type TransactionDetail = StoredTransaction & { smsBody: string | null };
 export type UnrecognizedSms = { id: number; body: string; receivedAt: string; possibleTransferBank: Bank | null };
-export type TransactionFilter = { month?: Month; source?: Source; search?: string };
+export type TransactionFilter = { month?: Month; source?: Source; search?: string; onlyLoans?: boolean };
 export type CashEntry = Pick<StoredCashTransaction, 'merchant' | 'currency' | 'amountMinor' | 'category'> & {
   occurredAt: Date;
 };
@@ -32,7 +36,9 @@ export type TransactionsOverview = {
   hasEarlierTransactions: boolean;
   possibleTransferCount: number;
   unreadableSmsCount: number;
+  owedLoans: OwedLoans;
 };
+export type OwedLoans = { count: number; homeCurrencyOwedMinor: number };
 
 type SmsParser = (body: string) => CardTransaction | null;
 
@@ -222,7 +228,7 @@ export async function loadTransactionsOverview(
   db: Database,
   filter: TransactionFilter = {},
 ): Promise<TransactionsOverview> {
-  const [transactions, sources, flags, unrecognized] = await Promise.all([
+  const [transactions, sources, flags, unrecognized, owedLoans] = await Promise.all([
     listTransactions(db, filter),
     db.getAllAsync<{ source: Source }>(
       `SELECT DISTINCT ${SOURCE} AS source FROM transactions t ORDER BY t.bank IS NULL, source`,
@@ -233,6 +239,12 @@ export async function loadTransactionsOverview(
       filter.month ?? '',
     ),
     listUnrecognizedSms(db),
+    db.getFirstAsync<OwedLoans>(
+      `SELECT COUNT(*) AS count,
+              COALESCE(SUM(CASE WHEN t.currency = ? THEN ${OWED} END), 0) AS homeCurrencyOwedMinor
+       FROM transactions t ${LOAN_JOINS} WHERE l.transaction_id IS NOT NULL AND ${OWED} > 0`,
+      HOME_CURRENCY,
+    ),
   ]);
   const possibleTransferCount = unrecognized.filter((sms) => sms.possibleTransferBank).length;
   return {
@@ -242,6 +254,7 @@ export async function loadTransactionsOverview(
     hasEarlierTransactions: Boolean(flags?.hasEarlier),
     possibleTransferCount,
     unreadableSmsCount: unrecognized.length - possibleTransferCount,
+    owedLoans: owedLoans ?? { count: 0, homeCurrencyOwedMinor: 0 },
   };
 }
 
@@ -264,16 +277,28 @@ export async function listUnrecognizedSms(db: Database): Promise<UnrecognizedSms
 
 const SOURCE = `COALESCE(t.bank, 'Cash')`;
 
+const LOAN_JOINS = `LEFT JOIN loans l ON l.transaction_id = t.id
+  LEFT JOIN (
+    SELECT loan_id, SUM(amount_minor) AS returned_minor, MAX(returned_at) AS last_returned_at
+    FROM loan_returns GROUP BY loan_id
+  ) r
+    ON r.loan_id = t.id`;
+
+const OWED = 't.amount_minor - COALESCE(r.returned_minor, 0)';
+
 const TRANSACTIONS_WITH_NAMES = `transactions t
-  LEFT JOIN merchant_profiles p ON t.kind = 'card' AND p.merchant_in_sms = t.merchant`;
+  LEFT JOIN merchant_profiles p ON t.kind = 'card' AND p.merchant_in_sms = t.merchant
+  ${LOAN_JOINS}`;
 
 const TRANSACTION_COLUMNS = `t.id, t.kind, t.bank, t.card_last4, t.occurred_at, t.currency, t.amount_minor,
   COALESCE(p.display_name, t.merchant) AS merchant, t.merchant AS merchant_in_sms,
-  t.merchant_country, t.reference_no, t.approval_code, COALESCE(t.category, p.category) AS category`;
+  t.merchant_country, t.reference_no, t.approval_code, COALESCE(t.category, p.category) AS category,
+  l.transaction_id IS NOT NULL AS is_loan, COALESCE(r.returned_minor, 0) AS loan_returned_minor,
+  r.last_returned_at AS loan_last_returned_at`;
 
 export async function listTransactions(
   db: Database,
-  { month, source, search }: TransactionFilter = {},
+  { month, source, search, onlyLoans }: TransactionFilter = {},
 ): Promise<StoredTransaction[]> {
   const conditions: string[] = [];
   const params: SqlParam[] = [];
@@ -292,6 +317,7 @@ export async function listTransactions(
     conditions.push("(t.merchant LIKE ? ESCAPE '\\' OR p.display_name LIKE ? ESCAPE '\\')");
     params.push(pattern, pattern);
   }
+  if (onlyLoans) conditions.push('l.transaction_id IS NOT NULL');
 
   const rows = await db.getAllAsync<TransactionRow>(
     `SELECT ${TRANSACTION_COLUMNS}
@@ -336,6 +362,9 @@ type TransactionRow = {
   reference_no: string | null;
   approval_code: string | null;
   category: string | null;
+  is_loan: number;
+  loan_returned_minor: number;
+  loan_last_returned_at: string | null;
 };
 
 function toStoredTransaction(row: TransactionRow): StoredTransaction {
@@ -345,6 +374,13 @@ function toStoredTransaction(row: TransactionRow): StoredTransaction {
     currency: row.currency,
     amountMinor: row.amount_minor,
     merchant: row.merchant,
+    loan: row.is_loan
+      ? {
+          returnedMinor: row.loan_returned_minor,
+          owedMinor: Math.max(0, row.amount_minor - row.loan_returned_minor),
+          lastReturnedAt: row.loan_last_returned_at,
+        }
+      : null,
   };
   const chosenCategory = row.category !== null && isCategoryId(row.category) ? row.category : null;
   if (row.kind === 'cash') return { ...shared, kind: 'cash', category: chosenCategory ?? 'other' };

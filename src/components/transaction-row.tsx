@@ -6,15 +6,17 @@ import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeabl
 import { colors } from '@/constants/colors';
 import { deleteTransaction, sourceOf, type StoredTransaction } from '@/db/sms-store';
 import { describeError } from '@/describe-error';
-import { formatMoney } from '@/transactions/money';
+import { formatAmount, formatMoney } from '@/transactions/money';
 
 import { CategoryIcon } from './category-icon';
 
-export function TransactionRow({ transaction }: { transaction: StoredTransaction }) {
+/** `detail` replaces the usual source and time line. */
+export function TransactionRow({ transaction, detail }: { transaction: StoredTransaction; detail?: string }) {
   const db = useSQLiteContext();
-  const { id, merchant, occurredAt } = transaction;
+  const { id, merchant, occurredAt, loan } = transaction;
   const source = transaction.kind === 'transfer' ? `${transaction.bank} transfer` : sourceOf(transaction);
-  const meta = `${source} · ${occurredAt.slice(11, 16)}`;
+  const meta = detail ?? `${source} · ${occurredAt.slice(11, 16)}`;
+  const loanStatus = loan && (loan.owedMinor > 0 ? `${formatAmount(loan.owedMinor)} owed` : 'Repaid');
 
   const remove = () =>
     deleteTransaction(db, id).catch((error: unknown) => Alert.alert('Couldn’t delete it', describeError(error)));
@@ -32,7 +34,7 @@ export function TransactionRow({ transaction }: { transaction: StoredTransaction
       <Pressable
         onPress={() => router.push({ pathname: '/transaction/[id]', params: { id } })}
         accessibilityRole="button"
-        accessibilityLabel={`${merchant}, ${formatMoney(transaction)}, ${meta}`}
+        accessibilityLabel={[merchant, formatMoney(transaction), meta, loanStatus].filter(Boolean).join(', ')}
         accessibilityActions={[{ name: 'delete', label: 'Delete' }]}
         onAccessibilityAction={(event) => event.nativeEvent.actionName === 'delete' && remove()}
         style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
@@ -43,7 +45,10 @@ export function TransactionRow({ transaction }: { transaction: StoredTransaction
           </Text>
           <Text style={styles.meta}>{meta}</Text>
         </View>
-        <Text style={styles.amount}>{formatMoney(transaction)}</Text>
+        <View style={styles.amountColumn}>
+          <Text style={styles.amount}>{formatMoney(transaction)}</Text>
+          {loan && <Text style={[styles.meta, loan.owedMinor > 0 ? styles.owed : styles.repaid]}>{loanStatus}</Text>}
+        </View>
       </Pressable>
     </ReanimatedSwipeable>
   );
@@ -62,6 +67,9 @@ const styles = StyleSheet.create({
   details: { flex: 1, gap: 1 },
   merchant: { fontSize: 16, fontWeight: '500', color: colors.label },
   meta: { fontSize: 13, color: colors.secondaryLabel },
+  amountColumn: { alignItems: 'flex-end', gap: 1 },
+  owed: { color: colors.warning },
+  repaid: { color: colors.success },
   amount: { fontSize: 16, fontWeight: '500', fontVariant: ['tabular-nums'], color: colors.label },
   deleteAction: { width: 88, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.destructive },
   deleteLabel: { fontSize: 16, fontWeight: '600', color: 'white' },
