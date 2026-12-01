@@ -16,7 +16,6 @@ import { IconsaxIcon } from './iconsax-icon';
 
 export function LoanSwitchRow({ transaction }: { transaction: TransactionDetail }) {
   const db = useSQLiteContext();
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const isLoan = transaction.loan !== null;
 
   const fail = (error: unknown) => Alert.alert('Couldn’t change the loan', describeError(error));
@@ -31,7 +30,6 @@ export function LoanSwitchRow({ transaction }: { transaction: TransactionDetail 
 
   return (
     <View style={[styles.field, styles.divider]}>
-      <IconsaxIcon name="moneySend" size={20} color={iconHex.owed[scheme]} />
       <Text style={styles.label}>Loan</Text>
       <View style={styles.spacer} />
       <Switch value={isLoan} onValueChange={toggle} accessibilityLabel="Loan" />
