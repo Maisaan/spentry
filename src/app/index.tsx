@@ -103,6 +103,7 @@ function TransactionList({ overview, today, month, monthName, search, source, on
 
   return (
     <SectionList
+      showsVerticalScrollIndicator={false}
       sections={groupByDay(transactions)}
       keyExtractor={(transaction) => String(transaction.id)}
       renderItem={({ item }) => <TransactionRow transaction={item} />}
