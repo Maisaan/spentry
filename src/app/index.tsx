@@ -58,10 +58,6 @@ export default function TransactionsScreen() {
         />
       </Stack.Toolbar>
       <Stack.SearchBar placeholder="Search transactions" onChangeText={(event) => setSearch(event.nativeEvent.text)} />
-      <Stack.Toolbar>
-        <Stack.Toolbar.SearchBarSlot />
-      </Stack.Toolbar>
-
       {overview.status === 'error' ? (
         <ScrollView contentInsetAdjustmentBehavior="automatic">
           <Text style={[styles.message, styles.error]}>Couldn&apos;t load transactions: {overview.message}</Text>
@@ -79,6 +75,10 @@ export default function TransactionsScreen() {
           />
         )
       )}
+      {/* Keep after the list: the large title only collapses when the list is the screen's first native view. */}
+      <Stack.Toolbar>
+        <Stack.Toolbar.SearchBarSlot />
+      </Stack.Toolbar>
     </>
   );
 }
