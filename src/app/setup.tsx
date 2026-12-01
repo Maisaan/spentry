@@ -1,6 +1,6 @@
-import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { GlassButton } from '@/components/glass-button';
 import { colors } from '@/constants/colors';
 
 // Set to an iCloud link of a shared automation once iOS is confirmed to import automations that way.
@@ -30,9 +30,11 @@ export default function SetupScreen() {
       </Text>
 
       {AUTOMATION_SHARE_URL && (
-        <PrimaryButton
+        <GlassButton
+          prominent
+          fullWidth
           label="Add the automation"
-          symbol="plus.circle.fill"
+          systemImage="plus.circle.fill"
           onPress={() => Linking.openURL(AUTOMATION_SHARE_URL)}
         />
       )}
@@ -51,21 +53,18 @@ export default function SetupScreen() {
         ))}
       </View>
 
-      <PrimaryButton label="Open Shortcuts" symbol="arrow.up.forward.app" onPress={() => Linking.openURL('shortcuts://')} />
+      <GlassButton
+        prominent
+        fullWidth
+        label="Open Shortcuts"
+        systemImage="arrow.up.forward.app"
+        onPress={() => Linking.openURL('shortcuts://')}
+      />
       <Text style={styles.footnote}>
         Purchases appear here the next time you open Spentry. Card purchases are read automatically; a BML
         one-time password shows up as a possible transfer for you to confirm.
       </Text>
     </ScrollView>
-  );
-}
-
-function PrimaryButton({ label, symbol, onPress }: { label: string; symbol: SymbolViewProps['name']; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
-      <SymbolView name={symbol} size={18} tintColor="white" />
-      <Text style={styles.buttonLabel}>{label}</Text>
-    </Pressable>
   );
 }
 
@@ -86,16 +85,5 @@ const styles = StyleSheet.create({
   stepText: { flex: 1, gap: 2 },
   stepTitle: { fontSize: 17, fontWeight: '600', color: colors.label },
   stepDetail: { fontSize: 15, lineHeight: 21, color: colors.secondaryLabel },
-  button: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 14,
-    backgroundColor: colors.accent,
-  },
-  pressed: { opacity: 0.8 },
-  buttonLabel: { fontSize: 17, fontWeight: '600', color: 'white' },
   footnote: { fontSize: 13, lineHeight: 18, color: colors.secondaryLabel },
 });

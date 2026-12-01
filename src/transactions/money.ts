@@ -32,6 +32,13 @@ export function totalsByCurrency(transactions: Pick<StoredTransaction, 'currency
     .sort((a, b) => homeCurrencyFirst(a.currency, b.currency));
 }
 
+export function homeCurrencyTotal(transactions: Pick<StoredTransaction, 'currency' | 'amountMinor'>[]): number {
+  return transactions.reduce(
+    (sum, { currency, amountMinor }) => (currency === HOME_CURRENCY ? sum + amountMinor : sum),
+    0,
+  );
+}
+
 function homeCurrencyFirst(a: string, b: string): number {
   if (a === HOME_CURRENCY) return -1;
   if (b === HOME_CURRENCY) return 1;

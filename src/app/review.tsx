@@ -1,8 +1,9 @@
 import * as Clipboard from 'expo-clipboard';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { Alert, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { GlassButton } from '@/components/glass-button';
 import { colors } from '@/constants/colors';
 import { deleteUnrecognizedSms, listUnrecognizedSms, logTransfer, type UnrecognizedSms } from '@/db/sms-store';
 import { useDatabaseQuery } from '@/db/use-database-query';
@@ -101,14 +102,9 @@ function PossibleTransferCard({ sms }: { sms: UnrecognizedSms }) {
       </View>
       <View style={styles.actions}>
         <SecondaryButton label="Not a transfer" onPress={() => dismiss(db, sms)} />
-        <Pressable
-          onPress={save}
-          disabled={!canSave}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !canSave }}
-          style={[styles.action, styles.primaryAction, !canSave && styles.disabled]}>
-          <Text style={[styles.actionLabel, styles.primaryActionLabel]}>Save</Text>
-        </Pressable>
+        <View style={styles.action}>
+          <GlassButton label="Save" onPress={save} isDisabled={!canSave} prominent fullWidth />
+        </View>
       </View>
     </View>
   );
@@ -135,9 +131,9 @@ function UnreadableSmsCard({ sms }: { sms: UnrecognizedSms }) {
 
 function SecondaryButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={styles.action}>
-      <Text style={styles.actionLabel}>{label}</Text>
-    </Pressable>
+    <View style={styles.action}>
+      <GlassButton label={label} onPress={onPress} fullWidth />
+    </View>
   );
 }
 
@@ -172,9 +168,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   actions: { flexDirection: 'row', gap: 8, marginTop: 6 },
-  action: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 10, backgroundColor: colors.background },
-  primaryAction: { backgroundColor: colors.accent },
-  disabled: { opacity: 0.4 },
-  actionLabel: { fontSize: 15, fontWeight: '600', color: colors.label },
-  primaryActionLabel: { color: 'white' },
+  action: { flex: 1 },
 });

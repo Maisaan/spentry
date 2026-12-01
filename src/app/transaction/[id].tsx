@@ -5,14 +5,13 @@ import { useCallback, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { CategoryIcon } from '@/components/category-icon';
-import { pickCategory } from '@/components/pick-category';
+import { GlassButton } from '@/components/glass-button';
 import { colors } from '@/constants/colors';
 import type { Database } from '@/db/database';
 import {
   deleteTransaction,
   editTransaction,
   getTransactionDetail,
-  setTransactionCategory,
   type TransactionDetail,
 } from '@/db/sms-store';
 import { useDatabaseQuery } from '@/db/use-database-query';
@@ -52,13 +51,7 @@ function Summary({ transaction, onEdit }: { transaction: TransactionDetail; onEd
   const category = categoryById(transaction.category);
 
   const chooseCategory = () =>
-    pickCategory(
-      transaction.kind === 'card' ? `Category for every purchase from ${merchant}` : 'Category',
-      (picked) =>
-        setTransactionCategory(db, transaction.id, picked).catch((error: unknown) =>
-          Alert.alert('Couldn’t change the category', describeError(error)),
-        ),
-    );
+    router.push({ pathname: '/choose-category', params: { transactionId: transaction.id } });
 
   const confirmDelete = () => {
     const consequence = transaction.smsBody === null ? 'This can’t be undone.' : 'Its SMS is deleted too. This can’t be undone.';
@@ -79,7 +72,7 @@ function Summary({ transaction, onEdit }: { transaction: TransactionDetail; onEd
     <View style={styles.sheet}>
       <View style={styles.topBar}>
         <View />
-        <TextButton label="Edit" onPress={onEdit} />
+        <GlassButton label="Edit" onPress={onEdit} />
       </View>
 
       <View style={styles.hero}>
@@ -110,16 +103,21 @@ function Summary({ transaction, onEdit }: { transaction: TransactionDetail; onEd
           style={[styles.field, styles.divider]}>
           <Text style={styles.fieldLabel}>Category</Text>
           <Text style={[styles.fieldValue, styles.link]}>{category.label}</Text>
-          <SymbolView name="chevron.up.chevron.down" size={12} weight="semibold" tintColor="gray" />
+          <SymbolView name="chevron.right" size={12} weight="semibold" tintColor="gray" />
         </Pressable>
       </View>
       <Footnote transaction={transaction} />
 
       {transaction.smsBody !== null && <OriginalSms smsBody={transaction.smsBody} />}
 
-      <Pressable onPress={confirmDelete} accessibilityRole="button" style={styles.deleteButton}>
-        <Text style={[styles.deleteLabel, styles.destructive]}>Delete {noun === 'transfer' ? 'Transfer' : 'Purchase'}</Text>
-      </Pressable>
+      <View style={styles.deleteButton}>
+        <GlassButton
+          label={`Delete ${noun === 'transfer' ? 'Transfer' : 'Purchase'}`}
+          onPress={confirmDelete}
+          role="destructive"
+          fullWidth
+        />
+      </View>
     </View>
   );
 }
@@ -173,9 +171,9 @@ function EditForm({ transaction, onDone }: { transaction: TransactionDetail; onD
   return (
     <View style={styles.sheet}>
       <View style={styles.topBar}>
-        <TextButton label="Cancel" onPress={onDone} />
+        <GlassButton label="Cancel" onPress={onDone} />
         <Text style={styles.topBarTitle}>Edit</Text>
-        <TextButton label="Save" onPress={save} disabled={!canSave} bold />
+        <GlassButton label="Save" onPress={save} isDisabled={!canSave} prominent />
       </View>
 
       <View style={[styles.group, styles.editGroup]}>
@@ -213,26 +211,6 @@ function EditForm({ transaction, onDone }: { transaction: TransactionDetail; onD
   );
 }
 
-function TextButton({
-  label,
-  onPress,
-  disabled = false,
-  bold = false,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  bold?: boolean;
-}) {
-  return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" hitSlop={10}>
-      <Text style={[styles.textButton, bold && styles.textButtonBold, disabled && styles.textButtonDisabled]}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
 function summaryFields(transaction: TransactionDetail): [label: string, value: string][] {
   if (transaction.kind === 'cash') return [['Paid with', 'Cash']];
   if (transaction.kind === 'transfer') return [['From', `${transaction.bank} account`]];
@@ -246,7 +224,6 @@ const styles = StyleSheet.create({
   message: { padding: 32, textAlign: 'center', fontSize: 15, color: colors.secondaryLabel },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 32 },
   topBarTitle: { fontSize: 17, fontWeight: '600', color: colors.label },
-  textButton: { fontSize: 17, color: colors.tint },
   textButtonBold: { fontWeight: '600' },
   textButtonDisabled: { opacity: 0.35 },
   hero: { alignItems: 'center', gap: 4, paddingTop: 2, paddingBottom: 22 },
@@ -267,7 +244,6 @@ const styles = StyleSheet.create({
   disclosure: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 46, paddingRight: 14 },
   disclosureLabel: { fontSize: 16, color: colors.label },
   sms: { fontFamily: 'Menlo', fontSize: 12.5, lineHeight: 18, color: colors.label, paddingVertical: 12, paddingRight: 14 },
-  deleteButton: { alignItems: 'center', paddingVertical: 14, marginTop: 10 },
-  deleteLabel: { fontSize: 17, fontWeight: '500' },
+  deleteButton: { marginTop: 20 },
   destructive: { color: colors.destructive },
 });

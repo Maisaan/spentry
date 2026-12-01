@@ -1,14 +1,23 @@
+import type { IconsaxIconName } from '@/components/iconsax-bulk-paths';
+
+type CategoryDefinition = {
+  id: string;
+  label: string;
+  icon: IconsaxIconName;
+  color: { light: string; dark: string };
+};
+
 export const CATEGORIES = [
-  { id: 'groceries', label: 'Groceries', symbol: 'cart.fill', color: '#34C759' },
-  { id: 'food', label: 'Food & drink', symbol: 'fork.knife', color: '#FF9500' },
-  { id: 'shopping', label: 'Shopping', symbol: 'bag.fill', color: '#AF52DE' },
-  { id: 'health', label: 'Health', symbol: 'cross.case.fill', color: '#FF2D55' },
-  { id: 'transport', label: 'Transport', symbol: 'car.fill', color: '#007AFF' },
-  { id: 'bills', label: 'Bills', symbol: 'bolt.fill', color: '#FFCC00' },
-  { id: 'subscriptions', label: 'Subscriptions', symbol: 'play.rectangle.fill', color: '#5856D6' },
-  { id: 'transfers', label: 'Transfers', symbol: 'arrow.left.arrow.right', color: '#30B0C7' },
-  { id: 'other', label: 'Other', symbol: 'square.grid.2x2.fill', color: '#8E8E93' },
-] as const;
+  { id: 'groceries', label: 'Groceries', icon: 'cart', color: { light: '#218a45', dark: '#40a35c' } },
+  { id: 'food', label: 'Food & drink', icon: 'reserve', color: { light: '#b36300', dark: '#ce7c22' } },
+  { id: 'shopping', label: 'Shopping', icon: 'bag', color: { light: '#b95a93', dark: '#d472ac' } },
+  { id: 'health', label: 'Health', icon: 'health', color: { light: '#962d36', dark: '#b1464c' } },
+  { id: 'transport', label: 'Transport', icon: 'car', color: { light: '#0465af', dark: '#2b7ec9' } },
+  { id: 'bills', label: 'Bills', icon: 'receipt', color: { light: '#9b8400', dark: '#b49d12' } },
+  { id: 'subscriptions', label: 'Subscriptions', icon: 'videoPlay', color: { light: '#5f439c', dark: '#765bb6' } },
+  { id: 'transfers', label: 'Transfers', icon: 'swap', color: { light: '#008495', dark: '#009dae' } },
+  { id: 'other', label: 'Other', icon: 'category', color: { light: '#8E8E93', dark: '#8E8E93' } },
+] as const satisfies readonly CategoryDefinition[];
 
 export type Category = (typeof CATEGORIES)[number];
 export type CategoryId = Category['id'];

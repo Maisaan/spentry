@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatMoney, totalsByCurrency } from './money';
+import { formatMoney, homeCurrencyTotal, totalsByCurrency } from './money';
 
 describe('money', () => {
   it('totals each currency separately, home currency first', () => {
@@ -20,5 +20,15 @@ describe('money', () => {
   it('labels only foreign currencies', () => {
     expect(formatMoney({ currency: 'MVR', amountMinor: 147601 })).toBe('1,476.01');
     expect(formatMoney({ currency: 'USD', amountMinor: 1799 })).toBe('USD 17.99');
+  });
+
+  it('adds up home-currency spending only', () => {
+    expect(
+      homeCurrencyTotal([
+        { currency: 'MVR', amountMinor: 30000 },
+        { currency: 'USD', amountMinor: 1799 },
+        { currency: 'MVR', amountMinor: 4200 },
+      ]),
+    ).toBe(34200);
   });
 });

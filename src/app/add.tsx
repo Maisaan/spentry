@@ -1,16 +1,15 @@
 import { DatePicker, Host } from '@expo/ui/swift-ui';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { CategoryIcon } from '@/components/category-icon';
-import { pickCategory } from '@/components/pick-category';
+import { CategoryGrid } from '@/components/category-grid';
+import { GlassButton } from '@/components/glass-button';
 import { colors } from '@/constants/colors';
 import { addCashTransaction } from '@/db/sms-store';
 import { describeError } from '@/describe-error';
-import { categoryById, type CategoryId } from '@/transactions/categories';
+import type { CategoryId } from '@/transactions/categories';
 import { HOME_CURRENCY } from '@/transactions/money';
 import { parseAmount } from '@/transactions/transfer-reply';
 
@@ -33,9 +32,9 @@ export default function AddCashScreen() {
   return (
     <View style={styles.sheet}>
       <View style={styles.topBar}>
-        <TextButton label="Cancel" onPress={() => router.back()} />
+        <GlassButton label="Cancel" onPress={() => router.back()} />
         <Text style={styles.title}>Cash spending</Text>
-        <TextButton label="Add" onPress={save} disabled={!canSave} bold />
+        <GlassButton label="Add" onPress={save} isDisabled={!canSave} prominent />
       </View>
 
       <View style={styles.group}>
@@ -75,39 +74,13 @@ export default function AddCashScreen() {
             />
           </Host>
         </View>
-        <Pressable
-          onPress={() => pickCategory('Category', setCategory)}
-          accessibilityRole="button"
-          accessibilityLabel={`Category, ${categoryById(category).label}`}
-          style={[styles.field, styles.divider]}>
-          <Text style={styles.label}>Category</Text>
-          <View style={styles.categoryValue}>
-            <CategoryIcon category={category} size={24} />
-            <Text style={styles.categoryLabel}>{categoryById(category).label}</Text>
-            <SymbolView name="chevron.up.chevron.down" size={12} weight="semibold" tintColor="gray" />
-          </View>
-        </Pressable>
       </View>
       <Text style={styles.footnote}>For another currency, type it before the amount, like “USD 20”.</Text>
+      <Text style={styles.sectionTitle}>Category</Text>
+      <View style={styles.categoryGroup}>
+        <CategoryGrid selected={category} onPick={setCategory} />
+      </View>
     </View>
-  );
-}
-
-function TextButton({
-  label,
-  onPress,
-  disabled = false,
-  bold = false,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  bold?: boolean;
-}) {
-  return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" hitSlop={10}>
-      <Text style={[styles.textButton, bold && styles.bold, disabled && styles.disabled]}>{label}</Text>
-    </Pressable>
   );
 }
 
@@ -115,16 +88,13 @@ const styles = StyleSheet.create({
   sheet: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 24 },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 32 },
   title: { fontSize: 17, fontWeight: '600', color: colors.label },
-  textButton: { fontSize: 17, color: colors.tint },
-  bold: { fontWeight: '600' },
-  disabled: { opacity: 0.35 },
   group: { marginTop: 16, borderRadius: 12, backgroundColor: colors.groupedFill, paddingLeft: 14 },
   field: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46, paddingRight: 14 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
   label: { fontSize: 16, color: colors.secondaryLabel },
   input: { flex: 1, fontSize: 16, color: colors.label, textAlign: 'right', paddingVertical: 12 },
   datePicker: { flex: 1, height: 46 },
-  categoryValue: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 },
-  categoryLabel: { fontSize: 16, color: colors.tint },
+  categoryGroup: { marginTop: 8, padding: 6, borderRadius: 12, backgroundColor: colors.groupedFill },
+  sectionTitle: { fontSize: 13, fontWeight: '600', color: colors.secondaryLabel, marginTop: 20, marginLeft: 4 },
   footnote: { fontSize: 13, lineHeight: 18, color: colors.secondaryLabel, marginTop: 8, marginHorizontal: 4 },
 });
