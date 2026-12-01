@@ -2,6 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { Alert, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAwareScrollView, KeyboardToolbar } from 'react-native-keyboard-controller';
 
 import { GlassButton } from '@/components/glass-button';
 import { colors } from '@/constants/colors';
@@ -9,6 +10,9 @@ import { deleteUnrecognizedSms, listUnrecognizedSms, logTransfer, type Unrecogni
 import { useDatabaseQuery } from '@/db/use-database-query';
 import { describeError } from '@/describe-error';
 import { parseAmount } from '@/transactions/transfer-reply';
+
+// Room for the keyboard toolbar plus a little space above it.
+const KEYBOARD_GAP = 60;
 
 const receivedFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -38,27 +42,30 @@ export default function ReviewScreen() {
   ].filter((section) => section.data.length > 0);
 
   return (
-    <SectionList
-      sections={sections}
-      keyExtractor={(sms) => String(sms.id)}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={styles.content}
-      stickySectionHeadersEnabled={false}
-      keyboardDismissMode="interactive"
-      keyboardShouldPersistTaps="handled"
-      automaticallyAdjustKeyboardInsets
-      renderSectionHeader={({ section }) => (
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>{section.title}</Text>
-          <Text style={styles.intro}>{section.intro}</Text>
-        </View>
-      )}
-      renderItem={({ item, section }) =>
-        section.key === 'transfers' ? <PossibleTransferCard sms={item} /> : <UnreadableSmsCard sms={item} />
-      }
-      ItemSeparatorComponent={CardGap}
-      ListEmptyComponent={<Text style={styles.empty}>Nothing to review.</Text>}
-    />
+    <>
+      <SectionList
+        sections={sections}
+        keyExtractor={(sms) => String(sms.id)}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}
+        stickySectionHeadersEnabled={false}
+        keyboardDismissMode="interactive"
+        keyboardShouldPersistTaps="handled"
+        renderScrollComponent={(props) => <KeyboardAwareScrollView {...props} bottomOffset={KEYBOARD_GAP} />}
+        renderSectionHeader={({ section }) => (
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>{section.title}</Text>
+            <Text style={styles.intro}>{section.intro}</Text>
+          </View>
+        )}
+        renderItem={({ item, section }) =>
+          section.key === 'transfers' ? <PossibleTransferCard sms={item} /> : <UnreadableSmsCard sms={item} />
+        }
+        ItemSeparatorComponent={CardGap}
+        ListEmptyComponent={<Text style={styles.empty}>Nothing to review.</Text>}
+      />
+      <KeyboardToolbar />
+    </>
   );
 }
 

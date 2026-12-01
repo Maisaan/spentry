@@ -2,6 +2,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type ErrorBoundaryProps 
 import { SQLiteProvider, type SQLiteDatabase } from 'expo-sqlite';
 import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { colors } from '@/constants/colors';
 import { migrateDatabase } from '@/db/database';
@@ -21,55 +22,57 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={styles.root}>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <SQLiteProvider databaseName="spentry.db" onInit={prepareDatabase}>
-          <BankSmsInboxProvider>
-            <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
-              <Stack.Screen name="index" />
-              <Stack.Screen name="review" options={{ title: 'Review', headerLargeTitleEnabled: true }} />
-              <Stack.Screen name="setup" options={{ title: 'SMS logging', headerLargeTitleEnabled: true }} />
-              <Stack.Screen
-                name="add"
-                options={{
-                  presentation: 'formSheet',
-                  sheetAllowedDetents: 'fitToContents',
-                  sheetGrabberVisible: true,
-                  headerShown: false,
-                }}
-              />
-              <Stack.Screen name="category/[id]" options={{ headerLargeTitleEnabled: true }} />
-              <Stack.Screen name="loans" options={{ title: 'Loans', headerLargeTitleEnabled: true }} />
-              <Stack.Screen
-                name="add-return"
-                options={{
-                  presentation: 'formSheet',
-                  sheetAllowedDetents: 'fitToContents',
-                  sheetGrabberVisible: true,
-                  headerShown: false,
-                }}
-              />
-              <Stack.Screen
-                name="choose-category"
-                options={{
-                  presentation: 'formSheet',
-                  sheetAllowedDetents: 'fitToContents',
-                  sheetGrabberVisible: true,
-                  headerShown: false,
-                }}
-              />
-              <Stack.Screen
-                name="transaction/[id]"
-                options={{
-                  presentation: 'formSheet',
-                  sheetAllowedDetents: 'fitToContents',
-                  sheetGrabberVisible: true,
-                  headerShown: false,
-                }}
-              />
-            </Stack>
-          </BankSmsInboxProvider>
-        </SQLiteProvider>
-      </ThemeProvider>
+      <KeyboardProvider>
+        <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+          <SQLiteProvider databaseName="spentry.db" onInit={prepareDatabase}>
+            <BankSmsInboxProvider>
+              <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
+                <Stack.Screen name="index" />
+                <Stack.Screen name="review" options={{ title: 'Review', headerLargeTitleEnabled: true }} />
+                <Stack.Screen name="setup" options={{ title: 'SMS logging', headerLargeTitleEnabled: true }} />
+                <Stack.Screen
+                  name="add"
+                  options={{
+                    presentation: 'formSheet',
+                    sheetAllowedDetents: 'fitToContents',
+                    sheetGrabberVisible: true,
+                    headerShown: false,
+                  }}
+                />
+                <Stack.Screen name="category/[id]" options={{ headerLargeTitleEnabled: true }} />
+                <Stack.Screen name="loans" options={{ title: 'Loans', headerLargeTitleEnabled: true }} />
+                <Stack.Screen
+                  name="add-return"
+                  options={{
+                    presentation: 'formSheet',
+                    sheetAllowedDetents: 'fitToContents',
+                    sheetGrabberVisible: true,
+                    headerShown: false,
+                  }}
+                />
+                <Stack.Screen
+                  name="choose-category"
+                  options={{
+                    presentation: 'formSheet',
+                    sheetAllowedDetents: 'fitToContents',
+                    sheetGrabberVisible: true,
+                    headerShown: false,
+                  }}
+                />
+                <Stack.Screen
+                  name="transaction/[id]"
+                  options={{
+                    presentation: 'formSheet',
+                    sheetAllowedDetents: 'fitToContents',
+                    sheetGrabberVisible: true,
+                    headerShown: false,
+                  }}
+                />
+              </Stack>
+            </BankSmsInboxProvider>
+          </SQLiteProvider>
+        </ThemeProvider>
+      </KeyboardProvider>
     </GestureHandlerRootView>
   );
 }
