@@ -1,13 +1,13 @@
 import { View } from 'react-native';
 
-import { categoryById, type CategoryId } from '@/transactions/categories';
+import { spendingGroupById, type SpendingGroupId } from '@/transactions/spending';
 
 import { useCategoryColors, withAlpha } from './category-color';
 import { IconsaxIcon } from './iconsax-icon';
 
 const TILE_TINT = 0.2;
 
-export function CategoryIcon({ category, size = 34 }: { category: CategoryId; size?: number }) {
+export function CategoryIcon({ category, size = 34 }: { category: SpendingGroupId; size?: number }) {
   const color = useCategoryColors()(category);
 
   return (
@@ -22,7 +22,7 @@ export function CategoryIcon({ category, size = 34 }: { category: CategoryId; si
       }}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants">
-      <IconsaxIcon name={categoryById(category).icon} size={size * 0.56} color={color} />
+      <IconsaxIcon name={spendingGroupById(category).icon} size={size * 0.56} color={color} />
     </View>
   );
 }

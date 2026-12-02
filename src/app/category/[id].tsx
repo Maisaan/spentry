@@ -14,6 +14,7 @@ import { maldivesToday, monthTitle } from '@/transactions/calendar';
 import { categoryById, isCategoryId, type CategoryId } from '@/transactions/categories';
 import { groupByDay } from '@/transactions/day-sections';
 import { formatAmount, HOME_CURRENCY, homeCurrencyTotal } from '@/transactions/money';
+import { spendingOf } from '@/transactions/spending';
 
 export default function CategoryScreen() {
   const params = useLocalSearchParams<{ id: string; month: string; source?: string }>();
@@ -57,14 +58,16 @@ function CategoryTransactions({
   onSourceChange: (source: Source | undefined) => void;
 }) {
   const today = maldivesToday(new Date());
-  const inCategory = monthTransactions.filter((transaction) => transaction.category === category);
+  const inCategory = monthTransactions.filter(
+    (transaction) => transaction.category === category && !transaction.loan,
+  );
   const sources = [...new Set(inCategory.map(sourceOf))].sort(cashLast);
   const source = sources.find((candidate) => candidate === sourceName);
   const fromSource = (transaction: StoredTransaction) => !source || sourceOf(transaction) === source;
   const shown = inCategory.filter(fromSource);
 
   const categoryTotal = homeCurrencyTotal(shown);
-  const monthTotal = homeCurrencyTotal(monthTransactions.filter(fromSource));
+  const monthTotal = homeCurrencyTotal(spendingOf(monthTransactions.filter(fromSource)));
   const share = monthTotal > 0 ? Math.round((categoryTotal / monthTotal) * 100) : 0;
   const count = shown.length === 1 ? '1 transaction' : `${shown.length} transactions`;
 

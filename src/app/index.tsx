@@ -15,7 +15,8 @@ import { useDatabaseQuery } from '@/db/use-database-query';
 import { useBankSmsInboxProblem } from '@/sms/bank-sms-inbox-provider';
 import { maldivesToday, monthOf, monthTitle, shiftMonth, type Month } from '@/transactions/calendar';
 import { groupByDay } from '@/transactions/day-sections';
-import { formatAmount, formatMoney, HOME_CURRENCY, totalsByCurrency } from '@/transactions/money';
+import { formatAmount, HOME_CURRENCY, totalsByCurrency } from '@/transactions/money';
+import { spendingOf } from '@/transactions/spending';
 
 export default function TransactionsScreen() {
   const today = maldivesToday(new Date());
@@ -147,21 +148,29 @@ function MonthSummary({
   month: Month;
   source: Source | undefined;
 }) {
-  const totals = totalsByCurrency(overview.transactions);
+  const spending = spendingOf(overview.transactions);
+  const totals = totalsByCurrency(spending);
   const homeTotal = totals.find((total) => total.currency === HOME_CURRENCY)?.amountMinor ?? 0;
   const foreignTotals = totals.filter((total) => total.currency !== HOME_CURRENCY);
-  const spentOn = source === 'Cash' ? 'spent in cash' : source ? `spent from ${source}` : 'spent';
 
   return (
     <View style={styles.summary}>
-      <Text style={styles.summaryTotal}>
-        <Text style={styles.summaryCurrency}>{HOME_CURRENCY} </Text>
-        {formatAmount(homeTotal)}
-      </Text>
-      <Text style={styles.summaryDetail}>
-        {[spentOn, ...foreignTotals.map((total) => `plus ${formatMoney(total)}`)].join(' · ')}
-      </Text>
-      <CategoryBreakdown transactions={overview.transactions} month={month} source={source} />
+      <View style={styles.summaryTotals}>
+        <Text style={styles.summaryTotal}>
+          <Text style={styles.summaryCurrency}>{HOME_CURRENCY} </Text>
+          {formatAmount(homeTotal)}
+        </Text>
+        {foreignTotals.map((total) => (
+          <View key={total.currency} style={styles.foreignTotal}>
+            <View style={styles.totalDivider} />
+            <Text style={[styles.summaryTotal, styles.foreignTotalAmount]}>
+              <Text style={[styles.summaryCurrency, styles.foreignTotalCurrency]}>{total.currency} </Text>
+              {formatAmount(total.amountMinor)}
+            </Text>
+          </View>
+        ))}
+      </View>
+      <CategoryBreakdown spending={spending} month={month} source={source} />
     </View>
   );
 }
@@ -237,7 +246,11 @@ const styles = StyleSheet.create({
     color: colors.label,
   },
   summaryCurrency: { fontSize: 18, fontWeight: '500', letterSpacing: 0, color: colors.secondaryLabel },
-  summaryDetail: { fontSize: 15, color: colors.secondaryLabel, marginTop: 2 },
+  summaryTotals: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 },
+  foreignTotal: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  totalDivider: { width: StyleSheet.hairlineWidth * 2, height: 26, backgroundColor: colors.separator },
+  foreignTotalAmount: { fontSize: 22, letterSpacing: -0.3, color: colors.secondaryLabel },
+  foreignTotalCurrency: { fontSize: 15 },
   banner: {
     flexDirection: 'row',
     alignItems: 'center',
