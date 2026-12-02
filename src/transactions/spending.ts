@@ -25,7 +25,6 @@ export function spendingOf(
 ): Spending[] {
   return transactions.flatMap(({ category, currency, amountMinor, loan }): Spending[] => {
     if (loan) return loan.owedMinor > 0 ? [{ group: LOANS.id, currency, amountMinor: loan.owedMinor }] : [];
-    if (category === 'transfers') return [];
     return [{ group: category, currency, amountMinor }];
   });
 }

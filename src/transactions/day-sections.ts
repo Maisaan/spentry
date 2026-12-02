@@ -2,6 +2,7 @@ import type { StoredTransaction } from '@/db/sms-store';
 
 import type { LocalDate } from './calendar';
 import { totalsByCurrency, type CurrencyTotal } from './money';
+import { spendingOf } from './spending';
 
 export type DaySection = { date: LocalDate; totals: CurrencyTotal[]; data: StoredTransaction[] };
 
@@ -14,6 +15,6 @@ export function groupByDay(transactions: StoredTransaction[]): DaySection[] {
     if (current?.date === date) current.data.push(transaction);
     else sections.push({ date, totals: [], data: [transaction] });
   }
-  for (const section of sections) section.totals = totalsByCurrency(section.data);
+  for (const section of sections) section.totals = totalsByCurrency(spendingOf(section.data));
   return sections;
 }

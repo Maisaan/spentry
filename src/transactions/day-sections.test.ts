@@ -4,10 +4,16 @@ import type { StoredTransaction } from '@/db/sms-store';
 
 import { groupByDay } from './day-sections';
 
-const transaction = (id: number, occurredAt: string, currency: string, amountMinor: number): StoredTransaction => ({
+const transaction = (
+  id: number,
+  occurredAt: string,
+  currency: string,
+  amountMinor: number,
+  loan: StoredTransaction['loan'] = null,
+): StoredTransaction => ({
   id,
   kind: 'card',
-  loan: null,
+  loan,
   bank: 'BML',
   cardLast4: '2207',
   occurredAt,
@@ -31,5 +37,15 @@ describe('groupByDay', () => {
       ['2026-11-21', [3, 2], [{ currency: 'MVR', amountMinor: 30000 }, { currency: 'USD', amountMinor: 1799 }]],
       ['2026-11-17', [1], [{ currency: 'MVR', amountMinor: 24500 }]],
     ]);
+  });
+
+  it('totals a loan for what is still owed', () => {
+    const partlyRepaid = { owedMinor: 400000, returnedMinor: 600000, lastReturnedAt: null };
+    const sections = groupByDay([
+      transaction(2, '2026-12-01T12:00:00+05:00', 'MVR', 1000000, partlyRepaid),
+      transaction(1, '2026-12-01T09:00:00+05:00', 'MVR', 5000),
+    ]);
+
+    expect(sections[0].totals).toEqual([{ currency: 'MVR', amountMinor: 405000 }]);
   });
 });

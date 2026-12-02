@@ -5,7 +5,7 @@ import { homeCurrencyTotalsByGroup, spendingOf } from './spending';
 const owing = (owedMinor: number, returnedMinor: number) => ({ owedMinor, returnedMinor, lastReturnedAt: null });
 
 describe('spendingOf', () => {
-  it('counts purchases in every currency and leaves transfers out', () => {
+  it('counts purchases and transfers in every currency', () => {
     expect(
       spendingOf([
         { category: 'food', currency: 'MVR', amountMinor: 500, loan: null },
@@ -14,6 +14,7 @@ describe('spendingOf', () => {
       ]),
     ).toEqual([
       { group: 'food', currency: 'MVR', amountMinor: 500 },
+      { group: 'transfers', currency: 'MVR', amountMinor: 700000 },
       { group: 'subscriptions', currency: 'USD', amountMinor: 1799 },
     ]);
   });
