@@ -360,37 +360,49 @@ describe('sms store', () => {
     });
   });
 
-  describe('nearby card purchase', () => {
-    const PASSWORD_SMS = 'BML Internet Banking: Your One Time Password is 566302. Do not share your OTP.';
+  describe('card purchase while the password was valid', () => {
+    const PASSWORD_EXPIRING_19_02 =
+      'BML Internet Banking: Your One Time Password is 338447. It will expire after use or after 21/11/2026 19:02:00 MVT. Do not share your OTP.';
+    const PASSWORD_WITHOUT_EXPIRY = 'BML Internet Banking: Your One Time Password is 566302. Do not share your OTP.';
     const BML_SMS_AT = (time: string) =>
       `Transaction from 2207 on 21/11/26 at ${time} for MVR860.00 at UPDATE was processed. Reference No:r${time}, Approval Code:a.`;
     // Logged after the 12-second scan-to-pay window, so the password SMS stays.
     const PURCHASE_LOGGED_AT = new Date(RECEIVED_AT.getTime() + 60_000);
 
-    it('links a possible transfer to the closest BML purchase within 5 minutes', async () => {
-      await ingestSms(db, PASSWORD_SMS, RECEIVED_AT);
-      await ingestSms(db, BML_SMS_AT('19:03:00'), PURCHASE_LOGGED_AT);
-      await ingestSms(db, BML_SMS_AT('19:01:10'), PURCHASE_LOGGED_AT);
+    async function nearbyPurchaseTimes(passwordSms: string, purchaseTimes: string[]) {
+      await ingestSms(db, passwordSms, RECEIVED_AT);
+      for (const time of purchaseTimes) await ingestSms(db, BML_SMS_AT(time), PURCHASE_LOGGED_AT);
+      const [transfer] = await listSmsToReview(db);
+      return transfer.nearbyCardPurchase?.occurredAt ?? null;
+    }
+
+    it('links the first BML purchase in the 2 minutes before the stated expiry', async () => {
       await ingestSms(db, MIB_SMS, PURCHASE_LOGGED_AT);
-
-      const [transfer] = await listSmsToReview(db);
-      expect(transfer.nearbyCardPurchase).toMatchObject({ merchant: 'UPDATE', occurredAt: '2026-11-21T19:01:10+05:00' });
+      expect(await nearbyPurchaseTimes(PASSWORD_EXPIRING_19_02, ['19:01:30', '19:00:10'])).toBe(
+        '2026-11-21T19:00:10+05:00',
+      );
     });
 
-    it('also links a purchase made just before the password was logged', async () => {
-      await ingestSms(db, PASSWORD_SMS, RECEIVED_AT);
-      await ingestSms(db, BML_SMS_AT('18:56:00'), PURCHASE_LOGGED_AT);
-
-      const [transfer] = await listSmsToReview(db);
-      expect(transfer.nearbyCardPurchase).toMatchObject({ occurredAt: '2026-11-21T18:56:00+05:00' });
+    it('ignores purchases before the password was issued or after it expired', async () => {
+      expect(await nearbyPurchaseTimes(PASSWORD_EXPIRING_19_02, ['18:59:59', '19:02:01'])).toBeNull();
     });
 
-    it('ignores purchases more than 5 minutes away', async () => {
-      await ingestSms(db, PASSWORD_SMS, RECEIVED_AT);
-      await ingestSms(db, BML_SMS_AT('19:05:31'), PURCHASE_LOGGED_AT);
+    it('counts from when the password was logged if the SMS states no expiry', async () => {
+      expect(await nearbyPurchaseTimes(PASSWORD_WITHOUT_EXPIRY, ['19:02:30'])).toBe('2026-11-21T19:02:30+05:00');
+    });
 
+    it('shows when the password was issued, not when it was logged', async () => {
+      await ingestSms(db, PASSWORD_EXPIRING_19_02, RECEIVED_AT);
       const [transfer] = await listSmsToReview(db);
-      expect(transfer.nearbyCardPurchase).toBeNull();
+      expect(transfer.passwordIssuedAt).toBe('2026-11-21T14:00:00.000Z');
+    });
+
+    it('dates a logged transfer from the password SMS', async () => {
+      await ingestSms(db, PASSWORD_EXPIRING_19_02, RECEIVED_AT);
+      const [otp] = await listUnrecognizedSms(db);
+      await logTransfer(db, otp.id, { recipient: 'Ali', currency: 'MVR', amountMinor: 100 });
+
+      expect(await listTransactions(db)).toMatchObject([{ kind: 'transfer', occurredAt: '2026-11-21T19:00:00+05:00' }]);
     });
 
     it('leaves unreadable SMS unlinked', async () => {

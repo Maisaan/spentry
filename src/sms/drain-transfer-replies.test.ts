@@ -33,7 +33,7 @@ describe('drainTransferReplies', () => {
     await ingestSms(db, BML_OTP, OTP_RECEIVED_AT);
   });
 
-  it('logs a transfer from a notification reply, timed when the OTP arrived', async () => {
+  it('logs a transfer from a notification reply, timed when the OTP was issued', async () => {
     const replies = fakeReplies([{ id: '1', smsMessage: ` ${BML_OTP}`, action: 'log', text: 'Ali, 500' }]);
 
     expect(await drainTransferReplies(db, replies)).toEqual({ failedCount: 0, firstError: undefined });
@@ -43,7 +43,7 @@ describe('drainTransferReplies', () => {
         id: expect.any(Number),
         kind: 'transfer',
         bank: 'BML',
-        occurredAt: '2026-11-11T10:06:08+05:00',
+        occurredAt: '2026-11-11T10:09:08+05:00',
         currency: 'MVR',
         amountMinor: 50000,
         merchant: 'Ali',

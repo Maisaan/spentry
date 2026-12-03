@@ -97,7 +97,7 @@ function PossibleTransferCard({ sms }: { sms: SmsToReview }) {
   return (
     <View style={styles.card}>
       <Text style={styles.meta}>
-        {sms.possibleTransferBank} one-time password · {receivedFormat.format(new Date(sms.receivedAt))}
+        {sms.possibleTransferBank} one-time password · {receivedFormat.format(new Date(sms.passwordIssuedAt ?? sms.receivedAt))}
       </Text>
       {sms.nearbyCardPurchase && <NearbyCardPurchaseLink purchase={sms.nearbyCardPurchase} />}
       <View style={styles.fields}>

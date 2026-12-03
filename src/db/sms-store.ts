@@ -1,6 +1,11 @@
 import type { Bank, CardTransaction } from '@/sms/card-transaction';
 import { parseCardTransactionSms } from '@/sms/parse-card-transaction-sms';
-import { NEARBY_CARD_PURCHASE_WINDOW_MS, possibleTransferBank, SCAN_TO_PAY_WINDOW_MS } from '@/sms/possible-transfer';
+import {
+  passwordValidity,
+  possibleTransferBank,
+  SCAN_TO_PAY_WINDOW_MS,
+  type PasswordValidity,
+} from '@/sms/possible-transfer';
 import { maldivesIsoTimestamp, shiftMonth, type Month } from '@/transactions/calendar';
 import { guessCategory, isCategoryId, type CategoryId } from '@/transactions/categories';
 import { HOME_CURRENCY } from '@/transactions/money';
@@ -26,7 +31,10 @@ export type Source = Bank | 'Cash';
 export type TransactionDetail = StoredTransaction & { smsBody: string | null };
 export type UnrecognizedSms = { id: number; body: string; receivedAt: string; possibleTransferBank: Bank | null };
 /** A possible transfer may really be a scan to pay whose purchase SMS came in too late to drop it. */
-export type SmsToReview = UnrecognizedSms & { nearbyCardPurchase: StoredCardTransaction | null };
+export type SmsToReview = UnrecognizedSms & {
+  passwordIssuedAt: string | null;
+  nearbyCardPurchase: StoredCardTransaction | null;
+};
 export type PastedSmsOutcome = 'logged' | 'already-logged' | 'not-a-purchase';
 export type TransactionFilter = { month?: Month; source?: Source; search?: string; onlyLoans?: boolean };
 export type CashEntry = Pick<StoredCashTransaction, 'merchant' | 'currency' | 'amountMinor' | 'category'> & {
@@ -141,7 +149,7 @@ export async function logTransfer(db: Database, smsId: number, transfer: Transfe
        ON CONFLICT (sms_id) DO NOTHING`,
       smsId,
       bank,
-      maldivesIsoTimestamp(new Date(sms.receivedAt)),
+      maldivesIsoTimestamp(passwordValidity(sms.body, new Date(sms.receivedAt)).issuedAt),
       transfer.currency,
       transfer.amountMinor,
       transfer.recipient,
@@ -295,31 +303,32 @@ export async function listUnrecognizedSms(db: Database): Promise<UnrecognizedSms
 export async function listSmsToReview(db: Database): Promise<SmsToReview[]> {
   const unrecognized = await listUnrecognizedSms(db);
   return Promise.all(
-    unrecognized.map(async (sms) => ({
-      ...sms,
-      nearbyCardPurchase: sms.possibleTransferBank
-        ? await findNearbyCardPurchase(db, sms.possibleTransferBank, sms.receivedAt)
-        : null,
-    })),
+    unrecognized.map(async (sms) => {
+      if (!sms.possibleTransferBank) return { ...sms, passwordIssuedAt: null, nearbyCardPurchase: null };
+      const validity = passwordValidity(sms.body, new Date(sms.receivedAt));
+      return {
+        ...sms,
+        passwordIssuedAt: validity.issuedAt.toISOString(),
+        nearbyCardPurchase: await findCardPurchaseWhileValid(db, sms.possibleTransferBank, validity),
+      };
+    }),
   );
 }
 
-async function findNearbyCardPurchase(
+async function findCardPurchaseWhileValid(
   db: Database,
   bank: Bank,
-  receivedAt: string,
+  { issuedAt, expiresAt }: PasswordValidity,
 ): Promise<StoredCardTransaction | null> {
-  const millisecondsApart = 'ABS(julianday(t.occurred_at) - julianday(?)) * 86400000';
   const row = await db.getFirstAsync<TransactionRow>(
     `SELECT ${TRANSACTION_COLUMNS}
      FROM ${TRANSACTIONS_WITH_NAMES}
-     WHERE t.kind = 'card' AND t.bank = ? AND ${millisecondsApart} <= ?
-     ORDER BY ${millisecondsApart}, t.id
+     WHERE t.kind = 'card' AND t.bank = ? AND julianday(t.occurred_at) BETWEEN julianday(?) AND julianday(?)
+     ORDER BY julianday(t.occurred_at), t.id
      LIMIT 1`,
     bank,
-    receivedAt,
-    NEARBY_CARD_PURCHASE_WINDOW_MS,
-    receivedAt,
+    issuedAt.toISOString(),
+    expiresAt.toISOString(),
   );
   const transaction = row && toStoredTransaction(row);
   return transaction?.kind === 'card' ? transaction : null;
