@@ -12,6 +12,8 @@ export const CATEGORIES = [
   { id: 'food', label: 'Food & drink', icon: 'reserve', color: { light: '#b36300', dark: '#ce7c22' } },
   { id: 'shopping', label: 'Shopping', icon: 'bag', color: { light: '#b95a93', dark: '#d472ac' } },
   { id: 'health', label: 'Health', icon: 'health', color: { light: '#962d36', dark: '#b1464c' } },
+  { id: 'toiletries', label: 'Toiletries', icon: 'bubble', color: { light: '#4b5fc4', dark: '#6476d9' } },
+  { id: 'baby', label: 'Baby', icon: 'milk', color: { light: '#c8553d', dark: '#e06b51' } },
   { id: 'transport', label: 'Transport', icon: 'car', color: { light: '#0465af', dark: '#2b7ec9' } },
   { id: 'bills', label: 'Bills', icon: 'receipt', color: { light: '#9b8400', dark: '#b49d12' } },
   { id: 'subscriptions', label: 'Subscriptions', icon: 'videoPlay', color: { light: '#5f439c', dark: '#765bb6' } },
@@ -35,6 +37,7 @@ export function isCategoryId(value: string): value is CategoryId {
 // First match wins, so the more specific patterns come first. Names are as the bank writes them.
 const MERCHANT_RULES: [RegExp, CategoryId][] = [
   [/NETFLIX|SPOTIFY|APPLE\.COM|ICLOUD|YOUTUBE|DISNEY|OPENAI|CHATGPT|ANTHROPIC|CLAUDE\.AI/i, 'subscriptions'],
+  [/BABY/i, 'baby'],
   [/PHARM|CLINIC|HOSPITAL|MEDIC|DENTAL|HEALTH|ADK|IGMH|TREE TOP/i, 'health'],
   [/DHIRAAGU|OOREDOO|STELCO|FENAKA|MWSC|ELECTRIC|WATER|INTERNET/i, 'bills'],
   [/FUEL|PETROL|TAXI|FERRY|PARKING|UBER|AIRPORT|MACL/i, 'transport'],

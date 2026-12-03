@@ -10,6 +10,7 @@ describe('guessCategory', () => {
     ['DHIRAAGU', 'bills'],
     ['SEAGULL CAFE', 'food'],
     ['STO PETROL', 'transport'],
+    ['BABY MART', 'baby'],
     ['STOCKMAN', 'other'],
   ])('files %s under %s', (merchant, category) => {
     expect(guessCategory(merchant)).toBe(category);
