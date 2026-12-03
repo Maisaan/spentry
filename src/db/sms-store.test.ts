@@ -10,8 +10,10 @@ import {
   getTransactionDetail,
   ingestSms,
   listTransactions,
+  listSmsToReview,
   listUnrecognizedSms,
   loadTransactionsOverview,
+  logPastedSms,
   logTransfer,
   reparseUnrecognizedSms,
   setTransactionCategory,
@@ -355,6 +357,69 @@ describe('sms store', () => {
       await ingestSms(db, BML_SMS, secondsAfter(5));
 
       expect((await listTransactions(db)).map((t) => t.kind).sort()).toEqual(['card', 'transfer']);
+    });
+  });
+
+  describe('nearby card purchase', () => {
+    const PASSWORD_SMS = 'BML Internet Banking: Your One Time Password is 566302. Do not share your OTP.';
+    const BML_SMS_AT = (time: string) =>
+      `Transaction from 2207 on 21/11/26 at ${time} for MVR860.00 at UPDATE was processed. Reference No:r${time}, Approval Code:a.`;
+    // Logged after the 12-second scan-to-pay window, so the password SMS stays.
+    const PURCHASE_LOGGED_AT = new Date(RECEIVED_AT.getTime() + 60_000);
+
+    it('links a possible transfer to the closest BML purchase within 5 minutes', async () => {
+      await ingestSms(db, PASSWORD_SMS, RECEIVED_AT);
+      await ingestSms(db, BML_SMS_AT('19:03:00'), PURCHASE_LOGGED_AT);
+      await ingestSms(db, BML_SMS_AT('19:01:10'), PURCHASE_LOGGED_AT);
+      await ingestSms(db, MIB_SMS, PURCHASE_LOGGED_AT);
+
+      const [transfer] = await listSmsToReview(db);
+      expect(transfer.nearbyCardPurchase).toMatchObject({ merchant: 'UPDATE', occurredAt: '2026-11-21T19:01:10+05:00' });
+    });
+
+    it('also links a purchase made just before the password was logged', async () => {
+      await ingestSms(db, PASSWORD_SMS, RECEIVED_AT);
+      await ingestSms(db, BML_SMS_AT('18:56:00'), PURCHASE_LOGGED_AT);
+
+      const [transfer] = await listSmsToReview(db);
+      expect(transfer.nearbyCardPurchase).toMatchObject({ occurredAt: '2026-11-21T18:56:00+05:00' });
+    });
+
+    it('ignores purchases more than 5 minutes away', async () => {
+      await ingestSms(db, PASSWORD_SMS, RECEIVED_AT);
+      await ingestSms(db, BML_SMS_AT('19:05:31'), PURCHASE_LOGGED_AT);
+
+      const [transfer] = await listSmsToReview(db);
+      expect(transfer.nearbyCardPurchase).toBeNull();
+    });
+
+    it('leaves unreadable SMS unlinked', async () => {
+      await ingestSms(db, 'Your OTP is 123456', RECEIVED_AT);
+      await ingestSms(db, BML_SMS, RECEIVED_AT);
+
+      const [unreadable] = await listSmsToReview(db);
+      expect(unreadable.nearbyCardPurchase).toBeNull();
+    });
+  });
+
+  describe('pasted SMS', () => {
+    it('logs a pasted purchase', async () => {
+      expect(await logPastedSms(db, `  ${BML_SMS}\n`, RECEIVED_AT)).toBe('logged');
+      expect((await listTransactions(db)).map((t) => t.merchant)).toEqual(['STOCKMAN']);
+    });
+
+    it('reports a purchase that is already logged', async () => {
+      await ingestSms(db, BML_SMS, RECEIVED_AT);
+
+      expect(await logPastedSms(db, BML_SMS, RECEIVED_AT)).toBe('already-logged');
+      expect(await listTransactions(db)).toHaveLength(1);
+    });
+
+    it('refuses text that is not a purchase without storing it', async () => {
+      expect(await logPastedSms(db, 'BML Internet Banking: Your One Time Password is 566302.', RECEIVED_AT)).toBe(
+        'not-a-purchase',
+      );
+      expect(await listUnrecognizedSms(db)).toEqual([]);
     });
   });
 

@@ -7,7 +7,7 @@ export type InboxDrainResult = {
 
 export async function drainBankSmsInbox(
   inbox: BankSmsInbox,
-  ingest: (message: string, receivedAt: Date) => Promise<void>,
+  ingest: (message: string, receivedAt: Date) => Promise<unknown>,
 ): Promise<InboxDrainResult> {
   const failures: unknown[] = [];
 

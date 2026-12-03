@@ -8,6 +8,9 @@ const POSSIBLE_TRANSFER_SMS = /^BML Internet Banking: Your One Time Password is 
 // Must match scanToPayWindow in modules/transfer-notifications/ios/PossibleTransferNotifications.swift.
 export const SCAN_TO_PAY_WINDOW_MS = 12_000;
 
+// A password lasts a few minutes, and Shortcuts can log texts late or out of order.
+export const NEARBY_CARD_PURCHASE_WINDOW_MS = 5 * 60_000;
+
 export function possibleTransferBank(body: string): Bank | null {
   return POSSIBLE_TRANSFER_SMS.test(body.trim()) ? 'BML' : null;
 }

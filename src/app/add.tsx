@@ -1,4 +1,5 @@
 import { DatePicker, Host } from '@expo/ui/swift-ui';
+import { ClipboardPasteButton, isPasteButtonAvailable, type PasteEventPayload } from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
@@ -7,7 +8,7 @@ import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import { CategoryGrid } from '@/components/category-grid';
 import { GlassButton } from '@/components/glass-button';
 import { colors } from '@/constants/colors';
-import { addCashTransaction } from '@/db/sms-store';
+import { addCashTransaction, logPastedSms, type PastedSmsOutcome } from '@/db/sms-store';
 import { describeError } from '@/describe-error';
 import type { CategoryId } from '@/transactions/categories';
 import { HOME_CURRENCY } from '@/transactions/money';
@@ -27,6 +28,13 @@ export default function AddCashScreen() {
     addCashTransaction(db, { merchant: merchant.trim(), ...amount, occurredAt, category })
       .then(() => router.back())
       .catch((error: unknown) => Alert.alert('Couldn’t add it', describeError(error)));
+  };
+
+  const logPastedBankSms = (paste: PasteEventPayload) => {
+    if (paste.type !== 'text') return showPastedSmsOutcome('not-a-purchase');
+    logPastedSms(db, paste.text, new Date())
+      .then(showPastedSmsOutcome)
+      .catch((error: unknown) => Alert.alert('Couldn’t log the SMS', describeError(error)));
   };
 
   return (
@@ -80,8 +88,25 @@ export default function AddCashScreen() {
       <View style={styles.categoryGroup}>
         <CategoryGrid selected={category} onPick={setCategory} />
       </View>
+      {isPasteButtonAvailable && (
+        <View style={styles.pasteRow}>
+          <Text style={styles.pasteHint}>A bank SMS didn’t log? Copy it from Messages and paste it here.</Text>
+          <ClipboardPasteButton
+            style={styles.pasteButton}
+            acceptedContentTypes={['plain-text']}
+            displayMode="iconAndLabel"
+            onPress={logPastedBankSms}
+          />
+        </View>
+      )}
     </View>
   );
+}
+
+function showPastedSmsOutcome(outcome: PastedSmsOutcome) {
+  if (outcome === 'logged') return router.back();
+  if (outcome === 'already-logged') return Alert.alert('Already logged', 'Spentry already has this SMS.');
+  Alert.alert('Not a purchase SMS', 'Paste the full text of a BML or MIB card purchase SMS.');
 }
 
 const styles = StyleSheet.create({
@@ -96,5 +121,8 @@ const styles = StyleSheet.create({
   datePicker: { flex: 1, height: 46 },
   categoryGroup: { marginTop: 8, padding: 6, borderRadius: 12, backgroundColor: colors.groupedFill },
   sectionTitle: { fontSize: 13, fontWeight: '600', color: colors.secondaryLabel, marginTop: 20, marginLeft: 4 },
+  pasteRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 20, marginHorizontal: 4 },
+  pasteHint: { flex: 1, fontSize: 13, lineHeight: 18, color: colors.secondaryLabel },
+  pasteButton: { width: 100, height: 36 },
   footnote: { fontSize: 13, lineHeight: 18, color: colors.secondaryLabel, marginTop: 8, marginHorizontal: 4 },
 });

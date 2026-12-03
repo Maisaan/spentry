@@ -1,6 +1,6 @@
 import type { Bank, CardTransaction } from '@/sms/card-transaction';
 import { parseCardTransactionSms } from '@/sms/parse-card-transaction-sms';
-import { possibleTransferBank, SCAN_TO_PAY_WINDOW_MS } from '@/sms/possible-transfer';
+import { NEARBY_CARD_PURCHASE_WINDOW_MS, possibleTransferBank, SCAN_TO_PAY_WINDOW_MS } from '@/sms/possible-transfer';
 import { maldivesIsoTimestamp, shiftMonth, type Month } from '@/transactions/calendar';
 import { guessCategory, isCategoryId, type CategoryId } from '@/transactions/categories';
 import { HOME_CURRENCY } from '@/transactions/money';
@@ -25,6 +25,9 @@ export type StoredTransaction = StoredCardTransaction | StoredTransfer | StoredC
 export type Source = Bank | 'Cash';
 export type TransactionDetail = StoredTransaction & { smsBody: string | null };
 export type UnrecognizedSms = { id: number; body: string; receivedAt: string; possibleTransferBank: Bank | null };
+/** A possible transfer may really be a scan to pay whose purchase SMS came in too late to drop it. */
+export type SmsToReview = UnrecognizedSms & { nearbyCardPurchase: StoredCardTransaction | null };
+export type PastedSmsOutcome = 'logged' | 'already-logged' | 'not-a-purchase';
 export type TransactionFilter = { month?: Month; source?: Source; search?: string; onlyLoans?: boolean };
 export type CashEntry = Pick<StoredCashTransaction, 'merchant' | 'currency' | 'amountMinor' | 'category'> & {
   occurredAt: Date;
@@ -56,21 +59,35 @@ export async function ingestSms(
   body: string,
   receivedAt: Date,
   parse: SmsParser = parseCardTransactionSms,
-): Promise<void> {
+): Promise<{ isNew: boolean }> {
   const text = body.trim();
+  let isNew = false;
   await writeTransaction(db, async () => {
     const inserted = await db.runAsync(
       'INSERT INTO sms_messages (body, received_at) VALUES (?, ?) ON CONFLICT (body) DO NOTHING',
       text,
       receivedAt.toISOString(),
     );
-    if (inserted.changes === 0) return;
+    isNew = inserted.changes > 0;
+    if (!isNew) return;
 
     const transaction = parse(text);
     if (!transaction) return;
     await insertTransaction(db, inserted.lastInsertRowId, transaction);
     await deleteScanToPayPasswords(db, transaction.bank, receivedAt);
   });
+  return { isNew };
+}
+
+export async function logPastedSms(
+  db: Database,
+  body: string,
+  pastedAt: Date,
+  parse: SmsParser = parseCardTransactionSms,
+): Promise<PastedSmsOutcome> {
+  if (!parse(body.trim())) return 'not-a-purchase';
+  const { isNew } = await ingestSms(db, body, pastedAt, parse);
+  return isNew ? 'logged' : 'already-logged';
 }
 
 async function deleteScanToPayPasswords(db: Database, bank: Bank, purchaseReceivedAt: Date): Promise<void> {
@@ -273,6 +290,39 @@ export async function listUnrecognizedSms(db: Database): Promise<UnrecognizedSms
     `SELECT s.id, s.body, s.received_at AS receivedAt ${UNRECOGNIZED_SMS} ORDER BY s.received_at DESC, s.id DESC`,
   );
   return rows.map((sms) => ({ ...sms, possibleTransferBank: possibleTransferBank(sms.body) }));
+}
+
+export async function listSmsToReview(db: Database): Promise<SmsToReview[]> {
+  const unrecognized = await listUnrecognizedSms(db);
+  return Promise.all(
+    unrecognized.map(async (sms) => ({
+      ...sms,
+      nearbyCardPurchase: sms.possibleTransferBank
+        ? await findNearbyCardPurchase(db, sms.possibleTransferBank, sms.receivedAt)
+        : null,
+    })),
+  );
+}
+
+async function findNearbyCardPurchase(
+  db: Database,
+  bank: Bank,
+  receivedAt: string,
+): Promise<StoredCardTransaction | null> {
+  const millisecondsApart = 'ABS(julianday(t.occurred_at) - julianday(?)) * 86400000';
+  const row = await db.getFirstAsync<TransactionRow>(
+    `SELECT ${TRANSACTION_COLUMNS}
+     FROM ${TRANSACTIONS_WITH_NAMES}
+     WHERE t.kind = 'card' AND t.bank = ? AND ${millisecondsApart} <= ?
+     ORDER BY ${millisecondsApart}, t.id
+     LIMIT 1`,
+    bank,
+    receivedAt,
+    NEARBY_CARD_PURCHASE_WINDOW_MS,
+    receivedAt,
+  );
+  const transaction = row && toStoredTransaction(row);
+  return transaction?.kind === 'card' ? transaction : null;
 }
 
 const SOURCE = `COALESCE(t.bank, 'Cash')`;

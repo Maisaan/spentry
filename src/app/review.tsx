@@ -1,23 +1,34 @@
 import * as Clipboard from 'expo-clipboard';
+import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
+import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { Alert, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAwareScrollView, KeyboardToolbar } from 'react-native-keyboard-controller';
 
 import { GlassButton } from '@/components/glass-button';
 import { colors } from '@/constants/colors';
-import { deleteUnrecognizedSms, listUnrecognizedSms, logTransfer, type UnrecognizedSms } from '@/db/sms-store';
+import {
+  deleteUnrecognizedSms,
+  listSmsToReview,
+  logTransfer,
+  type SmsToReview,
+  type StoredCardTransaction,
+  type UnrecognizedSms,
+} from '@/db/sms-store';
 import { useDatabaseQuery } from '@/db/use-database-query';
 import { describeError } from '@/describe-error';
+import { formatMoney } from '@/transactions/money';
 import { parseAmount } from '@/transactions/transfer-reply';
 
 // Room for the keyboard toolbar plus a little space above it.
 const KEYBOARD_GAP = 60;
 
 const receivedFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+const purchaseTimeFormat = new Intl.DateTimeFormat('en-GB', { timeStyle: 'short' });
 
 export default function ReviewScreen() {
-  const messages = useDatabaseQuery(listUnrecognizedSms);
+  const messages = useDatabaseQuery(listSmsToReview);
 
   if (messages.status === 'loading') return null;
   if (messages.status === 'error') {
@@ -69,7 +80,7 @@ export default function ReviewScreen() {
   );
 }
 
-function PossibleTransferCard({ sms }: { sms: UnrecognizedSms }) {
+function PossibleTransferCard({ sms }: { sms: SmsToReview }) {
   const db = useSQLiteContext();
   const [recipient, setRecipient] = useState('');
   const [amountText, setAmountText] = useState('');
@@ -88,6 +99,7 @@ function PossibleTransferCard({ sms }: { sms: UnrecognizedSms }) {
       <Text style={styles.meta}>
         {sms.possibleTransferBank} one-time password · {receivedFormat.format(new Date(sms.receivedAt))}
       </Text>
+      {sms.nearbyCardPurchase && <NearbyCardPurchaseLink purchase={sms.nearbyCardPurchase} />}
       <View style={styles.fields}>
         <TextInput
           style={styles.input}
@@ -114,6 +126,26 @@ function PossibleTransferCard({ sms }: { sms: UnrecognizedSms }) {
         </View>
       </View>
     </View>
+  );
+}
+
+function NearbyCardPurchaseLink({ purchase }: { purchase: StoredCardTransaction }) {
+  const description = `${purchase.merchant} · ${formatMoney(purchase)} at ${purchaseTimeFormat.format(new Date(purchase.occurredAt))}`;
+
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.nearbyPurchase, pressed && styles.pressed]}
+      onPress={() => router.push({ pathname: '/transaction/[id]', params: { id: purchase.id } })}
+      accessibilityRole="link"
+      accessibilityLabel={`Possible card purchase: ${description}`}>
+      <View style={styles.nearbyPurchaseText}>
+        <Text style={styles.nearbyPurchaseTitle}>Possible card purchase</Text>
+        <Text style={styles.nearbyPurchaseDetail} numberOfLines={1}>
+          {description}
+        </Text>
+      </View>
+      <SymbolView name="chevron.right" size={12} weight="semibold" tintColor="gray" />
+    </Pressable>
   );
 }
 
@@ -164,6 +196,19 @@ const styles = StyleSheet.create({
   card: { borderRadius: 14, padding: 14, gap: 8, backgroundColor: colors.groupedFill },
   cardGap: { height: 12 },
   meta: { fontSize: 13, color: colors.secondaryLabel },
+  nearbyPurchase: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    backgroundColor: colors.fill,
+  },
+  pressed: { opacity: 0.6 },
+  nearbyPurchaseText: { flex: 1, gap: 2 },
+  nearbyPurchaseTitle: { fontSize: 15, fontWeight: '600', color: colors.tint },
+  nearbyPurchaseDetail: { fontSize: 13, color: colors.secondaryLabel },
   body: { fontSize: 16, lineHeight: 22, color: colors.label },
   fields: { gap: 8, marginTop: 4 },
   input: {
