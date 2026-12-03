@@ -1,11 +1,8 @@
 import type { Bank, CardTransaction } from '@/sms/card-transaction';
 import { parseCardTransactionSms } from '@/sms/parse-card-transaction-sms';
-import {
-  passwordValidity,
-  possibleTransferBank,
-  SCAN_TO_PAY_WINDOW_MS,
-  type PasswordValidity,
-} from '@/sms/possible-transfer';
+import { parseCardPasswordSms, type CardPassword } from '@/sms/card-password';
+import { passwordValidity, type PasswordValidity } from '@/sms/password-validity';
+import { possibleTransferBank, SCAN_TO_PAY_WINDOW_MS } from '@/sms/possible-transfer';
 import { maldivesIsoTimestamp, shiftMonth, type Month } from '@/transactions/calendar';
 import { guessCategory, isCategoryId, type CategoryId } from '@/transactions/categories';
 import { HOME_CURRENCY } from '@/transactions/money';
@@ -29,7 +26,14 @@ export type StoredTransaction = StoredCardTransaction | StoredTransfer | StoredC
 /** Where the money came from: a bank account or cash. */
 export type Source = Bank | 'Cash';
 export type TransactionDetail = StoredTransaction & { smsBody: string | null };
-export type UnrecognizedSms = { id: number; body: string; receivedAt: string; possibleTransferBank: Bank | null };
+export type UnrecognizedSms = {
+  id: number;
+  body: string;
+  receivedAt: string;
+  possibleTransferBank: Bank | null;
+  /** A card payment password whose purchase SMS hasn't arrived. */
+  cardPassword: CardPassword | null;
+};
 /** A possible transfer may really be a scan to pay whose purchase SMS came in too late to drop it. */
 export type SmsToReview = UnrecognizedSms & {
   passwordIssuedAt: string | null;
@@ -46,6 +50,7 @@ export type TransactionsOverview = {
   hasAnyTransactions: boolean;
   hasEarlierTransactions: boolean;
   possibleTransferCount: number;
+  missedPurchaseCount: number;
   unreadableSmsCount: number;
   owedLoans: OwedLoans;
 };
@@ -80,9 +85,11 @@ export async function ingestSms(
     if (!isNew) return;
 
     const transaction = parse(text);
-    if (!transaction) return;
-    await insertTransaction(db, inserted.lastInsertRowId, transaction);
-    await deleteScanToPayPasswords(db, transaction.bank, receivedAt);
+    if (transaction) {
+      await insertTransaction(db, inserted.lastInsertRowId, transaction);
+      await deleteScanToPayPasswords(db, transaction.bank, receivedAt);
+    }
+    await deleteCardPasswordsWithPurchase(db);
   });
   return { isNew };
 }
@@ -109,6 +116,42 @@ async function deleteScanToPayPasswords(db: Database, bank: Bank, purchaseReceiv
   }
 }
 
+async function deleteCardPasswordsWithPurchase(db: Database): Promise<void> {
+  const unrecognized = await db.getAllAsync<{ id: number; body: string; receivedAt: string }>(
+    `SELECT s.id, s.body, s.received_at AS receivedAt ${UNRECOGNIZED_SMS}`,
+  );
+  for (const sms of unrecognized) {
+    const password = parseCardPasswordSms(sms.body);
+    if (!password) continue;
+    const validity = passwordValidity(sms.body, new Date(sms.receivedAt));
+    if (await hasPurchaseForCardPassword(db, password, validity)) {
+      await db.runAsync('DELETE FROM sms_messages WHERE id = ?', sms.id);
+    }
+  }
+}
+
+// MIB states purchase times to the minute, so a purchase can read up to 59 seconds before the password.
+const PURCHASE_TIME_ROUNDING_MS = 60_000;
+
+async function hasPurchaseForCardPassword(
+  db: Database,
+  { currency, amountMinor }: CardPassword,
+  { issuedAt, expiresAt }: PasswordValidity,
+): Promise<boolean> {
+  const row = await db.getFirstAsync<{ found: number }>(
+    `SELECT EXISTS (
+       SELECT 1 FROM transactions
+       WHERE kind = 'card' AND currency = ? AND amount_minor = ?
+         AND julianday(occurred_at) BETWEEN julianday(?) AND julianday(?)
+     ) AS found`,
+    currency,
+    amountMinor,
+    new Date(issuedAt.getTime() - PURCHASE_TIME_ROUNDING_MS).toISOString(),
+    expiresAt.toISOString(),
+  );
+  return Boolean(row?.found);
+}
+
 export async function reparseUnrecognizedSms(
   db: Database,
   parse: SmsParser = parseCardTransactionSms,
@@ -121,6 +164,7 @@ export async function reparseUnrecognizedSms(
       const transaction = parse(sms.body);
       if (transaction) await insertTransaction(db, sms.id, transaction);
     }
+    await deleteCardPasswordsWithPurchase(db);
   });
 }
 
@@ -272,13 +316,15 @@ export async function loadTransactionsOverview(
     ),
   ]);
   const possibleTransferCount = unrecognized.filter((sms) => sms.possibleTransferBank).length;
+  const missedPurchaseCount = unrecognized.filter((sms) => sms.cardPassword).length;
   return {
     transactions,
     sources: sources.map((row) => row.source),
     hasAnyTransactions: Boolean(flags?.hasAny),
     hasEarlierTransactions: Boolean(flags?.hasEarlier),
     possibleTransferCount,
-    unreadableSmsCount: unrecognized.length - possibleTransferCount,
+    missedPurchaseCount,
+    unreadableSmsCount: unrecognized.length - possibleTransferCount - missedPurchaseCount,
     owedLoans: owedLoans ?? { count: 0, homeCurrencyOwedMinor: 0 },
   };
 }
@@ -294,22 +340,30 @@ export async function getTransactionDetail(db: Database, transactionId: number):
 }
 
 export async function listUnrecognizedSms(db: Database): Promise<UnrecognizedSms[]> {
-  const rows = await db.getAllAsync<Omit<UnrecognizedSms, 'possibleTransferBank'>>(
+  const rows = await db.getAllAsync<Pick<UnrecognizedSms, 'id' | 'body' | 'receivedAt'>>(
     `SELECT s.id, s.body, s.received_at AS receivedAt ${UNRECOGNIZED_SMS} ORDER BY s.received_at DESC, s.id DESC`,
   );
-  return rows.map((sms) => ({ ...sms, possibleTransferBank: possibleTransferBank(sms.body) }));
+  return rows.map((sms) => ({
+    ...sms,
+    possibleTransferBank: possibleTransferBank(sms.body),
+    cardPassword: parseCardPasswordSms(sms.body),
+  }));
 }
 
 export async function listSmsToReview(db: Database): Promise<SmsToReview[]> {
   const unrecognized = await listUnrecognizedSms(db);
   return Promise.all(
     unrecognized.map(async (sms) => {
-      if (!sms.possibleTransferBank) return { ...sms, passwordIssuedAt: null, nearbyCardPurchase: null };
+      if (!sms.possibleTransferBank && !sms.cardPassword) {
+        return { ...sms, passwordIssuedAt: null, nearbyCardPurchase: null };
+      }
       const validity = passwordValidity(sms.body, new Date(sms.receivedAt));
       return {
         ...sms,
         passwordIssuedAt: validity.issuedAt.toISOString(),
-        nearbyCardPurchase: await findCardPurchaseWhileValid(db, sms.possibleTransferBank, validity),
+        nearbyCardPurchase: sms.possibleTransferBank
+          ? await findCardPurchaseWhileValid(db, sms.possibleTransferBank, validity)
+          : null,
       };
     }),
   );

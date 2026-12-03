@@ -414,6 +414,65 @@ describe('sms store', () => {
     });
   });
 
+  describe('card payment password', () => {
+    const CARD_PASSWORD_SMS =
+      'Your One Time Password is 340421 for transaction MVR 1312.46 at STELCO. It will expire after 02/12/2026 10:35:25 MVT. Do not share your OTP';
+    const PASSWORD_LOGGED_AT = new Date('2026-12-02T05:33:29Z');
+    const stelcoPurchase = (time: string, amount = '1312.46') =>
+      `Transaction from 2207 on 02/12/26 at ${time} for MVR${amount} at STELCO was processed. Reference No:r, Approval Code:a.`;
+    const secondsLater = (seconds: number) => new Date(PASSWORD_LOGGED_AT.getTime() + seconds * 1000);
+
+    it('drops the password when its purchase follows', async () => {
+      await ingestSms(db, CARD_PASSWORD_SMS, PASSWORD_LOGGED_AT);
+      await ingestSms(db, stelcoPurchase('10:33:34'), secondsLater(9));
+
+      expect(await loadTransactionsOverview(db)).toMatchObject({ missedPurchaseCount: 0, unreadableSmsCount: 0 });
+      expect(await listUnrecognizedSms(db)).toEqual([]);
+    });
+
+    it('drops the password when its purchase was logged first', async () => {
+      await ingestSms(db, stelcoPurchase('10:33:34'), PASSWORD_LOGGED_AT);
+      await ingestSms(db, CARD_PASSWORD_SMS, secondsLater(9));
+
+      expect(await listUnrecognizedSms(db)).toEqual([]);
+    });
+
+    it('drops passwords already waiting when the app reparses on launch', async () => {
+      await ingestSms(db, CARD_PASSWORD_SMS, PASSWORD_LOGGED_AT, recognizeNothing);
+      await ingestSms(db, stelcoPurchase('10:33:34'), secondsLater(9), recognizeNothing);
+
+      await reparseUnrecognizedSms(db);
+
+      expect(await listUnrecognizedSms(db)).toEqual([]);
+    });
+
+    it('keeps the password as a possible missed purchase without a matching purchase', async () => {
+      await ingestSms(db, CARD_PASSWORD_SMS, PASSWORD_LOGGED_AT);
+      await ingestSms(db, stelcoPurchase('10:33:34', '1312.47'), secondsLater(9));
+      await ingestSms(db, stelcoPurchase('10:35:26'), secondsLater(120));
+
+      expect(await loadTransactionsOverview(db)).toMatchObject({ missedPurchaseCount: 1, unreadableSmsCount: 0 });
+      const [missed] = await listSmsToReview(db);
+      expect(missed).toMatchObject({
+        cardPassword: { currency: 'MVR', amountMinor: 131246, merchant: 'STELCO' },
+        passwordIssuedAt: '2026-12-02T05:33:25.000Z',
+        nearbyCardPurchase: null,
+      });
+    });
+
+    it('matches an MIB purchase stated to the minute', async () => {
+      const mibPassword = CARD_PASSWORD_SMS.replace('1312.46', '245.00').replace('10:35:25', '11:58:30');
+      await ingestSms(db, mibPassword, PASSWORD_LOGGED_AT);
+      await ingestSms(
+        db,
+        'Your POS PURCHASE from ***7959 for 245.00 MVR at STELCO, MV on 02.12.26 11:56 was processed successfully. Approval Code: x',
+        secondsLater(9),
+      );
+
+      expect(await listUnrecognizedSms(db)).toEqual([]);
+    });
+  });
+
   describe('pasted SMS', () => {
     it('logs a pasted purchase', async () => {
       expect(await logPastedSms(db, `  ${BML_SMS}\n`, RECEIVED_AT)).toBe('logged');

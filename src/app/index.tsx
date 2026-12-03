@@ -100,7 +100,7 @@ type TransactionListProps = {
 
 function TransactionList({ overview, today, month, monthName, search, source, onSourceChange }: TransactionListProps) {
   const inboxProblem = useBankSmsInboxProblem();
-  const { transactions, sources, possibleTransferCount, unreadableSmsCount, owedLoans } = overview;
+  const { transactions, sources, possibleTransferCount, missedPurchaseCount, unreadableSmsCount, owedLoans } = overview;
 
   return (
     <SectionList
@@ -118,8 +118,12 @@ function TransactionList({ overview, today, month, monthName, search, source, on
           {search === undefined && <MonthSummary overview={overview} month={month} source={source} />}
           {sources.length > 1 && <SourceFilter sources={sources} selected={source} onChange={onSourceChange} />}
           {owedLoans.count > 0 && <OwedLoansBanner owedLoans={owedLoans} />}
-          {possibleTransferCount + unreadableSmsCount > 0 && (
-            <ReviewBanner possibleTransferCount={possibleTransferCount} unreadableSmsCount={unreadableSmsCount} />
+          {possibleTransferCount + missedPurchaseCount + unreadableSmsCount > 0 && (
+            <ReviewBanner
+              possibleTransferCount={possibleTransferCount}
+              missedPurchaseCount={missedPurchaseCount}
+              unreadableSmsCount={unreadableSmsCount}
+            />
           )}
         </View>
       }
@@ -177,14 +181,19 @@ function MonthSummary({
 
 function ReviewBanner({
   possibleTransferCount,
+  missedPurchaseCount,
   unreadableSmsCount,
 }: {
   possibleTransferCount: number;
+  missedPurchaseCount: number;
   unreadableSmsCount: number;
 }) {
   const parts: string[] = [];
   if (possibleTransferCount > 0) {
     parts.push(possibleTransferCount === 1 ? '1 possible transfer' : `${possibleTransferCount} possible transfers`);
+  }
+  if (missedPurchaseCount > 0) {
+    parts.push(missedPurchaseCount === 1 ? '1 possible missed purchase' : `${missedPurchaseCount} possible missed purchases`);
   }
   if (unreadableSmsCount > 0) parts.push(`${unreadableSmsCount} unreadable SMS`);
 

@@ -17,6 +17,7 @@ import {
   type UnrecognizedSms,
 } from '@/db/sms-store';
 import { useDatabaseQuery } from '@/db/use-database-query';
+import type { CardPassword } from '@/sms/card-password';
 import { describeError } from '@/describe-error';
 import { formatMoney } from '@/transactions/money';
 import { parseAmount } from '@/transactions/transfer-reply';
@@ -36,13 +37,20 @@ export default function ReviewScreen() {
   }
 
   const possibleTransfers = messages.data.filter((sms) => sms.possibleTransferBank);
-  const unreadable = messages.data.filter((sms) => !sms.possibleTransferBank);
+  const missedPurchases = messages.data.filter((sms) => sms.cardPassword);
+  const unreadable = messages.data.filter((sms) => !sms.possibleTransferBank && !sms.cardPassword);
   const sections = [
     {
       key: 'transfers',
       title: 'Possible transfers',
       intro: 'BML sends a one-time password for every transfer, but not the amount. Log it, or dismiss it if it was a login.',
       data: possibleTransfers,
+    },
+    {
+      key: 'missed',
+      title: 'Possible missed purchases',
+      intro: 'Your bank sent a card payment password, but no purchase SMS followed. If you paid, paste the purchase SMS on the Add screen. Dismiss it if the payment didn’t go through.',
+      data: missedPurchases,
     },
     {
       key: 'unreadable',
@@ -69,9 +77,11 @@ export default function ReviewScreen() {
             <Text style={styles.intro}>{section.intro}</Text>
           </View>
         )}
-        renderItem={({ item, section }) =>
-          section.key === 'transfers' ? <PossibleTransferCard sms={item} /> : <UnreadableSmsCard sms={item} />
-        }
+        renderItem={({ item, section }) => {
+          if (section.key === 'transfers') return <PossibleTransferCard sms={item} />;
+          if (item.cardPassword) return <MissedPurchaseCard sms={item} password={item.cardPassword} />;
+          return <UnreadableSmsCard sms={item} />;
+        }}
         ItemSeparatorComponent={CardGap}
         ListEmptyComponent={<Text style={styles.empty}>Nothing to review.</Text>}
       />
@@ -146,6 +156,24 @@ function NearbyCardPurchaseLink({ purchase }: { purchase: StoredCardTransaction 
       </View>
       <SymbolView name="chevron.right" size={12} weight="semibold" tintColor="gray" />
     </Pressable>
+  );
+}
+
+function MissedPurchaseCard({ sms, password }: { sms: SmsToReview; password: CardPassword }) {
+  const db = useSQLiteContext();
+
+  return (
+    <View style={styles.card}>
+      <Text style={styles.meta}>
+        Card payment password · {receivedFormat.format(new Date(sms.passwordIssuedAt ?? sms.receivedAt))}
+      </Text>
+      <Text style={styles.body}>
+        {formatMoney(password)} at {password.merchant}
+      </Text>
+      <View style={styles.actions}>
+        <SecondaryButton label="Dismiss" onPress={() => dismiss(db, sms)} />
+      </View>
+    </View>
   );
 }
 
