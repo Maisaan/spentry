@@ -11,6 +11,7 @@ import { colors } from '@/constants/colors';
 import {
   deleteUnrecognizedSms,
   listSmsToReview,
+  logMissedPurchase,
   logTransfer,
   type SmsToReview,
   type StoredCardTransaction,
@@ -49,7 +50,7 @@ export default function ReviewScreen() {
     {
       key: 'missed',
       title: 'Possible missed purchases',
-      intro: 'Your bank sent a card payment password, but no purchase SMS followed. If you paid, paste the purchase SMS on the Add screen. Dismiss it if the payment didn’t go through.',
+      intro: 'Your bank sent a card payment password, but no purchase SMS followed. Log it if you paid, or dismiss it if the payment didn’t go through.',
       data: missedPurchases,
     },
     {
@@ -161,6 +162,10 @@ function NearbyCardPurchaseLink({ purchase }: { purchase: StoredCardTransaction 
 
 function MissedPurchaseCard({ sms, password }: { sms: SmsToReview; password: CardPassword }) {
   const db = useSQLiteContext();
+  const logPurchase = () =>
+    logMissedPurchase(db, sms.id).catch((error: unknown) =>
+      Alert.alert('Couldn’t log the purchase', describeError(error)),
+    );
 
   return (
     <View style={styles.card}>
@@ -172,6 +177,9 @@ function MissedPurchaseCard({ sms, password }: { sms: SmsToReview; password: Car
       </Text>
       <View style={styles.actions}>
         <SecondaryButton label="Dismiss" onPress={() => dismiss(db, sms)} />
+        <View style={styles.action}>
+          <GlassButton label="Log purchase" onPress={logPurchase} prominent fullWidth />
+        </View>
       </View>
     </View>
   );

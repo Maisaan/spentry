@@ -221,7 +221,8 @@ function EditForm({ transaction, onDone }: { transaction: TransactionDetail; onD
 function summaryFields(transaction: TransactionDetail): [label: string, value: string][] {
   if (transaction.kind === 'cash') return [['Paid with', 'Cash']];
   if (transaction.kind === 'transfer') return [['From', `${transaction.bank} account`]];
-  const fields: [label: string, value: string][] = [['Card', `${transaction.bank} ••${transaction.cardLast4}`]];
+  const card = transaction.cardLast4 ? `${transaction.bank} ••${transaction.cardLast4}` : `${transaction.bank} card`;
+  const fields: [label: string, value: string][] = [['Card', card]];
   if (transaction.merchantCountry) fields.push(['Country', transaction.merchantCountry]);
   return fields;
 }

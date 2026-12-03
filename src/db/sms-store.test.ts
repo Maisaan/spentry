@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { migrateDatabase, onWriteCommitted, writeTransaction, type Database } from './database';
+import { MIGRATIONS, migrateDatabase, onWriteCommitted, writeTransaction, type Database } from './database';
 import { createInMemoryDatabase } from './in-memory-database';
+import { addLoanReturn, listLoanReturns, markAsLoan } from './loan-store';
 import {
   addCashTransaction,
   deleteTransaction,
@@ -13,6 +14,7 @@ import {
   listSmsToReview,
   listUnrecognizedSms,
   loadTransactionsOverview,
+  logMissedPurchase,
   logPastedSms,
   logTransfer,
   reparseUnrecognizedSms,
@@ -460,6 +462,34 @@ describe('sms store', () => {
       });
     });
 
+    it('logs a missed purchase from the password, dated when it was issued', async () => {
+      await ingestSms(db, CARD_PASSWORD_SMS, PASSWORD_LOGGED_AT);
+      const [missed] = await listUnrecognizedSms(db);
+
+      await logMissedPurchase(db, missed.id);
+
+      expect(await listUnrecognizedSms(db)).toEqual([]);
+      const [purchase] = await listTransactions(db);
+      expect(purchase).toMatchObject({
+        kind: 'card',
+        bank: 'BML',
+        occurredAt: '2026-12-02T10:33:25+05:00',
+        currency: 'MVR',
+        amountMinor: 131246,
+        merchant: 'STELCO',
+        cardLast4: undefined,
+        approvalCode: undefined,
+      });
+      expect(await getTransactionDetail(db, purchase.id)).toMatchObject({ smsBody: CARD_PASSWORD_SMS });
+    });
+
+    it('refuses to log a purchase from an SMS that is not a card payment password', async () => {
+      await ingestSms(db, 'Your OTP is 123456', PASSWORD_LOGGED_AT);
+      const [sms] = await listUnrecognizedSms(db);
+
+      await expect(logMissedPurchase(db, sms.id)).rejects.toThrow('no longer waiting');
+    });
+
     it('matches an MIB purchase stated to the minute', async () => {
       const mibPassword = CARD_PASSWORD_SMS.replace('1312.46', '245.00').replace('10:35:25', '11:58:30');
       await ingestSms(db, mibPassword, PASSWORD_LOGGED_AT);
@@ -546,6 +576,30 @@ describe('sms store', () => {
         loan: null,
       },
     ]);
+  });
+
+  it('keeps loans and their returns when card details become optional', async () => {
+    const v5 = createInMemoryDatabase();
+    await v5.execAsync('PRAGMA foreign_keys = ON;');
+    for (const migration of MIGRATIONS.slice(0, 5)) await v5.execAsync(migration);
+    await v5.execAsync(`
+      PRAGMA user_version = 5;
+      INSERT INTO sms_messages VALUES (1, 'sms', '2026-11-21T14:00:30.000Z');
+      INSERT INTO transactions VALUES
+        (7, 1, 'card', 'BML', '2207', '2026-11-21T19:00:21+05:00', 'MVR', 30000, 'STOCKMAN', NULL, 'x', 'y', 'food'),
+        (8, NULL, 'cash', NULL, NULL, '2026-11-22T10:00:00+05:00', 'MVR', 5000, 'Ali', NULL, NULL, NULL, 'other');
+    `);
+    await markAsLoan(v5, 7);
+    await addLoanReturn(v5, 7, { amountMinor: 1000, returnedAt: new Date('2026-11-23T09:00:00Z') });
+    const before = await listTransactions(v5);
+
+    await migrateDatabase(v5);
+
+    expect(await listTransactions(v5)).toEqual(before);
+    expect(before.find((t) => t.id === 7)).toMatchObject({ category: 'food', loan: { returnedMinor: 1000 } });
+    expect(await listLoanReturns(v5, 7)).toHaveLength(1);
+    await deleteTransaction(v5, 7);
+    expect(await v5.getFirstAsync('SELECT COUNT(*) AS n FROM loan_returns')).toEqual({ n: 0 });
   });
 
   it('migrates an already migrated database without changes', async () => {

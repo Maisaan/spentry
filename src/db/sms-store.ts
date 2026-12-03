@@ -18,7 +18,9 @@ type SharedFields = Pick<CardTransaction, 'occurredAt' | 'currency' | 'amountMin
   loan: Loan | null;
 };
 /** `merchant` is the name to show (yours, if you renamed it); `merchantInSms` is how the bank wrote it. */
-export type StoredCardTransaction = CardTransaction & SharedFields & { kind: 'card'; merchantInSms: string };
+export type StoredCardTransaction = Omit<CardTransaction, 'cardLast4' | 'approvalCode'> &
+  Partial<Pick<CardTransaction, 'cardLast4' | 'approvalCode'>> &
+  SharedFields & { kind: 'card'; merchantInSms: string };
 /** `merchant` holds whoever received the transfer. */
 export type StoredTransfer = SharedFields & { kind: 'transfer'; bank: Bank };
 export type StoredCashTransaction = SharedFields & { kind: 'cash' };
@@ -197,6 +199,32 @@ export async function logTransfer(db: Database, smsId: number, transfer: Transfe
       transfer.currency,
       transfer.amountMinor,
       transfer.recipient,
+    );
+  });
+}
+
+// The payment password doesn't name its bank; only BML has been seen sending it.
+const CARD_PASSWORD_BANK: Bank = 'BML';
+
+export async function logMissedPurchase(db: Database, smsId: number): Promise<void> {
+  await writeTransaction(db, async () => {
+    const sms = await db.getFirstAsync<{ body: string; receivedAt: string }>(
+      'SELECT body, received_at AS receivedAt FROM sms_messages WHERE id = ?',
+      smsId,
+    );
+    const password = sms && parseCardPasswordSms(sms.body);
+    if (!sms || !password) throw new Error('That SMS is no longer waiting to be logged as a purchase.');
+
+    await db.runAsync(
+      `INSERT INTO transactions (sms_id, kind, bank, occurred_at, currency, amount_minor, merchant)
+       VALUES (?, 'card', ?, ?, ?, ?, ?)
+       ON CONFLICT (sms_id) DO NOTHING`,
+      smsId,
+      CARD_PASSWORD_BANK,
+      maldivesIsoTimestamp(passwordValidity(sms.body, new Date(sms.receivedAt)).issuedAt),
+      password.currency,
+      password.amountMinor,
+      password.merchant,
     );
   });
 }
@@ -501,18 +529,15 @@ function toStoredTransaction(row: TransactionRow): StoredTransaction {
   if (row.kind === 'transfer') {
     return { ...shared, kind: 'transfer', bank: row.bank, category: chosenCategory ?? 'transfers' };
   }
-  if (row.card_last4 === null || row.approval_code === null) {
-    throw new Error(`Card transaction ${row.id} is missing its card number or approval code.`);
-  }
   return {
     ...shared,
     kind: 'card',
     bank: row.bank,
     category: chosenCategory ?? guessCategory(row.merchant_in_sms),
     merchantInSms: row.merchant_in_sms,
-    cardLast4: row.card_last4,
+    cardLast4: row.card_last4 ?? undefined,
     merchantCountry: row.merchant_country ?? undefined,
     referenceNo: row.reference_no ?? undefined,
-    approvalCode: row.approval_code,
+    approvalCode: row.approval_code ?? undefined,
   };
 }

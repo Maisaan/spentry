@@ -11,7 +11,7 @@ export type Database = {
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
 };
 
-const MIGRATIONS = [
+export const MIGRATIONS = [
   `
   CREATE TABLE sms_messages (
     id INTEGER PRIMARY KEY,
@@ -124,6 +124,46 @@ const MIGRATIONS = [
     amount_minor INTEGER NOT NULL CHECK (amount_minor > 0)
   );
   CREATE INDEX loan_returns_loan_id ON loan_returns (loan_id, returned_at);
+  `,
+  // Card purchases logged from a payment password have no card number or approval code.
+  // Dropping transactions cascades to loans and their returns, so both are set aside and put back.
+  `
+  CREATE TEMP TABLE loans_backup AS SELECT * FROM loans;
+  CREATE TEMP TABLE loan_returns_backup AS SELECT * FROM loan_returns;
+
+  CREATE TABLE transactions_v6 (
+    id INTEGER PRIMARY KEY,
+    sms_id INTEGER UNIQUE REFERENCES sms_messages (id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('card', 'transfer', 'cash')),
+    bank TEXT,
+    card_last4 TEXT,
+    occurred_at TEXT NOT NULL,
+    currency TEXT NOT NULL,
+    amount_minor INTEGER NOT NULL,
+    merchant TEXT NOT NULL,
+    merchant_country TEXT,
+    reference_no TEXT,
+    approval_code TEXT,
+    category TEXT,
+    CHECK (kind = 'cash' OR (sms_id IS NOT NULL AND bank IS NOT NULL))
+  );
+
+  INSERT INTO transactions_v6 (
+    id, sms_id, kind, bank, card_last4, occurred_at, currency, amount_minor, merchant,
+    merchant_country, reference_no, approval_code, category
+  )
+  SELECT id, sms_id, kind, bank, card_last4, occurred_at, currency, amount_minor, merchant,
+         merchant_country, reference_no, approval_code, category
+  FROM transactions;
+
+  DROP TABLE transactions;
+  ALTER TABLE transactions_v6 RENAME TO transactions;
+  CREATE INDEX transactions_occurred_at ON transactions (occurred_at DESC, id DESC);
+
+  INSERT INTO loans SELECT * FROM loans_backup;
+  INSERT INTO loan_returns SELECT * FROM loan_returns_backup;
+  DROP TABLE loans_backup;
+  DROP TABLE loan_returns_backup;
   `,
 ];
 
