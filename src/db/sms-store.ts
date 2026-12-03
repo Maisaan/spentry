@@ -69,31 +69,13 @@ const UNRECOGNIZED_SMS = `
   LEFT JOIN transactions t ON t.sms_id = s.id
   WHERE t.id IS NULL`;
 
-export async function ingestSms(
+export function ingestSms(
   db: Database,
   body: string,
   receivedAt: Date,
   parse: SmsParser = parseCardTransactionSms,
 ): Promise<{ isNew: boolean }> {
-  const text = body.trim();
-  let isNew = false;
-  await writeTransaction(db, async () => {
-    const inserted = await db.runAsync(
-      'INSERT INTO sms_messages (body, received_at) VALUES (?, ?) ON CONFLICT (body) DO NOTHING',
-      text,
-      receivedAt.toISOString(),
-    );
-    isNew = inserted.changes > 0;
-    if (!isNew) return;
-
-    const transaction = parse(text);
-    if (transaction) {
-      await insertTransaction(db, inserted.lastInsertRowId, transaction);
-      await deleteScanToPayPasswords(db, transaction.bank, receivedAt);
-    }
-    await deleteCardPasswordsWithPurchase(db);
-  });
-  return { isNew };
+  return storeSms(db, { body, receivedAt, wasPasted: false }, parse);
 }
 
 export async function logPastedSms(
@@ -103,8 +85,35 @@ export async function logPastedSms(
   parse: SmsParser = parseCardTransactionSms,
 ): Promise<PastedSmsOutcome> {
   if (!parse(body.trim())) return 'not-a-purchase';
-  const { isNew } = await ingestSms(db, body, pastedAt, parse);
+  const { isNew } = await storeSms(db, { body, receivedAt: pastedAt, wasPasted: true }, parse);
   return isNew ? 'logged' : 'already-logged';
+}
+
+async function storeSms(
+  db: Database,
+  sms: { body: string; receivedAt: Date; wasPasted: boolean },
+  parse: SmsParser,
+): Promise<{ isNew: boolean }> {
+  const text = sms.body.trim();
+  let isNew = false;
+  await writeTransaction(db, async () => {
+    const inserted = await db.runAsync(
+      'INSERT INTO sms_messages (body, received_at, was_pasted) VALUES (?, ?, ?) ON CONFLICT (body) DO NOTHING',
+      text,
+      sms.receivedAt.toISOString(),
+      sms.wasPasted ? 1 : 0,
+    );
+    isNew = inserted.changes > 0;
+    if (!isNew) return;
+
+    const transaction = parse(text);
+    if (transaction) {
+      await insertTransaction(db, inserted.lastInsertRowId, transaction);
+      await deleteScanToPayPasswords(db, transaction.bank, sms.receivedAt);
+    }
+    await deleteCardPasswordsWithPurchase(db);
+  });
+  return { isNew };
 }
 
 async function deleteScanToPayPasswords(db: Database, bank: Bank, purchaseReceivedAt: Date): Promise<void> {

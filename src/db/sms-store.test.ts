@@ -602,6 +602,25 @@ describe('sms store', () => {
     expect(await v5.getFirstAsync('SELECT COUNT(*) AS n FROM loan_returns')).toEqual({ n: 0 });
   });
 
+  it('keeps every SMS and marks none as pasted when the pasted flag is added', async () => {
+    const v6 = createInMemoryDatabase();
+    await v6.execAsync('PRAGMA foreign_keys = ON;');
+    for (const migration of MIGRATIONS.slice(0, 6)) await v6.execAsync(migration);
+    await v6.execAsync('PRAGMA user_version = 6;');
+    await v6.runAsync('INSERT INTO sms_messages VALUES (1, ?, ?)', BML_SMS, RECEIVED_AT.toISOString());
+    await reparseUnrecognizedSms(v6);
+    await markAsLoan(v6, 1);
+    const before = await listTransactions(v6);
+
+    await migrateDatabase(v6);
+
+    expect(await listTransactions(v6)).toEqual(before);
+    expect(before).toMatchObject([{ merchant: 'STOCKMAN', loan: { owedMinor: 30000 } }]);
+    expect(await v6.getAllAsync('SELECT id, body, received_at, was_pasted FROM sms_messages')).toEqual([
+      { id: 1, body: BML_SMS, received_at: RECEIVED_AT.toISOString(), was_pasted: 0 },
+    ]);
+  });
+
   it('migrates an already migrated database without changes', async () => {
     await ingestSms(db, BML_SMS, RECEIVED_AT);
     await migrateDatabase(db);

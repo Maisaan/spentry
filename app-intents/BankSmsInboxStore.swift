@@ -7,7 +7,7 @@ struct BankSmsInboxEntry: Codable {
 }
 
 enum BankSmsInboxStore {
-  static func append(message: String) throws {
+  static func append(message: String) throws -> BankSmsInboxEntry {
     let receivedAtMs = (Date().timeIntervalSince1970 * 1000).rounded()
     let id = "\(Int64(receivedAtMs))-\(UUID().uuidString)"
     let entry = BankSmsInboxEntry(id: id, message: message, receivedAtMs: receivedAtMs)
@@ -15,6 +15,7 @@ enum BankSmsInboxStore {
       to: try fileURL(for: id),
       options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
     )
+    return entry
   }
 
   static func entries() throws -> [BankSmsInboxEntry] {
@@ -36,13 +37,6 @@ enum BankSmsInboxStore {
   }
 
   private static func directory() throws -> URL {
-    var inbox = try FileManager.default
-      .url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-      .appendingPathComponent("BankSmsInbox", isDirectory: true)
-    if !FileManager.default.fileExists(atPath: inbox.path) {
-      try FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
-      try inbox.excludeFromBackup()
-    }
-    return inbox
+    try DeviceOnlyDirectory.url(named: "BankSmsInbox")
   }
 }

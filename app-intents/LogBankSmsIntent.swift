@@ -1,4 +1,5 @@
 import AppIntents
+import UIKit
 internal import ExpoAppIntents
 internal import TransferNotifications
 
@@ -17,11 +18,28 @@ struct LogBankSmsIntent: AppIntent {
 
   @MainActor
   func perform() async throws -> some IntentResult {
-    try BankSmsInboxStore.append(message: message)
+    var run = CaptureRunLog.begin(
+      message: message,
+      deviceWasLocked: !UIApplication.shared.isProtectedDataAvailable
+    )
+    do {
+      run.inboxReceivedAtMs = try BankSmsInboxStore.append(message: message).receivedAtMs
+      run.outcome = .stored
+    } catch {
+      run.outcome = .failed
+      run.failure = error.localizedDescription
+      CaptureRunLog.save(run)
+      throw error
+    }
+    CaptureRunLog.save(run)
+
     await PossibleTransferNotifications.cancelIfScanToPay(smsMessage: message)
     await PossibleTransferNotifications.notifyIfPossibleTransfer(smsMessage: message)
     // Carries no SMS data: it only wakes a running JS consumer to drain the inbox.
     await AppIntentDispatcher.shared.dispatch(name: "bankSmsInboxChanged")
+
+    run.outcome = .completed
+    CaptureRunLog.save(run)
     return .result()
   }
 }

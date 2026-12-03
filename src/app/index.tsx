@@ -43,6 +43,9 @@ export default function TransactionsScreen() {
           <Stack.Toolbar.MenuAction icon="message.badge" onPress={() => router.push('/setup')}>
             Set up SMS logging
           </Stack.Toolbar.MenuAction>
+          <Stack.Toolbar.MenuAction icon="list.bullet.clipboard" onPress={() => router.push('/capture-log')}>
+            Capture log
+          </Stack.Toolbar.MenuAction>
         </Stack.Toolbar.Menu>
         <Stack.Toolbar.Button icon="plus" accessibilityLabel="Add cash spending" onPress={() => router.push('/add')} />
       </Stack.Toolbar>

@@ -165,6 +165,10 @@ export const MIGRATIONS = [
   DROP TABLE loans_backup;
   DROP TABLE loan_returns_backup;
   `,
+  // A pasted SMS is one the Shortcuts automation never handed over.
+  `
+  ALTER TABLE sms_messages ADD COLUMN was_pasted INTEGER NOT NULL DEFAULT 0 CHECK (was_pasted IN (0, 1));
+  `,
 ];
 
 export async function migrateDatabase(db: Database): Promise<void> {

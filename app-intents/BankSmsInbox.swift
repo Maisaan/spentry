@@ -13,5 +13,21 @@ final class BankSmsInbox: Module {
     AsyncFunction("removeEntry") { (id: String) throws in
       try BankSmsInboxStore.remove(id: id)
     }
+
+    AsyncFunction("captureRuns") { () throws -> [[String: Any]] in
+      try CaptureRunLog.runs().map { run in
+        var fields: [String: Any] = [
+          "id": run.id,
+          "startedAt": run.startedAtMs,
+          "outcome": run.outcome.rawValue,
+          "messageLength": run.messageLength,
+          "deviceWasLocked": run.deviceWasLocked,
+        ]
+        if let failure = run.failure { fields["failure"] = failure }
+        if let processAgeSeconds = run.processAgeSeconds { fields["processAgeSeconds"] = processAgeSeconds }
+        if let inboxReceivedAtMs = run.inboxReceivedAtMs { fields["inboxReceivedAt"] = inboxReceivedAtMs }
+        return fields
+      }
+    }
   }
 }
