@@ -138,9 +138,9 @@ describe('parseTransferSlip', () => {
   });
 
   it('spots a transfer to your own account when the slip names you on both ends', () => {
-    expect(parseTransferSlip(BML_FRESH_SLIP)).toMatchObject({ isToOwnAccount: false });
+    expect(parseTransferSlip(BML_FRESH_SLIP)).toMatchObject({ isSelfTransfer: false });
     const toSelf = BML_FRESH_SLIP.map((l) => (l.text === 'Aisha Rasheed' ? { ...l, text: 'MOHAMED  ibrahim' } : l));
-    expect(parseTransferSlip(toSelf)).toMatchObject({ isToOwnAccount: true, recipient: 'MOHAMED  ibrahim' });
+    expect(parseTransferSlip(toSelf)).toMatchObject({ isSelfTransfer: true, recipient: 'MOHAMED  ibrahim' });
   });
 
   it('keeps the slip text label by label', () => {

@@ -14,7 +14,7 @@ import {
   deleteTransaction,
   editTransaction,
   getTransactionDetail,
-  setOwnTransfer,
+  setSelfTransfer,
   type TransactionDetail,
 } from '@/db/sms-store';
 import { useDatabaseQuery } from '@/db/use-database-query';
@@ -112,8 +112,8 @@ function Summary({ transaction, onEdit }: { transaction: TransactionDetail; onEd
           <Text style={[styles.fieldValue, styles.link]}>{category.label}</Text>
           <SymbolView name="chevron.right" size={12} weight="semibold" tintColor="gray" />
         </Pressable>
-        {transaction.kind === 'transfer' && <OwnTransferSwitchRow transaction={transaction} />}
-        {!transaction.isOwnTransfer && <LoanSwitchRow transaction={transaction} />}
+        {transaction.kind === 'transfer' && <SelfTransferSwitchRow transaction={transaction} />}
+        {!transaction.isSelfTransfer && <LoanSwitchRow transaction={transaction} />}
       </View>
       <Footnote transaction={transaction} />
       <LoanReturns transaction={transaction} />
@@ -133,17 +133,17 @@ function Summary({ transaction, onEdit }: { transaction: TransactionDetail; onEd
   );
 }
 
-function OwnTransferSwitchRow({ transaction }: { transaction: TransactionDetail }) {
+function SelfTransferSwitchRow({ transaction }: { transaction: TransactionDetail }) {
   const db = useSQLiteContext();
   const fail = (error: unknown) => Alert.alert('Couldn’t change it', describeError(error));
   const toggle = (on: boolean) => {
-    if (!on || !transaction.loan?.returnedMinor) return setOwnTransfer(db, transaction.id, on).catch(fail);
-    Alert.alert('Move to your own account?', 'It stops being a loan, and its returns are deleted.', [
+    if (!on || !transaction.loan?.returnedMinor) return setSelfTransfer(db, transaction.id, on).catch(fail);
+    Alert.alert('Make it a self transfer?', 'It stops being a loan, and its returns are deleted.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete Returns', style: 'destructive', onPress: () => setOwnTransfer(db, transaction.id, true).catch(fail) },
+      { text: 'Delete Returns', style: 'destructive', onPress: () => setSelfTransfer(db, transaction.id, true).catch(fail) },
     ]);
   };
-  return <SwitchRow label="To my own account" value={transaction.isOwnTransfer} onValueChange={toggle} />;
+  return <SwitchRow label="Self transfer" value={transaction.isSelfTransfer} onValueChange={toggle} />;
 }
 
 function Footnote({ transaction }: { transaction: TransactionDetail }) {

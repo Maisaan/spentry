@@ -21,10 +21,10 @@ export type Spending = { group: SpendingGroupId; currency: string; amountMinor: 
 
 // A loan counts for what is still owed, so a repayment reverses it in the month it was lent.
 export function spendingOf(
-  transactions: Pick<StoredTransaction, 'category' | 'currency' | 'amountMinor' | 'loan' | 'isOwnTransfer'>[],
+  transactions: Pick<StoredTransaction, 'category' | 'currency' | 'amountMinor' | 'loan' | 'isSelfTransfer'>[],
 ): Spending[] {
-  return transactions.flatMap(({ category, currency, amountMinor, loan, isOwnTransfer }): Spending[] => {
-    if (isOwnTransfer) return [];
+  return transactions.flatMap(({ category, currency, amountMinor, loan, isSelfTransfer }): Spending[] => {
+    if (isSelfTransfer) return [];
     if (loan) return loan.owedMinor > 0 ? [{ group: LOANS.id, currency, amountMinor: loan.owedMinor }] : [];
     return [{ group: category, currency, amountMinor }];
   });

@@ -22,7 +22,7 @@ import {
   logSlipTransfer,
   logTransfer,
   reparseUnrecognizedSms,
-  setOwnTransfer,
+  setSelfTransfer,
   setTransactionCategory,
 } from './sms-store';
 
@@ -314,7 +314,7 @@ describe('sms store', () => {
           merchant: 'Fish market',
           category: 'groceries',
           loan: null,
-          isOwnTransfer: false,
+          isSelfTransfer: false,
         },
       ]);
       expect(await getTransactionDetail(db, cash[0].id)).toMatchObject({ smsBody: null });
@@ -580,7 +580,7 @@ describe('sms store', () => {
       currency: 'MVR',
       amountMinor: 100,
       category: 'transfers' as const,
-      isOwnTransfer: false,
+      isSelfTransfer: false,
       occurredAt: new Date('2026-11-21T14:01:00Z'),
       reference: 'TRF1',
       slipText: 'To: Aisha Rasheed',
@@ -652,7 +652,7 @@ describe('sms store', () => {
       currency: 'MVR',
       amountMinor: 100,
       category: 'transfers' as const,
-      isOwnTransfer: false,
+      isSelfTransfer: false,
       occurredAt: new Date('2026-12-04T13:08:00Z'),
       reference: '1034567851',
       slipText: 'To: Hussain Ali',
@@ -690,30 +690,30 @@ describe('sms store', () => {
       expect(await getTransactionDetail(db, transfer.id)).toMatchObject({ smsBody: TRANSFER_SMS });
     });
 
-    it('marks the texted transfer as to your own account when the slip says so', async () => {
+    it('marks the texted transfer as a self transfer when the slip says so', async () => {
       await ingestSms(db, TRANSFER_SMS, SMS_AT);
 
-      await logSlipTransfer(db, { ...SLIP, isOwnTransfer: true });
+      await logSlipTransfer(db, { ...SLIP, isSelfTransfer: true });
 
-      expect(await listTransactions(db)).toMatchObject([{ merchant: 'Hussain Ali', isOwnTransfer: true }]);
+      expect(await listTransactions(db)).toMatchObject([{ merchant: 'Hussain Ali', isSelfTransfer: true }]);
     });
 
-    it('moves a transfer to your own account, dropping its loan, and back', async () => {
+    it('makes a transfer a self transfer, dropping its loan, and back', async () => {
       await ingestSms(db, TRANSFER_SMS, SMS_AT);
       const [transfer] = await listTransactions(db);
       await markAsLoan(db, transfer.id);
 
-      await setOwnTransfer(db, transfer.id, true);
-      expect(await listTransactions(db)).toMatchObject([{ isOwnTransfer: true, loan: null }]);
+      await setSelfTransfer(db, transfer.id, true);
+      expect(await listTransactions(db)).toMatchObject([{ isSelfTransfer: true, loan: null }]);
 
-      await setOwnTransfer(db, transfer.id, false);
-      expect(await listTransactions(db)).toMatchObject([{ isOwnTransfer: false }]);
+      await setSelfTransfer(db, transfer.id, false);
+      expect(await listTransactions(db)).toMatchObject([{ isSelfTransfer: false }]);
     });
 
-    it('refuses to mark a purchase as to your own account', async () => {
+    it('refuses to mark a purchase as a self transfer', async () => {
       await ingestSms(db, BML_SMS, RECEIVED_AT);
       const [purchase] = await listTransactions(db);
-      await expect(setOwnTransfer(db, purchase.id, true)).rejects.toThrow('Only transfers');
+      await expect(setSelfTransfer(db, purchase.id, true)).rejects.toThrow('Only transfers');
     });
 
     it('logs a pasted transfer SMS', async () => {
@@ -742,7 +742,7 @@ describe('sms store', () => {
 
     expect(await transactionRows(v7)).toEqual(before);
     expect(before).toHaveLength(2);
-    expect(await listTransactions(v7)).toMatchObject([{ isOwnTransfer: false }, { loan: { returnedMinor: 1000 } }]);
+    expect(await listTransactions(v7)).toMatchObject([{ isSelfTransfer: false }, { loan: { returnedMinor: 1000 } }]);
     expect(await listLoanReturns(v7, 1)).toHaveLength(1);
   });
 
@@ -780,7 +780,7 @@ describe('sms store', () => {
         approvalCode: 'y',
         category: 'other',
         loan: null,
-        isOwnTransfer: false,
+        isSelfTransfer: false,
       },
     ]);
   });

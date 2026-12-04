@@ -8,9 +8,9 @@ describe('spendingOf', () => {
   it('counts purchases and transfers in every currency', () => {
     expect(
       spendingOf([
-        { category: 'food', currency: 'MVR', amountMinor: 500, loan: null, isOwnTransfer: false },
-        { category: 'transfers', currency: 'MVR', amountMinor: 700000, loan: null, isOwnTransfer: false },
-        { category: 'subscriptions', currency: 'USD', amountMinor: 1799, loan: null, isOwnTransfer: false },
+        { category: 'food', currency: 'MVR', amountMinor: 500, loan: null, isSelfTransfer: false },
+        { category: 'transfers', currency: 'MVR', amountMinor: 700000, loan: null, isSelfTransfer: false },
+        { category: 'subscriptions', currency: 'USD', amountMinor: 1799, loan: null, isSelfTransfer: false },
       ]),
     ).toEqual([
       { group: 'food', currency: 'MVR', amountMinor: 500 },
@@ -22,8 +22,8 @@ describe('spendingOf', () => {
   it('leaves out transfers between your own accounts', () => {
     expect(
       spendingOf([
-        { category: 'transfers', currency: 'MVR', amountMinor: 700000, loan: null, isOwnTransfer: true },
-        { category: 'food', currency: 'MVR', amountMinor: 500, loan: null, isOwnTransfer: false },
+        { category: 'transfers', currency: 'MVR', amountMinor: 700000, loan: null, isSelfTransfer: true },
+        { category: 'food', currency: 'MVR', amountMinor: 500, loan: null, isSelfTransfer: false },
       ]),
     ).toEqual([{ group: 'food', currency: 'MVR', amountMinor: 500 }]);
   });
@@ -31,8 +31,8 @@ describe('spendingOf', () => {
   it('counts a loan for what is still owed, whatever its category', () => {
     expect(
       spendingOf([
-        { category: 'transfers', currency: 'MVR', amountMinor: 1000000, loan: owing(1000000, 0), isOwnTransfer: false },
-        { category: 'food', currency: 'MVR', amountMinor: 20000, loan: owing(6000, 14000), isOwnTransfer: false },
+        { category: 'transfers', currency: 'MVR', amountMinor: 1000000, loan: owing(1000000, 0), isSelfTransfer: false },
+        { category: 'food', currency: 'MVR', amountMinor: 20000, loan: owing(6000, 14000), isSelfTransfer: false },
       ]),
     ).toEqual([
       { group: 'loans', currency: 'MVR', amountMinor: 1000000 },
@@ -41,7 +41,7 @@ describe('spendingOf', () => {
   });
 
   it('drops a loan once it is fully repaid', () => {
-    expect(spendingOf([{ category: 'transfers', currency: 'MVR', amountMinor: 1000000, loan: owing(0, 1000000), isOwnTransfer: false }])).toEqual(
+    expect(spendingOf([{ category: 'transfers', currency: 'MVR', amountMinor: 1000000, loan: owing(0, 1000000), isSelfTransfer: false }])).toEqual(
       [],
     );
   });

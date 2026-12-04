@@ -49,7 +49,7 @@ describe('drainTransferReplies', () => {
         merchant: 'Ali',
         category: 'transfers',
         loan: null,
-        isOwnTransfer: false,
+        isSelfTransfer: false,
       },
     ]);
     expect(await listUnrecognizedSms(db)).toEqual([]);

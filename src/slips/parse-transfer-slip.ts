@@ -13,7 +13,7 @@ export type TransferSlip = {
   /** Every id the slip prints. The same transfer's fresh and history slips can print different ones. */
   references: string[];
   /** The slip names you as both sender and receiver. */
-  isToOwnAccount: boolean;
+  isSelfTransfer: boolean;
   /** A history slip of money coming in rather than going out. */
   isIncoming: boolean;
   isSuccessful: boolean;
@@ -81,7 +81,7 @@ export function parseTransferSlip(lines: RecognizedLine[]): TransferSlip | null 
     currency: amount.currency,
     amountMinor: amount.amountMinor,
     recipient: readRecipient(value('to'), value('description')),
-    isToOwnAccount: isSamePerson(nameIn(value('from')), nameIn(value('to'))),
+    isSelfTransfer: isSamePerson(nameIn(value('from')), nameIn(value('to'))),
     references: [...value('reference'), ...value('transactionId')].map((id) => id.replace(/\s+/g, '')).filter(Boolean),
     isIncoming: isHistorySlip && !amount.isNegative,
     isSuccessful: status === '' || /success/i.test(status),

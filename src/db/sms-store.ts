@@ -20,7 +20,7 @@ type SharedFields = Pick<CardTransaction, 'occurredAt' | 'currency' | 'amountMin
   category: CategoryId;
   loan: Loan | null;
   /** A transfer between your own accounts, which isn't spending. */
-  isOwnTransfer: boolean;
+  isSelfTransfer: boolean;
 };
 /** `merchant` is the name to show (yours, if you renamed it); `merchantInSms` is how the bank wrote it. */
 export type StoredCardTransaction = Omit<CardTransaction, 'cardLast4' | 'approvalCode'> &
@@ -53,7 +53,7 @@ export type CashEntry = Pick<StoredCashTransaction, 'merchant' | 'currency' | 'a
 };
 export type SlipTransferEntry = Pick<
   StoredTransfer,
-  'bank' | 'merchant' | 'currency' | 'amountMinor' | 'category' | 'isOwnTransfer'
+  'bank' | 'merchant' | 'currency' | 'amountMinor' | 'category' | 'isSelfTransfer'
 > & {
   occurredAt: Date;
   reference: string | null;
@@ -315,11 +315,11 @@ export async function logSlipTransfer(db: Database, entry: SlipTransferEntry): P
     );
     if (texted) {
       await db.runAsync(
-        'UPDATE transactions SET merchant = ?, category = ?, slip_text = ?, is_own_transfer = ? WHERE id = ?',
+        'UPDATE transactions SET merchant = ?, category = ?, slip_text = ?, is_self_transfer = ? WHERE id = ?',
         entry.merchant,
         entry.category,
         entry.slipText,
-        entry.isOwnTransfer ? 1 : 0,
+        entry.isSelfTransfer ? 1 : 0,
         texted.id,
       );
       return;
@@ -328,7 +328,7 @@ export async function logSlipTransfer(db: Database, entry: SlipTransferEntry): P
     await db.runAsync(
       `INSERT INTO transactions (
          sms_id, kind, bank, occurred_at, currency, amount_minor, merchant, reference_no, category, slip_text,
-         is_own_transfer
+         is_self_transfer
        ) VALUES (?, 'transfer', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       await findPasswordSmsForTransfer(db, entry.bank, entry.occurredAt),
       entry.bank,
@@ -339,18 +339,18 @@ export async function logSlipTransfer(db: Database, entry: SlipTransferEntry): P
       entry.reference,
       entry.category,
       entry.slipText,
-      entry.isOwnTransfer ? 1 : 0,
+      entry.isSelfTransfer ? 1 : 0,
     );
   });
 }
 
-/** Only a transfer can go between your own accounts, and then it can't be a loan. */
-export async function setOwnTransfer(db: Database, transactionId: number, isOwnTransfer: boolean): Promise<void> {
+/** Only a transfer can be a self transfer, and then it can't be a loan. */
+export async function setSelfTransfer(db: Database, transactionId: number, isSelfTransfer: boolean): Promise<void> {
   await writeTransaction(db, async () => {
     const row = await findTransactionKind(db, transactionId);
-    if (row.kind !== 'transfer') throw new Error('Only transfers can go to your own account.');
-    if (isOwnTransfer) await db.runAsync('DELETE FROM loans WHERE transaction_id = ?', transactionId);
-    await db.runAsync('UPDATE transactions SET is_own_transfer = ? WHERE id = ?', isOwnTransfer ? 1 : 0, transactionId);
+    if (row.kind !== 'transfer') throw new Error('Only transfers can be self transfers.');
+    if (isSelfTransfer) await db.runAsync('DELETE FROM loans WHERE transaction_id = ?', transactionId);
+    await db.runAsync('UPDATE transactions SET is_self_transfer = ? WHERE id = ?', isSelfTransfer ? 1 : 0, transactionId);
   });
 }
 
@@ -603,7 +603,7 @@ const TRANSACTIONS_WITH_NAMES = `transactions t
 const TRANSACTION_COLUMNS = `t.id, t.kind, t.bank, t.card_last4, t.occurred_at, t.currency, t.amount_minor,
   COALESCE(p.display_name, t.merchant) AS merchant, t.merchant AS merchant_in_sms,
   t.merchant_country, t.reference_no, t.approval_code, COALESCE(t.category, p.category) AS category,
-  t.is_own_transfer, l.transaction_id IS NOT NULL AS is_loan, COALESCE(r.returned_minor, 0) AS loan_returned_minor,
+  t.is_self_transfer, l.transaction_id IS NOT NULL AS is_loan, COALESCE(r.returned_minor, 0) AS loan_returned_minor,
   r.last_returned_at AS loan_last_returned_at`;
 
 export async function listTransactions(
@@ -672,7 +672,7 @@ type TransactionRow = {
   reference_no: string | null;
   approval_code: string | null;
   category: string | null;
-  is_own_transfer: number;
+  is_self_transfer: number;
   is_loan: number;
   loan_returned_minor: number;
   loan_last_returned_at: string | null;
@@ -685,7 +685,7 @@ function toStoredTransaction(row: TransactionRow): StoredTransaction {
     currency: row.currency,
     amountMinor: row.amount_minor,
     merchant: row.merchant,
-    isOwnTransfer: Boolean(row.is_own_transfer),
+    isSelfTransfer: Boolean(row.is_self_transfer),
     loan: row.is_loan
       ? {
           returnedMinor: row.loan_returned_minor,

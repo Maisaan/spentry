@@ -30,7 +30,7 @@ export default function AddScreen() {
   const [merchant, setMerchant] = useState(slip?.recipient ?? '');
   const [occurredAt, setOccurredAt] = useState(() => (slip ? new Date(slip.occurredAt) : new Date()));
   const [pickedCategory, setPickedCategory] = useState<CategoryId | null>(null);
-  const [isOwnTransfer, setIsOwnTransfer] = useState(slip?.isToOwnAccount ?? false);
+  const [isSelfTransfer, setIsSelfTransfer] = useState(slip?.isSelfTransfer ?? false);
   const [isMerchantFocused, setIsMerchantFocused] = useState(false);
   const pastCategory = useLastCashCategory(slip ? '' : merchant);
   const category = pickedCategory ?? (slip ? 'transfers' : (pastCategory ?? guessCategory(merchant)));
@@ -41,7 +41,7 @@ export default function AddScreen() {
     if (!amount) return;
     const entry = { merchant: merchant.trim(), ...amount, occurredAt, category };
     const saved = slip
-      ? logSlipTransfer(db, { ...entry, bank: slip.bank, reference: slip.reference, slipText: slip.text, isOwnTransfer })
+      ? logSlipTransfer(db, { ...entry, bank: slip.bank, reference: slip.reference, slipText: slip.text, isSelfTransfer })
       : addCashTransaction(db, entry);
     saved
       .then(() => router.back())
@@ -96,9 +96,9 @@ export default function AddScreen() {
           </Host>
         </View>
         {slip && (
-          <View style={styles.ownAccount}>
-            <Text style={styles.ownAccountLabel}>To my own account</Text>
-            <NativeSwitch label="To my own account" value={isOwnTransfer} onValueChange={setIsOwnTransfer} />
+          <View style={styles.selfTransfer}>
+            <Text style={styles.selfTransferLabel}>Self transfer</Text>
+            <NativeSwitch label="Self transfer" value={isSelfTransfer} onValueChange={setIsSelfTransfer} />
           </View>
         )}
       </View>
@@ -194,8 +194,8 @@ const styles = StyleSheet.create({
   },
   focused: { borderColor: colors.accent },
   chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 24 },
-  ownAccount: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10, marginTop: 16 },
-  ownAccountLabel: { fontSize: 15, color: colors.secondaryLabel },
+  selfTransfer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10, marginTop: 16 },
+  selfTransferLabel: { fontSize: 15, color: colors.secondaryLabel },
   categoryTray: {
     marginHorizontal: -8,
     paddingTop: 12,

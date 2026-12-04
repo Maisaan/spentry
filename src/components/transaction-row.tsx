@@ -17,7 +17,7 @@ export function TransactionRow({ transaction, detail }: { transaction: StoredTra
   const source = transaction.kind === 'transfer' ? `${transaction.bank} transfer` : sourceOf(transaction);
   const meta = detail ?? `${source} · ${occurredAt.slice(11, 16)}`;
   const loanStatus = loan && (loan.owedMinor > 0 ? `${formatAmount(loan.owedMinor)} owed` : 'Repaid');
-  const status = transaction.isOwnTransfer ? 'Own account' : loanStatus;
+  const status = transaction.isSelfTransfer ? 'Self transfer' : loanStatus;
 
   const remove = () =>
     deleteTransaction(db, id).catch((error: unknown) => Alert.alert('Couldn’t delete it', describeError(error)));
@@ -47,8 +47,8 @@ export function TransactionRow({ transaction, detail }: { transaction: StoredTra
           <Text style={styles.meta}>{meta}</Text>
         </View>
         <View style={styles.amountColumn}>
-          <Text style={[styles.amount, transaction.isOwnTransfer && styles.notSpending]}>{formatMoney(transaction)}</Text>
-          {transaction.isOwnTransfer && <Text style={styles.meta}>{status}</Text>}
+          <Text style={[styles.amount, transaction.isSelfTransfer && styles.notSpending]}>{formatMoney(transaction)}</Text>
+          {transaction.isSelfTransfer && <Text style={styles.meta}>{status}</Text>}
           {loan && <Text style={[styles.meta, loan.owedMinor > 0 ? styles.owed : styles.repaid]}>{loanStatus}</Text>}
         </View>
       </Pressable>
