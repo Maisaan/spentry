@@ -169,6 +169,48 @@ export const MIGRATIONS = [
   `
   ALTER TABLE sms_messages ADD COLUMN was_pasted INTEGER NOT NULL DEFAULT 0 CHECK (was_pasted IN (0, 1));
   `,
+  // A transfer read from a slip may have no SMS, so it keeps the slip's text instead.
+  // Dropping transactions cascades to loans and their returns, so both are set aside and put back.
+  `
+  CREATE TEMP TABLE loans_backup AS SELECT * FROM loans;
+  CREATE TEMP TABLE loan_returns_backup AS SELECT * FROM loan_returns;
+
+  CREATE TABLE transactions_v8 (
+    id INTEGER PRIMARY KEY,
+    sms_id INTEGER UNIQUE REFERENCES sms_messages (id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('card', 'transfer', 'cash')),
+    bank TEXT,
+    card_last4 TEXT,
+    occurred_at TEXT NOT NULL,
+    currency TEXT NOT NULL,
+    amount_minor INTEGER NOT NULL,
+    merchant TEXT NOT NULL,
+    merchant_country TEXT,
+    reference_no TEXT,
+    approval_code TEXT,
+    category TEXT,
+    slip_text TEXT,
+    CHECK (kind = 'cash' OR bank IS NOT NULL),
+    CHECK (kind = 'cash' OR sms_id IS NOT NULL OR (kind = 'transfer' AND slip_text IS NOT NULL))
+  );
+
+  INSERT INTO transactions_v8 (
+    id, sms_id, kind, bank, card_last4, occurred_at, currency, amount_minor, merchant,
+    merchant_country, reference_no, approval_code, category
+  )
+  SELECT id, sms_id, kind, bank, card_last4, occurred_at, currency, amount_minor, merchant,
+         merchant_country, reference_no, approval_code, category
+  FROM transactions;
+
+  DROP TABLE transactions;
+  ALTER TABLE transactions_v8 RENAME TO transactions;
+  CREATE INDEX transactions_occurred_at ON transactions (occurred_at DESC, id DESC);
+
+  INSERT INTO loans SELECT * FROM loans_backup;
+  INSERT INTO loan_returns SELECT * FROM loan_returns_backup;
+  DROP TABLE loans_backup;
+  DROP TABLE loan_returns_backup;
+  `,
 ];
 
 export async function migrateDatabase(db: Database): Promise<void> {

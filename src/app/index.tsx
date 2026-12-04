@@ -1,4 +1,5 @@
 import { Link, router, Stack } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { ScrollView, SectionList, StyleSheet, Text, useColorScheme, View } from 'react-native';
 
@@ -12,6 +13,7 @@ import { colors, iconHex } from '@/constants/colors';
 import type { Database } from '@/db/database';
 import { loadTransactionsOverview, type OwedLoans, type Source, type TransactionsOverview } from '@/db/sms-store';
 import { useDatabaseQuery } from '@/db/use-database-query';
+import { pasteBankRecord } from '@/paste/paste-bank-record';
 import { useConversionRates } from '@/settings/conversion-rates';
 import { useBankSmsInboxProblem } from '@/sms/bank-sms-inbox-provider';
 import { maldivesToday, monthOf, monthTitle, shiftMonth, type Month } from '@/transactions/calendar';
@@ -20,6 +22,7 @@ import { formatAmount, HOME_CURRENCY, summarizeInHomeCurrency } from '@/transact
 import { spendingOf } from '@/transactions/spending';
 
 export default function TransactionsScreen() {
+  const db = useSQLiteContext();
   const today = maldivesToday(new Date());
   const currentMonth = monthOf(today);
   const [month, setMonth] = useState(currentMonth);
@@ -51,7 +54,14 @@ export default function TransactionsScreen() {
             Settings
           </Stack.Toolbar.MenuAction>
         </Stack.Toolbar.Menu>
-        <Stack.Toolbar.Button icon="plus" accessibilityLabel="Add cash spending" onPress={() => router.push('/add')} />
+        <Stack.Toolbar.Menu icon="plus" accessibilityLabel="Add">
+          <Stack.Toolbar.MenuAction icon="square.and.pencil" onPress={() => router.push('/add')}>
+            Add cash spending
+          </Stack.Toolbar.MenuAction>
+          <Stack.Toolbar.MenuAction icon="doc.on.clipboard" onPress={() => pasteBankRecord(db)}>
+            Paste SMS or slip
+          </Stack.Toolbar.MenuAction>
+        </Stack.Toolbar.Menu>
       </Stack.Toolbar>
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button

@@ -3,6 +3,7 @@ import { parseCardTransactionSms } from '@/sms/parse-card-transaction-sms';
 import { parseCardPasswordSms, type CardPassword } from '@/sms/card-password';
 import { passwordValidity, type PasswordValidity } from '@/sms/password-validity';
 import { possibleTransferBank, SCAN_TO_PAY_WINDOW_MS } from '@/sms/possible-transfer';
+import type { TransferSlip } from '@/slips/parse-transfer-slip';
 import { maldivesIsoTimestamp, shiftMonth, type Month } from '@/transactions/calendar';
 import { guessCategory, isCategoryId, type CategoryId } from '@/transactions/categories';
 import { HOME_CURRENCY } from '@/transactions/money';
@@ -27,7 +28,7 @@ export type StoredCashTransaction = SharedFields & { kind: 'cash' };
 export type StoredTransaction = StoredCardTransaction | StoredTransfer | StoredCashTransaction;
 /** Where the money came from: a bank account or cash. */
 export type Source = Bank | 'Cash';
-export type TransactionDetail = StoredTransaction & { smsBody: string | null };
+export type TransactionDetail = StoredTransaction & { smsBody: string | null; slipText: string | null };
 export type UnrecognizedSms = {
   id: number;
   body: string;
@@ -45,6 +46,11 @@ export type PastedSmsOutcome = 'logged' | 'already-logged' | 'not-a-purchase';
 export type TransactionFilter = { month?: Month; source?: Source; search?: string; onlyLoans?: boolean };
 export type CashEntry = Pick<StoredCashTransaction, 'merchant' | 'currency' | 'amountMinor' | 'category'> & {
   occurredAt: Date;
+};
+export type SlipTransferEntry = Pick<StoredTransfer, 'bank' | 'merchant' | 'currency' | 'amountMinor' | 'category'> & {
+  occurredAt: Date;
+  reference: string | null;
+  slipText: string;
 };
 export type TransactionsOverview = {
   transactions: StoredTransaction[];
@@ -252,6 +258,71 @@ export async function addCashTransaction(db: Database, entry: CashEntry): Promis
   });
 }
 
+// Fresh slips state times to the minute, and a transfer logged from its password SMS is timed when the password was issued.
+const SAME_TRANSFER_WINDOW_MS = 3 * 60_000;
+const SLIP_TIME_ROUNDING_MS = 60_000;
+
+/** A transfer already logged that is probably the one on this slip: same id, or same amount at about the same time. */
+export async function findTransferLikeSlip(
+  db: Database,
+  slip: Pick<TransferSlip, 'bank' | 'occurredAt' | 'currency' | 'amountMinor' | 'references'>,
+): Promise<StoredTransfer | null> {
+  const row = await db.getFirstAsync<TransactionRow>(
+    `SELECT ${TRANSACTION_COLUMNS}
+     FROM ${TRANSACTIONS_WITH_NAMES}
+     WHERE t.kind = 'transfer' AND t.bank = ?
+       AND (
+         t.reference_no IN (SELECT value FROM json_each(?))
+         OR (t.currency = ? AND t.amount_minor = ?
+             AND abs(julianday(t.occurred_at) - julianday(?)) * 86400000 <= ?)
+       )
+     ORDER BY abs(julianday(t.occurred_at) - julianday(?))
+     LIMIT 1`,
+    slip.bank,
+    JSON.stringify(slip.references),
+    slip.currency,
+    slip.amountMinor,
+    slip.occurredAt,
+    SAME_TRANSFER_WINDOW_MS,
+    slip.occurredAt,
+  );
+  const transaction = row && toStoredTransaction(row);
+  return transaction?.kind === 'transfer' ? transaction : null;
+}
+
+/** Takes over the transfer's waiting password SMS, if there is one, so it leaves the review list. */
+export async function logSlipTransfer(db: Database, entry: SlipTransferEntry): Promise<void> {
+  await writeTransaction(db, async () => {
+    await db.runAsync(
+      `INSERT INTO transactions (
+         sms_id, kind, bank, occurred_at, currency, amount_minor, merchant, reference_no, category, slip_text
+       ) VALUES (?, 'transfer', ?, ?, ?, ?, ?, ?, ?, ?)`,
+      await findPasswordSmsForTransfer(db, entry.bank, entry.occurredAt),
+      entry.bank,
+      maldivesIsoTimestamp(entry.occurredAt),
+      entry.currency,
+      entry.amountMinor,
+      entry.merchant,
+      entry.reference,
+      entry.category,
+      entry.slipText,
+    );
+  });
+}
+
+async function findPasswordSmsForTransfer(db: Database, bank: Bank, occurredAt: Date): Promise<number | null> {
+  const unrecognized = await db.getAllAsync<{ id: number; body: string; receivedAt: string }>(
+    `SELECT s.id, s.body, s.received_at AS receivedAt ${UNRECOGNIZED_SMS} ORDER BY s.received_at DESC, s.id DESC`,
+  );
+  const time = occurredAt.getTime();
+  const password = unrecognized.find((sms) => {
+    if (possibleTransferBank(sms.body) !== bank) return false;
+    const { issuedAt, expiresAt } = passwordValidity(sms.body, new Date(sms.receivedAt));
+    return time >= issuedAt.getTime() - SLIP_TIME_ROUNDING_MS && time <= expiresAt.getTime();
+  });
+  return password?.id ?? null;
+}
+
 export async function lastCashCategoryFor(db: Database, merchant: string): Promise<CategoryId | null> {
   const row = await db.getFirstAsync<{ category: string }>(
     `SELECT category FROM transactions
@@ -384,13 +455,13 @@ export async function loadTransactionsOverview(
 }
 
 export async function getTransactionDetail(db: Database, transactionId: number): Promise<TransactionDetail | null> {
-  const row = await db.getFirstAsync<TransactionRow & { sms_body: string | null }>(
-    `SELECT ${TRANSACTION_COLUMNS}, s.body AS sms_body
+  const row = await db.getFirstAsync<TransactionRow & { sms_body: string | null; slip_text: string | null }>(
+    `SELECT ${TRANSACTION_COLUMNS}, s.body AS sms_body, t.slip_text
      FROM ${TRANSACTIONS_WITH_NAMES} LEFT JOIN sms_messages s ON s.id = t.sms_id
      WHERE t.id = ?`,
     transactionId,
   );
-  return row && { ...toStoredTransaction(row), smsBody: row.sms_body };
+  return row && { ...toStoredTransaction(row), smsBody: row.sms_body, slipText: row.slip_text };
 }
 
 export async function listUnrecognizedSms(db: Database): Promise<UnrecognizedSms[]> {

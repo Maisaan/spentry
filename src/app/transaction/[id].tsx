@@ -115,7 +115,8 @@ function Summary({ transaction, onEdit }: { transaction: TransactionDetail; onEd
       <Footnote transaction={transaction} />
       <LoanReturns transaction={transaction} />
 
-      {transaction.smsBody !== null && <OriginalSms smsBody={transaction.smsBody} />}
+      {transaction.slipText !== null && <OriginalText title="Transfer slip" text={transaction.slipText} />}
+      {transaction.smsBody !== null && <OriginalText title="Original SMS" text={transaction.smsBody} />}
 
       <View style={styles.deleteButton}>
         <GlassButton
@@ -131,14 +132,16 @@ function Summary({ transaction, onEdit }: { transaction: TransactionDetail; onEd
 
 function Footnote({ transaction }: { transaction: TransactionDetail }) {
   const notes: string[] = [];
-  if (transaction.kind === 'transfer') notes.push('BML doesn’t text transfer amounts, so the name and amount are yours.');
+  if (transaction.kind === 'transfer' && transaction.slipText === null) {
+    notes.push('BML doesn’t text transfer amounts, so the name and amount are yours.');
+  }
   if (transaction.currency !== HOME_CURRENCY) {
     notes.push(`Charged in ${transaction.currency}. Not converted to ${HOME_CURRENCY}.`);
   }
   return notes.length > 0 ? <Text style={styles.footnote}>{notes.join(' ')}</Text> : null;
 }
 
-function OriginalSms({ smsBody }: { smsBody: string }) {
+function OriginalText({ title, text }: { title: string; text: string }) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -146,15 +149,15 @@ function OriginalSms({ smsBody }: { smsBody: string }) {
       <Pressable
         onPress={() => setIsOpen(!isOpen)}
         accessibilityRole="button"
-        accessibilityLabel="Original SMS"
+        accessibilityLabel={title}
         accessibilityState={{ expanded: isOpen }}
         style={styles.disclosure}>
-        <Text style={styles.disclosureLabel}>Original SMS</Text>
+        <Text style={styles.disclosureLabel}>{title}</Text>
         <SymbolView name={isOpen ? 'chevron.up' : 'chevron.down'} size={13} weight="semibold" tintColor="gray" />
       </Pressable>
       {isOpen && (
         <Text style={[styles.sms, styles.divider]} selectable>
-          {smsBody}
+          {text}
         </Text>
       )}
     </View>

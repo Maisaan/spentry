@@ -8,6 +8,7 @@ import {
   deleteTransaction,
   deleteUnrecognizedSms,
   editTransaction,
+  findTransferLikeSlip,
   getTransactionDetail,
   ingestSms,
   lastCashCategoryFor,
@@ -18,6 +19,7 @@ import {
   loadTransactionsOverview,
   logMissedPurchase,
   logPastedSms,
+  logSlipTransfer,
   logTransfer,
   reparseUnrecognizedSms,
   setTransactionCategory,
@@ -191,7 +193,7 @@ describe('sms store', () => {
     await ingestSms(db, BML_SMS, RECEIVED_AT);
     const [stored] = await listTransactions(db);
 
-    expect(await getTransactionDetail(db, stored.id)).toEqual({ ...stored, smsBody: BML_SMS });
+    expect(await getTransactionDetail(db, stored.id)).toEqual({ ...stored, smsBody: BML_SMS, slipText: null });
     expect(await getTransactionDetail(db, stored.id + 1)).toBeNull();
   });
 
@@ -558,6 +560,93 @@ describe('sms store', () => {
     await expect(logTransfer(db, sms.id, { recipient: 'Ali', currency: 'MVR', amountMinor: 100 })).rejects.toThrow(
       'no longer waiting',
     );
+  });
+
+  describe('transfer slips', () => {
+    const SLIP = {
+      bank: 'BML' as const,
+      merchant: 'Aisha Rasheed',
+      currency: 'MVR',
+      amountMinor: 100,
+      category: 'transfers' as const,
+      occurredAt: new Date('2026-11-21T14:01:00Z'),
+      reference: 'TRF1',
+      slipText: 'To: Aisha Rasheed',
+    };
+    const PASSWORD_SMS =
+      'BML Internet Banking: Your One Time Password is 338447. It will expire after use or after 21/11/2026 19:02:00 MVT. Do not share your OTP.';
+
+    it('logs a transfer from a slip without any SMS and keeps the slip text', async () => {
+      await logSlipTransfer(db, SLIP);
+      const [transfer] = await listTransactions(db);
+
+      expect(transfer).toMatchObject({
+        kind: 'transfer',
+        bank: 'BML',
+        merchant: 'Aisha Rasheed',
+        amountMinor: 100,
+        occurredAt: '2026-11-21T19:01:00+05:00',
+        category: 'transfers',
+      });
+      expect(await getTransactionDetail(db, transfer.id)).toMatchObject({ smsBody: null, slipText: 'To: Aisha Rasheed' });
+    });
+
+    it('takes over the password SMS waiting to be logged as that transfer', async () => {
+      await ingestSms(db, PASSWORD_SMS, new Date('2026-11-21T14:00:10Z'));
+
+      await logSlipTransfer(db, SLIP);
+
+      expect(await listUnrecognizedSms(db)).toEqual([]);
+      const [transfer] = await listTransactions(db);
+      expect(await getTransactionDetail(db, transfer.id)).toMatchObject({ smsBody: PASSWORD_SMS });
+    });
+
+    it('leaves a password SMS alone when the slip is from outside its two minutes', async () => {
+      await ingestSms(db, PASSWORD_SMS, new Date('2026-11-21T14:00:10Z'));
+
+      await logSlipTransfer(db, { ...SLIP, occurredAt: new Date('2026-11-21T14:10:00Z') });
+
+      expect(await listUnrecognizedSms(db)).toHaveLength(1);
+    });
+
+    it('finds a transfer already logged by the same id or by amount and time', async () => {
+      await ingestSms(db, PASSWORD_SMS, new Date('2026-11-21T14:00:10Z'));
+      const [waiting] = await listUnrecognizedSms(db);
+      await logTransfer(db, waiting.id, { recipient: 'Aisha', currency: 'MVR', amountMinor: 100 });
+      const slip = { bank: 'BML' as const, currency: 'MVR', amountMinor: 100, references: ['TRF9'] };
+
+      expect(await findTransferLikeSlip(db, { ...slip, occurredAt: '2026-11-21T19:02:30+05:00' })).toMatchObject({
+        merchant: 'Aisha',
+      });
+      expect(await findTransferLikeSlip(db, { ...slip, occurredAt: '2026-11-21T19:30:00+05:00' })).toBeNull();
+      expect(
+        await findTransferLikeSlip(db, { ...slip, amountMinor: 200, occurredAt: '2026-11-21T19:01:00+05:00' }),
+      ).toBeNull();
+
+      await logSlipTransfer(db, { ...SLIP, occurredAt: new Date('2026-11-25T10:00:00Z'), reference: 'TRF9' });
+      expect(
+        await findTransferLikeSlip(db, { ...slip, amountMinor: 999, occurredAt: '2026-11-01T10:00:00+05:00' }),
+      ).toMatchObject({ merchant: 'Aisha Rasheed' });
+    });
+  });
+
+  it('keeps transactions, loans and returns when transfers can come from slips', async () => {
+    const v7 = createInMemoryDatabase();
+    await v7.execAsync('PRAGMA foreign_keys = ON;');
+    for (const migration of MIGRATIONS.slice(0, 7)) await v7.execAsync(migration);
+    await v7.execAsync('PRAGMA user_version = 7;');
+    await v7.runAsync('INSERT INTO sms_messages (id, body, received_at) VALUES (1, ?, ?)', BML_SMS, RECEIVED_AT.toISOString());
+    await reparseUnrecognizedSms(v7);
+    await addCashTransaction(v7, { merchant: 'Ali', currency: 'MVR', amountMinor: 5000, category: 'food', occurredAt: RECEIVED_AT });
+    await markAsLoan(v7, 1);
+    await addLoanReturn(v7, 1, { amountMinor: 1000, returnedAt: new Date('2026-11-23T09:00:00Z') });
+    const before = await listTransactions(v7);
+
+    await migrateDatabase(v7);
+
+    expect(await listTransactions(v7)).toEqual(before);
+    expect(before).toHaveLength(2);
+    expect(await listLoanReturns(v7, 1)).toHaveLength(1);
   });
 
   it('keeps card transactions when upgrading from the first schema', async () => {

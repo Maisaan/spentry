@@ -1,79 +1,56 @@
 import { Button, DatePicker, HStack, Host, Image, Menu, Text as SwiftText } from '@expo/ui/swift-ui';
 import { buttonStyle, controlSize } from '@expo/ui/swift-ui/modifiers';
-import { ClipboardPasteButton, isPasteButtonAvailable, type PasteEventPayload } from 'expo-clipboard';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import {
-  Alert,
-  InputAccessoryView,
-  Keyboard,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  useColorScheme,
-  View,
-} from 'react-native';
+import { Alert, InputAccessoryView, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { CategoryGrid } from '@/components/category-grid';
 import { GlassButton } from '@/components/glass-button';
 import { colors } from '@/constants/colors';
 import type { Database } from '@/db/database';
-import {
-  addCashTransaction,
-  lastCashCategoryFor,
-  listUsedCurrencies,
-  logPastedSms,
-  type PastedSmsOutcome,
-} from '@/db/sms-store';
+import { addCashTransaction, lastCashCategoryFor, listUsedCurrencies, logSlipTransfer } from '@/db/sms-store';
 import { useDatabaseQuery } from '@/db/use-database-query';
 import { describeError } from '@/describe-error';
+import { decodeSlipParam } from '@/slips/slip-param';
 import { guessCategory, type CategoryId } from '@/transactions/categories';
 import { HOME_CURRENCY } from '@/transactions/money';
 import { parseAmount } from '@/transactions/transfer-reply';
 
 const KEYBOARD_BAR_ID = 'add-cash-keyboard-bar';
 const ALWAYS_OFFERED_CURRENCIES = [HOME_CURRENCY, 'USD'];
-// UIPasteControl takes plain color strings, not iOS dynamic colors; these match tertiarySystemFill on the sheet.
-const PASTE_BUTTON_COLORS = {
-  light: { background: '#E3E3E8', foreground: '#000000' },
-  dark: { background: '#3A3A3C', foreground: '#FFFFFF' },
-};
 
-export default function AddCashScreen() {
+/** Adds cash spending, or a transfer read from a pasted slip once you've checked it. */
+export default function AddScreen() {
   const db = useSQLiteContext();
-  const [amountText, setAmountText] = useState('');
-  const [currency, setCurrency] = useState(HOME_CURRENCY);
-  const [merchant, setMerchant] = useState('');
-  const [occurredAt, setOccurredAt] = useState(() => new Date());
+  const slip = decodeSlipParam(useLocalSearchParams().slip);
+  const [amountText, setAmountText] = useState(slip ? (slip.amountMinor / 100).toFixed(2) : '');
+  const [currency, setCurrency] = useState(slip?.currency ?? HOME_CURRENCY);
+  const [merchant, setMerchant] = useState(slip?.recipient ?? '');
+  const [occurredAt, setOccurredAt] = useState(() => (slip ? new Date(slip.occurredAt) : new Date()));
   const [pickedCategory, setPickedCategory] = useState<CategoryId | null>(null);
   const [isMerchantFocused, setIsMerchantFocused] = useState(false);
-  const pastCategory = useLastCashCategory(merchant);
-  const category = pickedCategory ?? pastCategory ?? guessCategory(merchant);
-  const pasteColors = PASTE_BUTTON_COLORS[useColorScheme() === 'light' ? 'light' : 'dark'];
+  const pastCategory = useLastCashCategory(slip ? '' : merchant);
+  const category = pickedCategory ?? (slip ? 'transfers' : (pastCategory ?? guessCategory(merchant)));
   const amount = parseAmount(amountText, currency);
   const canSave = merchant.trim() !== '' && amount !== null;
 
   const save = () => {
     if (!amount) return;
-    addCashTransaction(db, { merchant: merchant.trim(), ...amount, occurredAt, category })
+    const entry = { merchant: merchant.trim(), ...amount, occurredAt, category };
+    const saved = slip
+      ? logSlipTransfer(db, { ...entry, bank: slip.bank, reference: slip.reference, slipText: slip.text })
+      : addCashTransaction(db, entry);
+    saved
       .then(() => router.back())
       .catch((error: unknown) => Alert.alert('Couldn’t add it', describeError(error)));
-  };
-
-  const logPastedBankSms = (paste: PasteEventPayload) => {
-    if (paste.type !== 'text') return showPastedSmsOutcome('not-a-purchase');
-    logPastedSms(db, paste.text, new Date())
-      .then(showPastedSmsOutcome)
-      .catch((error: unknown) => Alert.alert('Couldn’t log the SMS', describeError(error)));
   };
 
   return (
     <Pressable style={styles.sheet} onPress={Keyboard.dismiss} accessible={false}>
       <View style={styles.topBar}>
         <GlassButton label="Cancel" onPress={() => router.back()} />
-        <Text style={styles.title}>Cash spending</Text>
+        <Text style={styles.title}>{slip ? `${slip.bank} transfer` : 'Cash spending'}</Text>
         <GlassButton label="Add" onPress={save} isDisabled={!canSave} prominent />
       </View>
 
@@ -87,7 +64,7 @@ export default function AddCashScreen() {
             placeholder="0.00"
             placeholderTextColor={colors.secondaryLabel}
             keyboardType="decimal-pad"
-            autoFocus
+            autoFocus={!slip}
             inputAccessoryViewID={KEYBOARD_BAR_ID}
             accessibilityLabel={`Amount in ${currency}`}
           />
@@ -115,17 +92,6 @@ export default function AddCashScreen() {
               onDateChange={setOccurredAt}
             />
           </Host>
-          {isPasteButtonAvailable && (
-            <ClipboardPasteButton
-              style={styles.pasteButton}
-              acceptedContentTypes={['plain-text']}
-              displayMode="iconAndLabel"
-              cornerStyle="capsule"
-              backgroundColor={pasteColors.background}
-              foregroundColor={pasteColors.foreground}
-              onPress={logPastedBankSms}
-            />
-          )}
         </View>
       </View>
 
@@ -188,12 +154,6 @@ function loadUsedCurrencies(db: Database) {
   return listUsedCurrencies(db);
 }
 
-function showPastedSmsOutcome(outcome: PastedSmsOutcome) {
-  if (outcome === 'logged') return router.back();
-  if (outcome === 'already-logged') return Alert.alert('Already logged', 'Spentry already has this SMS.');
-  Alert.alert('Not a purchase SMS', 'Paste the full text of a BML or MIB card purchase SMS.');
-}
-
 const styles = StyleSheet.create({
   sheet: { flex: 1, paddingHorizontal: 20, paddingTop: 18 },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 32 },
@@ -226,7 +186,6 @@ const styles = StyleSheet.create({
   },
   focused: { borderColor: colors.accent },
   chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 24 },
-  pasteButton: { width: 100, height: 34 },
   categoryTray: {
     marginHorizontal: -8,
     paddingTop: 12,
