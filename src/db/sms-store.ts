@@ -1,4 +1,6 @@
-import type { Bank, CardTransaction } from '@/sms/card-transaction';
+import type { Bank, CardTransaction, SmsTransfer } from '@/sms/card-transaction';
+import { isIgnoredSms } from '@/sms/ignored-sms';
+import { parseTransferSms } from '@/sms/parse-transfer-sms';
 import { parseCardTransactionSms } from '@/sms/parse-card-transaction-sms';
 import { parseCardPasswordSms, type CardPassword } from '@/sms/card-password';
 import { passwordValidity, type PasswordValidity } from '@/sms/password-validity';
@@ -22,7 +24,7 @@ type SharedFields = Pick<CardTransaction, 'occurredAt' | 'currency' | 'amountMin
 export type StoredCardTransaction = Omit<CardTransaction, 'cardLast4' | 'approvalCode'> &
   Partial<Pick<CardTransaction, 'cardLast4' | 'approvalCode'>> &
   SharedFields & { kind: 'card'; merchantInSms: string };
-/** `merchant` holds whoever received the transfer. */
+/** `merchant` holds whoever received the transfer, or "<bank> transfer" until you name them. */
 export type StoredTransfer = SharedFields & { kind: 'transfer'; bank: Bank };
 export type StoredCashTransaction = SharedFields & { kind: 'cash' };
 export type StoredTransaction = StoredCardTransaction | StoredTransfer | StoredCashTransaction;
@@ -42,7 +44,7 @@ export type SmsToReview = UnrecognizedSms & {
   passwordIssuedAt: string | null;
   nearbyCardPurchase: StoredCardTransaction | null;
 };
-export type PastedSmsOutcome = 'logged' | 'already-logged' | 'not-a-purchase';
+export type PastedSmsOutcome = 'logged' | 'already-logged' | 'unrecognized';
 export type TransactionFilter = { month?: Month; source?: Source; search?: string; onlyLoans?: boolean };
 export type CashEntry = Pick<StoredCashTransaction, 'merchant' | 'currency' | 'amountMinor' | 'category'> & {
   occurredAt: Date;
@@ -90,7 +92,8 @@ export async function logPastedSms(
   pastedAt: Date,
   parse: SmsParser = parseCardTransactionSms,
 ): Promise<PastedSmsOutcome> {
-  if (!parse(body.trim())) return 'not-a-purchase';
+  const text = body.trim();
+  if (!parse(text) && !parseTransferSms(text)) return 'unrecognized';
   const { isNew } = await storeSms(db, { body, receivedAt: pastedAt, wasPasted: true }, parse);
   return isNew ? 'logged' : 'already-logged';
 }
@@ -101,6 +104,7 @@ async function storeSms(
   parse: SmsParser,
 ): Promise<{ isNew: boolean }> {
   const text = sms.body.trim();
+  if (isIgnoredSms(text)) return { isNew: false };
   let isNew = false;
   await writeTransaction(db, async () => {
     const inserted = await db.runAsync(
@@ -116,6 +120,9 @@ async function storeSms(
     if (transaction) {
       await insertTransaction(db, inserted.lastInsertRowId, transaction);
       await deleteScanToPayPasswords(db, transaction.bank, sms.receivedAt);
+    } else {
+      const transfer = parseTransferSms(text);
+      if (transfer) await recordSmsTransfer(db, inserted.lastInsertRowId, transfer);
     }
     await deleteCardPasswordsWithPurchase(db);
   });
@@ -179,7 +186,9 @@ export async function reparseUnrecognizedSms(
     );
     for (const sms of unrecognized) {
       const transaction = parse(sms.body);
+      const transfer = transaction ? null : parseTransferSms(sms.body);
       if (transaction) await insertTransaction(db, sms.id, transaction);
+      else if (transfer) await recordSmsTransfer(db, sms.id, transfer);
     }
     await deleteCardPasswordsWithPurchase(db);
   });
@@ -262,44 +271,61 @@ export async function addCashTransaction(db: Database, entry: CashEntry): Promis
 const SAME_TRANSFER_WINDOW_MS = 3 * 60_000;
 const SLIP_TIME_ROUNDING_MS = 60_000;
 
-/** A transfer already logged that is probably the one on this slip: same id, or same amount at about the same time. */
-export async function findTransferLikeSlip(
-  db: Database,
-  slip: Pick<TransferSlip, 'bank' | 'occurredAt' | 'currency' | 'amountMinor' | 'references'>,
-): Promise<StoredTransfer | null> {
+type TransferToMatch = Pick<TransferSlip, 'bank' | 'occurredAt' | 'currency' | 'amountMinor' | 'references'>;
+
+const SAME_TRANSFER = `t.kind = 'transfer' AND t.bank = ?
+  AND (
+    t.reference_no IN (SELECT value FROM json_each(?))
+    OR (t.currency = ? AND t.amount_minor = ? AND abs(julianday(t.occurred_at) - julianday(?)) * 86400000 <= ?)
+  )`;
+const NEAREST_FIRST = 'ORDER BY abs(julianday(t.occurred_at) - julianday(?)) LIMIT 1';
+
+function sameTransferParams(transfer: TransferToMatch): SqlParam[] {
+  const { bank, references, currency, amountMinor, occurredAt } = transfer;
+  return [bank, JSON.stringify(references), currency, amountMinor, occurredAt, SAME_TRANSFER_WINDOW_MS, occurredAt];
+}
+
+/** A named transfer already logged that is probably the one on this slip: same id, or same amount at about the same time. */
+export async function findTransferLikeSlip(db: Database, slip: TransferToMatch): Promise<StoredTransfer | null> {
   const row = await db.getFirstAsync<TransactionRow>(
-    `SELECT ${TRANSACTION_COLUMNS}
-     FROM ${TRANSACTIONS_WITH_NAMES}
-     WHERE t.kind = 'transfer' AND t.bank = ?
-       AND (
-         t.reference_no IN (SELECT value FROM json_each(?))
-         OR (t.currency = ? AND t.amount_minor = ?
-             AND abs(julianday(t.occurred_at) - julianday(?)) * 86400000 <= ?)
-       )
-     ORDER BY abs(julianday(t.occurred_at) - julianday(?))
-     LIMIT 1`,
-    slip.bank,
-    JSON.stringify(slip.references),
-    slip.currency,
-    slip.amountMinor,
-    slip.occurredAt,
-    SAME_TRANSFER_WINDOW_MS,
-    slip.occurredAt,
+    `SELECT ${TRANSACTION_COLUMNS} FROM ${TRANSACTIONS_WITH_NAMES}
+     WHERE ${SAME_TRANSFER} AND t.merchant <> '' ${NEAREST_FIRST}`,
+    ...sameTransferParams(slip),
   );
   const transaction = row && toStoredTransaction(row);
   return transaction?.kind === 'transfer' ? transaction : null;
 }
 
-/** Takes over the transfer's waiting password SMS, if there is one, so it leaves the review list. */
+/**
+ * Names the matching transfer the bank already texted, if any. Otherwise logs a new one,
+ * taking over its waiting password SMS, if there is one, so it leaves the review list.
+ */
 export async function logSlipTransfer(db: Database, entry: SlipTransferEntry): Promise<void> {
+  const occurredAt = maldivesIsoTimestamp(entry.occurredAt);
+  const references = entry.reference ? [entry.reference] : [];
   await writeTransaction(db, async () => {
+    const texted = await db.getFirstAsync<{ id: number }>(
+      `SELECT t.id FROM transactions t WHERE ${SAME_TRANSFER} AND t.merchant = '' ${NEAREST_FIRST}`,
+      ...sameTransferParams({ ...entry, occurredAt, references }),
+    );
+    if (texted) {
+      await db.runAsync(
+        'UPDATE transactions SET merchant = ?, category = ?, slip_text = ? WHERE id = ?',
+        entry.merchant,
+        entry.category,
+        entry.slipText,
+        texted.id,
+      );
+      return;
+    }
+
     await db.runAsync(
       `INSERT INTO transactions (
          sms_id, kind, bank, occurred_at, currency, amount_minor, merchant, reference_no, category, slip_text
        ) VALUES (?, 'transfer', ?, ?, ?, ?, ?, ?, ?, ?)`,
       await findPasswordSmsForTransfer(db, entry.bank, entry.occurredAt),
       entry.bank,
-      maldivesIsoTimestamp(entry.occurredAt),
+      occurredAt,
       entry.currency,
       entry.amountMinor,
       entry.merchant,
@@ -308,6 +334,34 @@ export async function logSlipTransfer(db: Database, entry: SlipTransferEntry): P
       entry.slipText,
     );
   });
+}
+
+// A slip pasted before its SMS arrived already holds the transfer, so the SMS joins it.
+async function recordSmsTransfer(db: Database, smsId: number, transfer: SmsTransfer): Promise<void> {
+  const references = transfer.referenceNo ? [transfer.referenceNo] : [];
+  const fromSlip = await db.getFirstAsync<{ id: number }>(
+    `SELECT t.id FROM transactions t WHERE ${SAME_TRANSFER} AND t.sms_id IS NULL AND t.slip_text IS NOT NULL ${NEAREST_FIRST}`,
+    ...sameTransferParams({ ...transfer, references }),
+  );
+  if (fromSlip) {
+    await db.runAsync(
+      'UPDATE transactions SET sms_id = ?, occurred_at = ? WHERE id = ?',
+      smsId,
+      transfer.occurredAt,
+      fromSlip.id,
+    );
+    return;
+  }
+  await db.runAsync(
+    `INSERT INTO transactions (sms_id, kind, bank, occurred_at, currency, amount_minor, merchant, reference_no)
+     VALUES (?, 'transfer', ?, ?, ?, ?, '', ?)`,
+    smsId,
+    transfer.bank,
+    transfer.occurredAt,
+    transfer.currency,
+    transfer.amountMinor,
+    transfer.referenceNo ?? null,
+  );
 }
 
 async function findPasswordSmsForTransfer(db: Database, bank: Bank, occurredAt: Date): Promise<number | null> {
@@ -624,7 +678,13 @@ function toStoredTransaction(row: TransactionRow): StoredTransaction {
   if (row.kind === 'cash') return { ...shared, kind: 'cash', category: chosenCategory ?? 'other' };
   if (row.bank === null) throw new Error(`Transaction ${row.id} is missing its bank.`);
   if (row.kind === 'transfer') {
-    return { ...shared, kind: 'transfer', bank: row.bank, category: chosenCategory ?? 'transfers' };
+    return {
+      ...shared,
+      kind: 'transfer',
+      bank: row.bank,
+      merchant: row.merchant || `${row.bank} transfer`,
+      category: chosenCategory ?? 'transfers',
+    };
   }
   return {
     ...shared,

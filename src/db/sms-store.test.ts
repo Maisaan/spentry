@@ -540,7 +540,7 @@ describe('sms store', () => {
 
     it('refuses text that is not a purchase without storing it', async () => {
       expect(await logPastedSms(db, 'BML Internet Banking: Your One Time Password is 566302.', RECEIVED_AT)).toBe(
-        'not-a-purchase',
+        'unrecognized',
       );
       expect(await listUnrecognizedSms(db)).toEqual([]);
     });
@@ -627,6 +627,63 @@ describe('sms store', () => {
       expect(
         await findTransferLikeSlip(db, { ...slip, amountMinor: 999, occurredAt: '2026-11-01T10:00:00+05:00' }),
       ).toMatchObject({ merchant: 'Aisha Rasheed' });
+    });
+  });
+
+  describe('MIB transfer SMS', () => {
+    const TRANSFER_SMS =
+      'Fund Transfer from your account 90103***91000 for MVR 1.00 was processed on 04/12/2026 18:08:29. Ref. no. 123-456';
+    const SMS_AT = new Date('2026-12-04T13:08:35Z');
+    const SLIP = {
+      bank: 'MIB' as const,
+      merchant: 'Hussain Ali',
+      currency: 'MVR',
+      amountMinor: 100,
+      category: 'transfers' as const,
+      occurredAt: new Date('2026-12-04T13:08:00Z'),
+      reference: '1034567851',
+      slipText: 'To: Hussain Ali',
+    };
+
+    it('logs the transfer, unnamed until you add who received it', async () => {
+      await ingestSms(db, TRANSFER_SMS, SMS_AT);
+
+      expect(await listTransactions(db)).toMatchObject([
+        { kind: 'transfer', bank: 'MIB', merchant: 'MIB transfer', amountMinor: 100, category: 'transfers' },
+      ]);
+      expect(await listUnrecognizedSms(db)).toEqual([]);
+    });
+
+    it('names the texted transfer from a slip pasted later, without a second transaction', async () => {
+      await ingestSms(db, TRANSFER_SMS, SMS_AT);
+      expect(await findTransferLikeSlip(db, { ...SLIP, occurredAt: '2026-12-04T18:08:00+05:00', references: [] })).toBeNull();
+
+      await logSlipTransfer(db, SLIP);
+
+      const [transfer, ...others] = await listTransactions(db);
+      expect(others).toEqual([]);
+      expect(transfer).toMatchObject({ merchant: 'Hussain Ali', occurredAt: '2026-12-04T18:08:29+05:00' });
+      expect(await getTransactionDetail(db, transfer.id)).toMatchObject({ smsBody: TRANSFER_SMS, slipText: 'To: Hussain Ali' });
+    });
+
+    it('joins an SMS that arrives after its slip was pasted', async () => {
+      await logSlipTransfer(db, SLIP);
+
+      await ingestSms(db, TRANSFER_SMS, SMS_AT);
+
+      const [transfer, ...others] = await listTransactions(db);
+      expect(others).toEqual([]);
+      expect(transfer).toMatchObject({ merchant: 'Hussain Ali', occurredAt: '2026-12-04T18:08:29+05:00' });
+      expect(await getTransactionDetail(db, transfer.id)).toMatchObject({ smsBody: TRANSFER_SMS });
+    });
+
+    it('logs a pasted transfer SMS', async () => {
+      expect(await logPastedSms(db, TRANSFER_SMS, SMS_AT)).toBe('logged');
+    });
+
+    it('drops MIB one-time passwords instead of asking you to review them', async () => {
+      await ingestSms(db, 'Your FaisaMobile OTP is 123456\n\nPlease don’t share it with anybody.', SMS_AT);
+      expect(await listUnrecognizedSms(db)).toEqual([]);
     });
   });
 

@@ -12,6 +12,9 @@ export type CardTransaction = {
   approvalCode: string;
 };
 
+/** A transfer the bank texted; it doesn't say who received it. */
+export type SmsTransfer = Pick<CardTransaction, 'bank' | 'occurredAt' | 'currency' | 'amountMinor' | 'referenceNo'>;
+
 // Bank SMS timestamps are Maldives local time, which has no DST.
 const MALDIVES_UTC_OFFSET = '+05:00';
 

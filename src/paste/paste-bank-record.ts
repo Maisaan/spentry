@@ -52,7 +52,7 @@ function describeLoggedTransfer({ bank, currency, amountMinor, merchant, occurre
 }
 
 function showPastedSmsOutcome(outcome: PastedSmsOutcome) {
-  if (outcome === 'logged') return Alert.alert('Purchase logged', 'It’s in your transactions now.');
+  if (outcome === 'logged') return Alert.alert('Logged', 'It’s in your transactions now.');
   if (outcome === 'already-logged') return Alert.alert('Already logged', 'Spentry already has this SMS.');
-  Alert.alert('Not a purchase SMS', 'Copy the full text of a BML or MIB card purchase SMS, or a transfer slip image.');
+  Alert.alert('Not a bank SMS Spentry reads', 'Copy the full text of a BML or MIB purchase or MIB transfer SMS, or a transfer slip image.');
 }

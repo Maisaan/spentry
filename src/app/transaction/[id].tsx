@@ -133,7 +133,11 @@ function Summary({ transaction, onEdit }: { transaction: TransactionDetail; onEd
 function Footnote({ transaction }: { transaction: TransactionDetail }) {
   const notes: string[] = [];
   if (transaction.kind === 'transfer' && transaction.slipText === null) {
-    notes.push('BML doesn’t text transfer amounts, so the name and amount are yours.');
+    notes.push(
+      transaction.bank === 'BML'
+        ? 'BML doesn’t text transfer amounts, so the name and amount are yours.'
+        : `${transaction.bank}’s SMS doesn’t say who you paid. Paste the transfer slip, or edit to add the name.`,
+    );
   }
   if (transaction.currency !== HOME_CURRENCY) {
     notes.push(`Charged in ${transaction.currency}. Not converted to ${HOME_CURRENCY}.`);

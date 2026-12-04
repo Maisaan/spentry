@@ -61,8 +61,8 @@ export default function SetupScreen() {
         onPress={() => Linking.openURL('shortcuts://')}
       />
       <Text style={styles.footnote}>
-        Purchases appear here the next time you open Spentry. Card purchases are read automatically; a BML
-        one-time password shows up as a possible transfer for you to confirm.
+        Purchases appear here the next time you open Spentry. Card purchases and MIB transfers are read
+        automatically; a BML one-time password shows up as a possible transfer for you to confirm.
       </Text>
     </ScrollView>
   );
