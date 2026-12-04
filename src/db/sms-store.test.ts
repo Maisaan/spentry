@@ -22,6 +22,7 @@ import {
   logSlipTransfer,
   logTransfer,
   reparseUnrecognizedSms,
+  setOwnTransfer,
   setTransactionCategory,
 } from './sms-store';
 
@@ -31,6 +32,15 @@ const MIB_SMS =
   'Your POS PURCHASE from ***7959 for 245.00 MVR at EYDIA, MV on 17.08.26 11:57 was processed successfully. Approval Code: xxx';
 const RECEIVED_AT = new Date('2026-11-21T14:00:30Z');
 const recognizeNothing = () => null;
+
+// Columns every schema since cash entries has, so migration tests can compare before and after.
+function transactionRows(db: Database) {
+  return db.getAllAsync(
+    `SELECT id, sms_id, kind, bank, card_last4, occurred_at, currency, amount_minor, merchant,
+            merchant_country, reference_no, approval_code, category
+     FROM transactions ORDER BY id`,
+  );
+}
 
 describe('sms store', () => {
   let db: Database;
@@ -304,6 +314,7 @@ describe('sms store', () => {
           merchant: 'Fish market',
           category: 'groceries',
           loan: null,
+          isOwnTransfer: false,
         },
       ]);
       expect(await getTransactionDetail(db, cash[0].id)).toMatchObject({ smsBody: null });
@@ -569,6 +580,7 @@ describe('sms store', () => {
       currency: 'MVR',
       amountMinor: 100,
       category: 'transfers' as const,
+      isOwnTransfer: false,
       occurredAt: new Date('2026-11-21T14:01:00Z'),
       reference: 'TRF1',
       slipText: 'To: Aisha Rasheed',
@@ -640,6 +652,7 @@ describe('sms store', () => {
       currency: 'MVR',
       amountMinor: 100,
       category: 'transfers' as const,
+      isOwnTransfer: false,
       occurredAt: new Date('2026-12-04T13:08:00Z'),
       reference: '1034567851',
       slipText: 'To: Hussain Ali',
@@ -677,6 +690,32 @@ describe('sms store', () => {
       expect(await getTransactionDetail(db, transfer.id)).toMatchObject({ smsBody: TRANSFER_SMS });
     });
 
+    it('marks the texted transfer as to your own account when the slip says so', async () => {
+      await ingestSms(db, TRANSFER_SMS, SMS_AT);
+
+      await logSlipTransfer(db, { ...SLIP, isOwnTransfer: true });
+
+      expect(await listTransactions(db)).toMatchObject([{ merchant: 'Hussain Ali', isOwnTransfer: true }]);
+    });
+
+    it('moves a transfer to your own account, dropping its loan, and back', async () => {
+      await ingestSms(db, TRANSFER_SMS, SMS_AT);
+      const [transfer] = await listTransactions(db);
+      await markAsLoan(db, transfer.id);
+
+      await setOwnTransfer(db, transfer.id, true);
+      expect(await listTransactions(db)).toMatchObject([{ isOwnTransfer: true, loan: null }]);
+
+      await setOwnTransfer(db, transfer.id, false);
+      expect(await listTransactions(db)).toMatchObject([{ isOwnTransfer: false }]);
+    });
+
+    it('refuses to mark a purchase as to your own account', async () => {
+      await ingestSms(db, BML_SMS, RECEIVED_AT);
+      const [purchase] = await listTransactions(db);
+      await expect(setOwnTransfer(db, purchase.id, true)).rejects.toThrow('Only transfers');
+    });
+
     it('logs a pasted transfer SMS', async () => {
       expect(await logPastedSms(db, TRANSFER_SMS, SMS_AT)).toBe('logged');
     });
@@ -697,12 +736,13 @@ describe('sms store', () => {
     await addCashTransaction(v7, { merchant: 'Ali', currency: 'MVR', amountMinor: 5000, category: 'food', occurredAt: RECEIVED_AT });
     await markAsLoan(v7, 1);
     await addLoanReturn(v7, 1, { amountMinor: 1000, returnedAt: new Date('2026-11-23T09:00:00Z') });
-    const before = await listTransactions(v7);
+    const before = await transactionRows(v7);
 
     await migrateDatabase(v7);
 
-    expect(await listTransactions(v7)).toEqual(before);
+    expect(await transactionRows(v7)).toEqual(before);
     expect(before).toHaveLength(2);
+    expect(await listTransactions(v7)).toMatchObject([{ isOwnTransfer: false }, { loan: { returnedMinor: 1000 } }]);
     expect(await listLoanReturns(v7, 1)).toHaveLength(1);
   });
 
@@ -740,6 +780,7 @@ describe('sms store', () => {
         approvalCode: 'y',
         category: 'other',
         loan: null,
+        isOwnTransfer: false,
       },
     ]);
   });
@@ -757,12 +798,15 @@ describe('sms store', () => {
     `);
     await markAsLoan(v5, 7);
     await addLoanReturn(v5, 7, { amountMinor: 1000, returnedAt: new Date('2026-11-23T09:00:00Z') });
-    const before = await listTransactions(v5);
+    const before = await transactionRows(v5);
 
     await migrateDatabase(v5);
 
-    expect(await listTransactions(v5)).toEqual(before);
-    expect(before.find((t) => t.id === 7)).toMatchObject({ category: 'food', loan: { returnedMinor: 1000 } });
+    expect(await transactionRows(v5)).toEqual(before);
+    expect((await listTransactions(v5)).find((t) => t.id === 7)).toMatchObject({
+      category: 'food',
+      loan: { returnedMinor: 1000 },
+    });
     expect(await listLoanReturns(v5, 7)).toHaveLength(1);
     await deleteTransaction(v5, 7);
     expect(await v5.getFirstAsync('SELECT COUNT(*) AS n FROM loan_returns')).toEqual({ n: 0 });
@@ -776,12 +820,12 @@ describe('sms store', () => {
     await v6.runAsync('INSERT INTO sms_messages VALUES (1, ?, ?)', BML_SMS, RECEIVED_AT.toISOString());
     await reparseUnrecognizedSms(v6);
     await markAsLoan(v6, 1);
-    const before = await listTransactions(v6);
+    const before = await transactionRows(v6);
 
     await migrateDatabase(v6);
 
-    expect(await listTransactions(v6)).toEqual(before);
-    expect(before).toMatchObject([{ merchant: 'STOCKMAN', loan: { owedMinor: 30000 } }]);
+    expect(await transactionRows(v6)).toEqual(before);
+    expect(await listTransactions(v6)).toMatchObject([{ merchant: 'STOCKMAN', loan: { owedMinor: 30000 } }]);
     expect(await v6.getAllAsync('SELECT id, body, received_at, was_pasted FROM sms_messages')).toEqual([
       { id: 1, body: BML_SMS, received_at: RECEIVED_AT.toISOString(), was_pasted: 0 },
     ]);

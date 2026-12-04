@@ -13,7 +13,7 @@ import { dayTitle, maldivesToday } from '@/transactions/calendar';
 import { formatAmount } from '@/transactions/money';
 
 import { IconsaxIcon } from './iconsax-icon';
-import { NativeSwitch } from './native-switch';
+import { SwitchRow } from './native-switch';
 
 export function LoanSwitchRow({ transaction }: { transaction: TransactionDetail }) {
   const db = useSQLiteContext();
@@ -29,13 +29,7 @@ export function LoanSwitchRow({ transaction }: { transaction: TransactionDetail 
     ]);
   };
 
-  return (
-    <View style={[styles.field, styles.divider]}>
-      <Text style={styles.label}>Loan</Text>
-      <View style={styles.spacer} />
-      <NativeSwitch label="Loan" value={isLoan} onValueChange={toggle} />
-    </View>
-  );
+  return <SwitchRow label="Loan" value={isLoan} onValueChange={toggle} />;
 }
 
 export function LoanReturns({ transaction }: { transaction: TransactionDetail }) {
@@ -116,7 +110,6 @@ const styles = StyleSheet.create({
   field: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46, paddingRight: 14 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
   pressed: { opacity: 0.6 },
-  spacer: { flex: 1 },
   label: { fontSize: 16, color: colors.secondaryLabel },
   text: { fontSize: 16, color: colors.label },
   link: { fontSize: 16, color: colors.tint },

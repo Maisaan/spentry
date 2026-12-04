@@ -1,7 +1,10 @@
 import type { TransferSlip } from './parse-transfer-slip';
 
 /** What the Add sheet needs from a pasted slip, carried as one route param. */
-export type SlipDraft = Pick<TransferSlip, 'bank' | 'occurredAt' | 'currency' | 'amountMinor' | 'recipient' | 'text'> & {
+export type SlipDraft = Pick<
+  TransferSlip,
+  'bank' | 'occurredAt' | 'currency' | 'amountMinor' | 'recipient' | 'isToOwnAccount' | 'text'
+> & {
   reference: string | null;
 };
 
@@ -12,6 +15,7 @@ export function encodeSlipParam(slip: TransferSlip): string {
     currency: slip.currency,
     amountMinor: slip.amountMinor,
     recipient: slip.recipient,
+    isToOwnAccount: slip.isToOwnAccount,
     text: slip.text,
     reference: slip.references[0] ?? null,
   };
@@ -27,6 +31,7 @@ export function decodeSlipParam(param: string | string[] | undefined): SlipDraft
       typeof draft.occurredAt === 'string' &&
       typeof draft.currency === 'string' &&
       typeof draft.amountMinor === 'number' &&
+      typeof draft.isToOwnAccount === 'boolean' &&
       typeof draft.text === 'string';
     return isDraft ? (draft as SlipDraft) : null;
   } catch {

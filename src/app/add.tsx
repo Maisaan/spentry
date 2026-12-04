@@ -7,6 +7,7 @@ import { Alert, InputAccessoryView, Keyboard, Pressable, StyleSheet, Text, TextI
 
 import { CategoryGrid } from '@/components/category-grid';
 import { GlassButton } from '@/components/glass-button';
+import { NativeSwitch } from '@/components/native-switch';
 import { colors } from '@/constants/colors';
 import type { Database } from '@/db/database';
 import { addCashTransaction, lastCashCategoryFor, listUsedCurrencies, logSlipTransfer } from '@/db/sms-store';
@@ -29,6 +30,7 @@ export default function AddScreen() {
   const [merchant, setMerchant] = useState(slip?.recipient ?? '');
   const [occurredAt, setOccurredAt] = useState(() => (slip ? new Date(slip.occurredAt) : new Date()));
   const [pickedCategory, setPickedCategory] = useState<CategoryId | null>(null);
+  const [isOwnTransfer, setIsOwnTransfer] = useState(slip?.isToOwnAccount ?? false);
   const [isMerchantFocused, setIsMerchantFocused] = useState(false);
   const pastCategory = useLastCashCategory(slip ? '' : merchant);
   const category = pickedCategory ?? (slip ? 'transfers' : (pastCategory ?? guessCategory(merchant)));
@@ -39,7 +41,7 @@ export default function AddScreen() {
     if (!amount) return;
     const entry = { merchant: merchant.trim(), ...amount, occurredAt, category };
     const saved = slip
-      ? logSlipTransfer(db, { ...entry, bank: slip.bank, reference: slip.reference, slipText: slip.text })
+      ? logSlipTransfer(db, { ...entry, bank: slip.bank, reference: slip.reference, slipText: slip.text, isOwnTransfer })
       : addCashTransaction(db, entry);
     saved
       .then(() => router.back())
@@ -93,6 +95,12 @@ export default function AddScreen() {
             />
           </Host>
         </View>
+        {slip && (
+          <View style={styles.ownAccount}>
+            <Text style={styles.ownAccountLabel}>To my own account</Text>
+            <NativeSwitch label="To my own account" value={isOwnTransfer} onValueChange={setIsOwnTransfer} />
+          </View>
+        )}
       </View>
 
       <View style={styles.categoryTray}>
@@ -186,6 +194,8 @@ const styles = StyleSheet.create({
   },
   focused: { borderColor: colors.accent },
   chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 24 },
+  ownAccount: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10, marginTop: 16 },
+  ownAccountLabel: { fontSize: 15, color: colors.secondaryLabel },
   categoryTray: {
     marginHorizontal: -8,
     paddingTop: 12,

@@ -17,6 +17,7 @@ export function TransactionRow({ transaction, detail }: { transaction: StoredTra
   const source = transaction.kind === 'transfer' ? `${transaction.bank} transfer` : sourceOf(transaction);
   const meta = detail ?? `${source} · ${occurredAt.slice(11, 16)}`;
   const loanStatus = loan && (loan.owedMinor > 0 ? `${formatAmount(loan.owedMinor)} owed` : 'Repaid');
+  const status = transaction.isOwnTransfer ? 'Own account' : loanStatus;
 
   const remove = () =>
     deleteTransaction(db, id).catch((error: unknown) => Alert.alert('Couldn’t delete it', describeError(error)));
@@ -34,7 +35,7 @@ export function TransactionRow({ transaction, detail }: { transaction: StoredTra
       <Pressable
         onPress={() => router.push({ pathname: '/transaction/[id]', params: { id } })}
         accessibilityRole="button"
-        accessibilityLabel={[merchant, formatMoney(transaction), meta, loanStatus].filter(Boolean).join(', ')}
+        accessibilityLabel={[merchant, formatMoney(transaction), meta, status].filter(Boolean).join(', ')}
         accessibilityActions={[{ name: 'delete', label: 'Delete' }]}
         onAccessibilityAction={(event) => event.nativeEvent.actionName === 'delete' && remove()}
         style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
@@ -46,7 +47,8 @@ export function TransactionRow({ transaction, detail }: { transaction: StoredTra
           <Text style={styles.meta}>{meta}</Text>
         </View>
         <View style={styles.amountColumn}>
-          <Text style={styles.amount}>{formatMoney(transaction)}</Text>
+          <Text style={[styles.amount, transaction.isOwnTransfer && styles.notSpending]}>{formatMoney(transaction)}</Text>
+          {transaction.isOwnTransfer && <Text style={styles.meta}>{status}</Text>}
           {loan && <Text style={[styles.meta, loan.owedMinor > 0 ? styles.owed : styles.repaid]}>{loanStatus}</Text>}
         </View>
       </Pressable>
@@ -71,6 +73,7 @@ const styles = StyleSheet.create({
   owed: { color: colors.warning },
   repaid: { color: colors.success },
   amount: { fontSize: 16, fontWeight: '500', fontVariant: ['tabular-nums'], color: colors.label },
+  notSpending: { color: colors.secondaryLabel },
   deleteAction: { width: 88, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.destructive },
   deleteLabel: { fontSize: 16, fontWeight: '600', color: 'white' },
 });

@@ -211,6 +211,10 @@ export const MIGRATIONS = [
   DROP TABLE loans_backup;
   DROP TABLE loan_returns_backup;
   `,
+  // Money moved between your own accounts is logged but isn't spending.
+  `
+  ALTER TABLE transactions ADD COLUMN is_own_transfer INTEGER NOT NULL DEFAULT 0 CHECK (is_own_transfer IN (0, 1));
+  `,
 ];
 
 export async function migrateDatabase(db: Database): Promise<void> {

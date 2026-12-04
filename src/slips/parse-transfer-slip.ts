@@ -12,6 +12,8 @@ export type TransferSlip = {
   recipient: string | null;
   /** Every id the slip prints. The same transfer's fresh and history slips can print different ones. */
   references: string[];
+  /** The slip names you as both sender and receiver. */
+  isToOwnAccount: boolean;
   /** A history slip of money coming in rather than going out. */
   isIncoming: boolean;
   isSuccessful: boolean;
@@ -79,6 +81,7 @@ export function parseTransferSlip(lines: RecognizedLine[]): TransferSlip | null 
     currency: amount.currency,
     amountMinor: amount.amountMinor,
     recipient: readRecipient(value('to'), value('description')),
+    isToOwnAccount: isSamePerson(nameIn(value('from')), nameIn(value('to'))),
     references: [...value('reference'), ...value('transactionId')].map((id) => id.replace(/\s+/g, '')).filter(Boolean),
     isIncoming: isHistorySlip && !amount.isNegative,
     isSuccessful: status === '' || /success/i.test(status),
@@ -211,8 +214,17 @@ function readTime(transactionDate: string, description: string): string | null {
 
 const ACCOUNT_NUMBER = /^[\d\s•*.→-]+$/;
 
+function nameIn(rows: string[]): string | null {
+  return rows.find((row) => !ACCOUNT_NUMBER.test(row)) ?? null;
+}
+
+function isSamePerson(from: string | null, to: string | null): boolean {
+  const normalize = (name: string) => name.toLowerCase().replace(/\s+/g, ' ').trim();
+  return from !== null && to !== null && normalize(from) === normalize(to);
+}
+
 function readRecipient(to: string[], description: string[]): string | null {
-  const name = to.find((row) => !ACCOUNT_NUMBER.test(row));
+  const name = nameIn(to);
   if (name) return name;
 
   const described = description

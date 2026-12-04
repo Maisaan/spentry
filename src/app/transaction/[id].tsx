@@ -7,12 +7,14 @@ import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-nativ
 import { CategoryIcon } from '@/components/category-icon';
 import { GlassButton } from '@/components/glass-button';
 import { LoanReturns, LoanSwitchRow } from '@/components/loan-section';
+import { SwitchRow } from '@/components/native-switch';
 import { colors } from '@/constants/colors';
 import type { Database } from '@/db/database';
 import {
   deleteTransaction,
   editTransaction,
   getTransactionDetail,
+  setOwnTransfer,
   type TransactionDetail,
 } from '@/db/sms-store';
 import { useDatabaseQuery } from '@/db/use-database-query';
@@ -110,7 +112,8 @@ function Summary({ transaction, onEdit }: { transaction: TransactionDetail; onEd
           <Text style={[styles.fieldValue, styles.link]}>{category.label}</Text>
           <SymbolView name="chevron.right" size={12} weight="semibold" tintColor="gray" />
         </Pressable>
-        <LoanSwitchRow transaction={transaction} />
+        {transaction.kind === 'transfer' && <OwnTransferSwitchRow transaction={transaction} />}
+        {!transaction.isOwnTransfer && <LoanSwitchRow transaction={transaction} />}
       </View>
       <Footnote transaction={transaction} />
       <LoanReturns transaction={transaction} />
@@ -128,6 +131,19 @@ function Summary({ transaction, onEdit }: { transaction: TransactionDetail; onEd
       </View>
     </View>
   );
+}
+
+function OwnTransferSwitchRow({ transaction }: { transaction: TransactionDetail }) {
+  const db = useSQLiteContext();
+  const fail = (error: unknown) => Alert.alert('Couldn’t change it', describeError(error));
+  const toggle = (on: boolean) => {
+    if (!on || !transaction.loan?.returnedMinor) return setOwnTransfer(db, transaction.id, on).catch(fail);
+    Alert.alert('Move to your own account?', 'It stops being a loan, and its returns are deleted.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete Returns', style: 'destructive', onPress: () => setOwnTransfer(db, transaction.id, true).catch(fail) },
+    ]);
+  };
+  return <SwitchRow label="To my own account" value={transaction.isOwnTransfer} onValueChange={toggle} />;
 }
 
 function Footnote({ transaction }: { transaction: TransactionDetail }) {

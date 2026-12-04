@@ -8,9 +8,9 @@ describe('spendingOf', () => {
   it('counts purchases and transfers in every currency', () => {
     expect(
       spendingOf([
-        { category: 'food', currency: 'MVR', amountMinor: 500, loan: null },
-        { category: 'transfers', currency: 'MVR', amountMinor: 700000, loan: null },
-        { category: 'subscriptions', currency: 'USD', amountMinor: 1799, loan: null },
+        { category: 'food', currency: 'MVR', amountMinor: 500, loan: null, isOwnTransfer: false },
+        { category: 'transfers', currency: 'MVR', amountMinor: 700000, loan: null, isOwnTransfer: false },
+        { category: 'subscriptions', currency: 'USD', amountMinor: 1799, loan: null, isOwnTransfer: false },
       ]),
     ).toEqual([
       { group: 'food', currency: 'MVR', amountMinor: 500 },
@@ -19,11 +19,20 @@ describe('spendingOf', () => {
     ]);
   });
 
+  it('leaves out transfers between your own accounts', () => {
+    expect(
+      spendingOf([
+        { category: 'transfers', currency: 'MVR', amountMinor: 700000, loan: null, isOwnTransfer: true },
+        { category: 'food', currency: 'MVR', amountMinor: 500, loan: null, isOwnTransfer: false },
+      ]),
+    ).toEqual([{ group: 'food', currency: 'MVR', amountMinor: 500 }]);
+  });
+
   it('counts a loan for what is still owed, whatever its category', () => {
     expect(
       spendingOf([
-        { category: 'transfers', currency: 'MVR', amountMinor: 1000000, loan: owing(1000000, 0) },
-        { category: 'food', currency: 'MVR', amountMinor: 20000, loan: owing(6000, 14000) },
+        { category: 'transfers', currency: 'MVR', amountMinor: 1000000, loan: owing(1000000, 0), isOwnTransfer: false },
+        { category: 'food', currency: 'MVR', amountMinor: 20000, loan: owing(6000, 14000), isOwnTransfer: false },
       ]),
     ).toEqual([
       { group: 'loans', currency: 'MVR', amountMinor: 1000000 },
@@ -32,7 +41,7 @@ describe('spendingOf', () => {
   });
 
   it('drops a loan once it is fully repaid', () => {
-    expect(spendingOf([{ category: 'transfers', currency: 'MVR', amountMinor: 1000000, loan: owing(0, 1000000) }])).toEqual(
+    expect(spendingOf([{ category: 'transfers', currency: 'MVR', amountMinor: 1000000, loan: owing(0, 1000000), isOwnTransfer: false }])).toEqual(
       [],
     );
   });
