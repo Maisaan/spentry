@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { NativeSwitch } from '@/components/native-switch';
 import { colors } from '@/constants/colors';
 import { startRequiringFaceId, stopRequiringFaceId } from '@/lock/app-lock';
 import { getUsdRate, setUsdRate } from '@/settings/conversion-rates';
@@ -73,18 +74,18 @@ export default function SettingsScreen() {
       <View style={styles.group}>
         <View style={styles.field}>
           <Text style={[styles.label, styles.switchLabel]}>Require Face ID</Text>
-          <Switch
+          <NativeSwitch
+            label="Require Face ID"
             value={isFaceIdRequired}
             onValueChange={changeFaceIdRequirement}
-            disabled={isConfirmingFaceId}
-            accessibilityLabel="Require Face ID"
+            isDisabled={isConfirmingFaceId}
           />
         </View>
       </View>
       <Text style={[styles.footnote, hasNoPasscode && styles.error]}>
         {hasNoPasscode
           ? 'This iPhone has no passcode. Set one in iOS Settings to lock Spentry.'
-          : 'Spentry asks for Face ID or your passcode when you open it and after a minute away. Bank SMS are still logged while it is locked.'}
+          : 'Spentry asks for Face ID or your passcode whenever you open it. Bank SMS are still logged while it is locked.'}
       </Text>
     </ScrollView>
   );

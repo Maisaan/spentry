@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  BACKGROUND_GRACE_MS,
   canPromptForUnlock,
   initialLockState,
   lockReducer,
@@ -12,28 +11,26 @@ import {
   type LockState,
 } from './lock-state';
 
-const START = 1_000_000;
-
 function after(state: LockState, ...events: LockEvent[]) {
   return events.reduce(lockReducer, state);
 }
 
-function activity(next: AppActivity, at = START): LockEvent {
-  return { type: 'activityChanged', activity: next, at };
+function activity(next: AppActivity): LockEvent {
+  return { type: 'activityChanged', activity: next };
 }
 
 const promptSucceeds: LockEvent[] = [
   { type: 'authenticationStarted' },
   activity('inactive'),
-  { type: 'authenticationFinished', didUnlock: true },
   activity('active'),
+  { type: 'authenticationFinished', didUnlock: true },
 ];
 
 const promptIsCancelled: LockEvent[] = [
   { type: 'authenticationStarted' },
   activity('inactive'),
-  { type: 'authenticationFinished', didUnlock: false },
   activity('active'),
+  { type: 'authenticationFinished', didUnlock: false },
 ];
 
 const unlocked = after(initialLockState(true, 'active'), ...promptSucceeds);
@@ -79,63 +76,45 @@ describe('unlock prompt', () => {
   });
 
   it('prompts again when the app comes back after a cancel', () => {
+    const state = after(initialLockState(true, 'active'), ...promptIsCancelled, activity('background'), activity('active'));
+    expect(shouldAutoPromptForUnlock(state)).toBe(true);
+  });
+
+  it('stays locked when a success resolves after the app left', () => {
     const state = after(
       initialLockState(true, 'active'),
-      ...promptIsCancelled,
+      { type: 'authenticationStarted' },
       activity('background'),
-      activity('active', START + 1_000),
+      { type: 'authenticationFinished', didUnlock: true },
     );
-    expect(shouldAutoPromptForUnlock(state)).toBe(true);
+    expect(lockScreenMode(state)).toBe('locked');
+    expect(shouldAutoPromptForUnlock(after(state, activity('active')))).toBe(true);
   });
 });
 
 describe('leaving the app', () => {
-  it('covers the content while inactive or in the background', () => {
-    expect(lockScreenMode(after(unlocked, activity('inactive')))).toBe('privacyCover');
-    expect(lockScreenMode(after(unlocked, activity('inactive'), activity('background')))).toBe('privacyCover');
+  it('covers the content while inactive without locking', () => {
+    const state = after(unlocked, activity('inactive'));
+    expect(lockScreenMode(state)).toBe('privacyCover');
+    expect(lockScreenMode(after(state, activity('active')))).toBe('hidden');
   });
 
-  it('stays unlocked when back within the grace period', () => {
-    const state = after(unlocked, activity('background'), activity('active', START + BACKGROUND_GRACE_MS - 1));
-    expect(lockScreenMode(state)).toBe('hidden');
+  it('locks as soon as the app goes to the background', () => {
+    const state = after(unlocked, activity('inactive'), activity('background'));
+    expect(lockScreenMode(state)).toBe('locked');
     expect(shouldAutoPromptForUnlock(state)).toBe(false);
   });
 
-  it('locks and prompts once the grace period has passed', () => {
-    const state = after(unlocked, activity('background'), activity('active', START + BACKGROUND_GRACE_MS));
+  it('prompts when the app comes back', () => {
+    const state = after(unlocked, activity('background'), activity('active'));
     expect(lockScreenMode(state)).toBe('locked');
     expect(shouldAutoPromptForUnlock(state)).toBe(true);
-  });
-
-  it('measures each time away on its own', () => {
-    const state = after(
-      unlocked,
-      activity('background'),
-      activity('active', START + 40_000),
-      activity('background', START + 50_000),
-      activity('active', START + 90_000),
-    );
-    expect(lockScreenMode(state)).toBe('hidden');
-  });
-
-  it('does not lock for time spent inactive without leaving', () => {
-    const state = after(unlocked, activity('inactive'), activity('active', START + 10 * BACKGROUND_GRACE_MS));
-    expect(lockScreenMode(state)).toBe('hidden');
-  });
-
-  it('locks when the clock moved backwards while away', () => {
-    const state = after(unlocked, activity('background'), activity('active', START - 1));
-    expect(lockScreenMode(state)).toBe('locked');
   });
 });
 
 describe('requirement', () => {
   it('never locks or covers when off', () => {
-    const state = after(
-      initialLockState(false, 'active'),
-      activity('background'),
-      activity('active', START + 10 * BACKGROUND_GRACE_MS),
-    );
+    const state = after(initialLockState(false, 'active'), activity('background'), activity('active'));
     expect(lockScreenMode(state)).toBe('hidden');
     expect(lockScreenMode(after(state, activity('inactive')))).toBe('hidden');
   });

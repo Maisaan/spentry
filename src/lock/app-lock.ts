@@ -38,7 +38,7 @@ async function promptForUnlock() {
 }
 
 function reportActivity(status: typeof AppState.currentState) {
-  dispatch({ type: 'activityChanged', activity: activityOf(status), at: Date.now() });
+  dispatch({ type: 'activityChanged', activity: activityOf(status) });
 }
 
 function subscribe(listener: () => void) {

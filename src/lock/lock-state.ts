@@ -1,5 +1,3 @@
-export const BACKGROUND_GRACE_MS = 60_000;
-
 export type AppActivity = 'active' | 'inactive' | 'background';
 
 export type LockState = {
@@ -8,11 +6,10 @@ export type LockState = {
   isLocked: boolean;
   isAutoPromptPending: boolean;
   isAuthenticating: boolean;
-  backgroundedAt: number | null;
 };
 
 export type LockEvent =
-  | { type: 'activityChanged'; activity: AppActivity; at: number }
+  | { type: 'activityChanged'; activity: AppActivity }
   | { type: 'authenticationStarted' }
   | { type: 'authenticationFinished'; didUnlock: boolean }
   | { type: 'requirementChanged'; isRequired: boolean };
@@ -26,45 +23,30 @@ export function initialLockState(isRequired: boolean, activity: AppActivity): Lo
     isLocked: isRequired,
     isAutoPromptPending: isRequired,
     isAuthenticating: false,
-    backgroundedAt: null,
   };
 }
 
-function outlastedGrace(backgroundedAt: number, now: number) {
-  const awayMs = now - backgroundedAt;
-  // A negative gap means the clock was set back while away, so the gap can't be trusted.
-  return awayMs >= BACKGROUND_GRACE_MS || awayMs < 0;
-}
-
-function changeActivity(state: LockState, activity: AppActivity, at: number): LockState {
-  if (activity === 'background') {
-    return {
-      ...state,
-      activity,
-      backgroundedAt: state.backgroundedAt ?? at,
-      isAutoPromptPending: state.isLocked || state.isAutoPromptPending,
-    };
+function changeActivity(state: LockState, activity: AppActivity): LockState {
+  if (activity === 'background' && state.isRequired) {
+    return { ...state, activity, isLocked: true, isAutoPromptPending: true };
   }
-  if (activity === 'inactive' || state.backgroundedAt === null) return { ...state, activity };
+  return { ...state, activity };
+}
 
-  const locksNow = state.isRequired && !state.isLocked && outlastedGrace(state.backgroundedAt, at);
-  return {
-    ...state,
-    activity,
-    backgroundedAt: null,
-    isLocked: state.isLocked || locksNow,
-    isAutoPromptPending: state.isAutoPromptPending || locksNow,
-  };
+function finishAuthentication(state: LockState, didUnlock: boolean): LockState {
+  // A success that resolves after the app left must not open it while it is away.
+  const unlocks = didUnlock && state.activity !== 'background';
+  return { ...state, isAuthenticating: false, isLocked: state.isLocked && !unlocks };
 }
 
 export function lockReducer(state: LockState, event: LockEvent): LockState {
   switch (event.type) {
     case 'activityChanged':
-      return changeActivity(state, event.activity, event.at);
+      return changeActivity(state, event.activity);
     case 'authenticationStarted':
       return { ...state, isAuthenticating: true, isAutoPromptPending: false };
     case 'authenticationFinished':
-      return { ...state, isAuthenticating: false, isLocked: state.isLocked && !event.didUnlock };
+      return finishAuthentication(state, event.didUnlock);
     case 'requirementChanged':
       return event.isRequired
         ? { ...state, isRequired: true }
