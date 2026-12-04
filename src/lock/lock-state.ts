@@ -6,6 +6,7 @@ export type LockState = {
   isLocked: boolean;
   isAutoPromptPending: boolean;
   isAuthenticating: boolean;
+  isOwnerPromptClosing: boolean;
 };
 
 export type LockEvent =
@@ -23,20 +24,31 @@ export function initialLockState(isRequired: boolean, activity: AppActivity): Lo
     isLocked: isRequired,
     isAutoPromptPending: isRequired,
     isAuthenticating: false,
+    isOwnerPromptClosing: false,
   };
+}
+
+// iOS resolves the Face ID prompt first and only reports the app active once its sheet has animated away.
+function isBehindClosingPrompt(state: LockState) {
+  return state.activity === 'inactive';
 }
 
 function changeActivity(state: LockState, activity: AppActivity): LockState {
   if (activity === 'background' && state.isRequired) {
-    return { ...state, activity, isLocked: true, isAutoPromptPending: true };
+    return { ...state, activity, isLocked: true, isAutoPromptPending: true, isOwnerPromptClosing: false };
   }
-  return { ...state, activity };
+  return { ...state, activity, isOwnerPromptClosing: false };
 }
 
 function finishAuthentication(state: LockState, didUnlock: boolean): LockState {
   // A success that resolves after the app left must not open it while it is away.
   const unlocks = didUnlock && state.activity !== 'background';
-  return { ...state, isAuthenticating: false, isLocked: state.isLocked && !unlocks };
+  return {
+    ...state,
+    isAuthenticating: false,
+    isLocked: state.isLocked && !unlocks,
+    isOwnerPromptClosing: unlocks && isBehindClosingPrompt(state),
+  };
 }
 
 export function lockReducer(state: LockState, event: LockEvent): LockState {
@@ -49,7 +61,7 @@ export function lockReducer(state: LockState, event: LockEvent): LockState {
       return finishAuthentication(state, event.didUnlock);
     case 'requirementChanged':
       return event.isRequired
-        ? { ...state, isRequired: true }
+        ? { ...state, isRequired: true, isOwnerPromptClosing: isBehindClosingPrompt(state) }
         : { ...state, isRequired: false, isLocked: false, isAutoPromptPending: false };
   }
 }
@@ -65,6 +77,6 @@ export function shouldAutoPromptForUnlock(state: LockState) {
 
 export function lockScreenMode(state: LockState): LockScreenMode {
   if (state.isLocked) return 'locked';
-  if (state.isRequired && state.activity !== 'active') return 'privacyCover';
+  if (state.isRequired && state.activity !== 'active' && !state.isOwnerPromptClosing) return 'privacyCover';
   return 'hidden';
 }

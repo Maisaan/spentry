@@ -22,15 +22,15 @@ function activity(next: AppActivity): LockEvent {
 const promptSucceeds: LockEvent[] = [
   { type: 'authenticationStarted' },
   activity('inactive'),
-  activity('active'),
   { type: 'authenticationFinished', didUnlock: true },
+  activity('active'),
 ];
 
 const promptIsCancelled: LockEvent[] = [
   { type: 'authenticationStarted' },
   activity('inactive'),
-  activity('active'),
   { type: 'authenticationFinished', didUnlock: false },
+  activity('active'),
 ];
 
 const unlocked = after(initialLockState(true, 'active'), ...promptSucceeds);
@@ -60,6 +60,17 @@ describe('unlock prompt', () => {
   it('unlocks on success', () => {
     expect(lockScreenMode(unlocked)).toBe('hidden');
     expect(shouldAutoPromptForUnlock(unlocked)).toBe(false);
+  });
+
+  it('shows the app as soon as the prompt succeeds, before iOS reports the app active again', () => {
+    const state = after(
+      initialLockState(true, 'active'),
+      { type: 'authenticationStarted' },
+      activity('inactive'),
+      { type: 'authenticationFinished', didUnlock: true },
+    );
+    expect(lockScreenMode(state)).toBe('hidden');
+    expect(lockScreenMode(after(state, activity('active'), activity('inactive')))).toBe('privacyCover');
   });
 
   it('does not prompt again while one is in flight', () => {
@@ -129,5 +140,14 @@ describe('requirement', () => {
     const state = after(initialLockState(false, 'active'), { type: 'requirementChanged', isRequired: true });
     expect(lockScreenMode(state)).toBe('hidden');
     expect(lockScreenMode(after(state, activity('inactive')))).toBe('privacyCover');
+  });
+
+  it('does not cover the app while the prompt that turned it on is still closing', () => {
+    const state = after(initialLockState(false, 'active'), activity('inactive'), {
+      type: 'requirementChanged',
+      isRequired: true,
+    });
+    expect(lockScreenMode(state)).toBe('hidden');
+    expect(lockScreenMode(after(state, activity('active'), activity('inactive')))).toBe('privacyCover');
   });
 });
