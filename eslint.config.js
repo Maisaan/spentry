@@ -7,4 +7,21 @@ module.exports = defineConfig([
   {
     ignores: ['dist/*'],
   },
+  {
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'react-native',
+              importNames: ['Switch'],
+              message:
+                "React Native's Switch keeps the pre-iOS 26 size and sits off-center in rows. Use NativeSwitch from @/components/native-switch.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]);

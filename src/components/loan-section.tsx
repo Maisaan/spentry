@@ -1,5 +1,3 @@
-import { Host, Toggle } from '@expo/ui/swift-ui';
-import { labelsHidden } from '@expo/ui/swift-ui/modifiers';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback } from 'react';
@@ -15,6 +13,7 @@ import { dayTitle, maldivesToday } from '@/transactions/calendar';
 import { formatAmount } from '@/transactions/money';
 
 import { IconsaxIcon } from './iconsax-icon';
+import { NativeSwitch } from './native-switch';
 
 export function LoanSwitchRow({ transaction }: { transaction: TransactionDetail }) {
   const db = useSQLiteContext();
@@ -34,9 +33,7 @@ export function LoanSwitchRow({ transaction }: { transaction: TransactionDetail 
     <View style={[styles.field, styles.divider]}>
       <Text style={styles.label}>Loan</Text>
       <View style={styles.spacer} />
-      <Host matchContents>
-        <Toggle isOn={isLoan} onIsOnChange={toggle} label="Loan" modifiers={[labelsHidden()]} />
-      </Host>
+      <NativeSwitch label="Loan" value={isLoan} onValueChange={toggle} />
     </View>
   );
 }
