@@ -32,11 +32,62 @@ export function totalsByCurrency(transactions: Pick<StoredTransaction, 'currency
     .sort((a, b) => homeCurrencyFirst(a.currency, b.currency));
 }
 
-export function homeCurrencyTotal(transactions: Pick<StoredTransaction, 'currency' | 'amountMinor'>[]): number {
-  return transactions.reduce(
-    (sum, { currency, amountMinor }) => (currency === HOME_CURRENCY ? sum + amountMinor : sum),
-    0,
-  );
+/** Home-currency units per one unit of each foreign currency. */
+export type ConversionRates = ReadonlyMap<string, number>;
+
+export const NO_CONVERSION_RATES: ConversionRates = new Map();
+
+export function toHomeCurrency({ currency, amountMinor }: CurrencyTotal, rates: ConversionRates): number | null {
+  if (currency === HOME_CURRENCY) return amountMinor;
+  const rate = rates.get(currency);
+  return rate === undefined ? null : Math.round(amountMinor * rate);
+}
+
+/** Spending in the home currency plus every foreign currency that has a conversion rate. */
+export function homeCurrencyTotal(
+  transactions: Pick<StoredTransaction, 'currency' | 'amountMinor'>[],
+  rates: ConversionRates,
+): number {
+  return summarizeInHomeCurrency(transactions, rates).totalMinor;
+}
+
+export type ConvertedTotal = CurrencyTotal & { homeAmountMinor: number; rate: number | null };
+
+export type HomeCurrencySummary = {
+  totalMinor: number;
+  convertedTotals: ConvertedTotal[];
+  unconvertedTotals: CurrencyTotal[];
+};
+
+export function summarizeInHomeCurrency(
+  transactions: Pick<StoredTransaction, 'currency' | 'amountMinor'>[],
+  rates: ConversionRates,
+): HomeCurrencySummary {
+  const convertedTotals: ConvertedTotal[] = [];
+  const unconvertedTotals: CurrencyTotal[] = [];
+  for (const total of totalsByCurrency(transactions)) {
+    const homeAmountMinor = toHomeCurrency(total, rates);
+    if (homeAmountMinor === null) unconvertedTotals.push(total);
+    else convertedTotals.push({ ...total, homeAmountMinor, rate: rates.get(total.currency) ?? null });
+  }
+  return {
+    totalMinor: convertedTotals.reduce((sum, total) => sum + total.homeAmountMinor, 0),
+    convertedTotals,
+    unconvertedTotals,
+  };
+}
+
+export function parseConversionRate(text: string): number | null {
+  const trimmed = text.trim();
+  if (!/^\d+(\.\d+)?$/.test(trimmed)) return null;
+  const rate = Number(trimmed);
+  return rate > 0 ? rate : null;
+}
+
+const rateFormat = new Intl.NumberFormat('en', { maximumFractionDigits: 6 });
+
+export function formatConversionRate(rate: number): string {
+  return rateFormat.format(rate);
 }
 
 function homeCurrencyFirst(a: string, b: string): number {

@@ -7,7 +7,7 @@ import { PlatformColor, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '@/constants/colors';
 import type { Source } from '@/db/sms-store';
 import type { Month } from '@/transactions/calendar';
-import { formatRoundedAmount } from '@/transactions/money';
+import { formatRoundedAmount, type ConversionRates } from '@/transactions/money';
 import {
   homeCurrencyTotalsByGroup,
   spendingGroupById,
@@ -24,12 +24,12 @@ const ICON_SIZE = 32;
 const ROW_INSET = 16;
 const ICON_GAP = 14;
 
-type Props = { spending: Spending[]; month: Month; source: Source | undefined };
+type Props = { spending: Spending[]; rates: ConversionRates; month: Month; source: Source | undefined };
 
-export function CategoryBreakdown({ spending, month, source }: Props) {
+export function CategoryBreakdown({ spending, rates, month, source }: Props) {
   const colorOf = useCategoryColors();
   const [isOpen, setIsOpen] = useState(() => Storage.getItemSync(IS_OPEN_KEY) === 'true');
-  const totals = homeCurrencyTotalsByGroup(spending);
+  const totals = homeCurrencyTotalsByGroup(spending, rates);
   if (totals.length === 0) return null;
 
   const toggle = () => {

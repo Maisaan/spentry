@@ -46,10 +46,26 @@ describe('homeCurrencyTotalsByGroup', () => {
         { group: 'loans', currency: 'MVR', amountMinor: 2000 },
         { group: 'food', currency: 'MVR', amountMinor: 700 },
         { group: 'subscriptions', currency: 'USD', amountMinor: 1799 },
-      ]),
+      ], new Map()),
     ).toEqual([
       { group: 'loans', amountMinor: 2000 },
       { group: 'food', amountMinor: 1200 },
+    ]);
+  });
+
+  it('adds in foreign spending converted at its rate', () => {
+    expect(
+      homeCurrencyTotalsByGroup(
+        [
+          { group: 'food', currency: 'MVR', amountMinor: 500 },
+          { group: 'subscriptions', currency: 'USD', amountMinor: 1000 },
+          { group: 'food', currency: 'USD', amountMinor: 100 },
+        ],
+        new Map([['USD', 15.42]]),
+      ),
+    ).toEqual([
+      { group: 'subscriptions', amountMinor: 15420 },
+      { group: 'food', amountMinor: 2042 },
     ]);
   });
 });

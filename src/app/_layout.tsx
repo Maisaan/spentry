@@ -31,6 +31,7 @@ export default function RootLayout() {
                 <Stack.Screen name="review" options={{ title: 'Review', headerLargeTitleEnabled: true }} />
                 <Stack.Screen name="setup" options={{ title: 'SMS logging', headerLargeTitleEnabled: true }} />
                 <Stack.Screen name="capture-log" options={{ title: 'Capture log', headerLargeTitleEnabled: true }} />
+                <Stack.Screen name="settings" options={{ title: 'Settings', headerLargeTitleEnabled: true }} />
                 <Stack.Screen
                   name="add"
                   options={{

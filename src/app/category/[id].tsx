@@ -10,6 +10,7 @@ import { colors } from '@/constants/colors';
 import type { Database } from '@/db/database';
 import { listTransactions, sourceOf, type Source, type StoredTransaction } from '@/db/sms-store';
 import { useDatabaseQuery } from '@/db/use-database-query';
+import { useConversionRates } from '@/settings/conversion-rates';
 import { maldivesToday, monthTitle } from '@/transactions/calendar';
 import { categoryById, isCategoryId, type CategoryId } from '@/transactions/categories';
 import { groupByDay } from '@/transactions/day-sections';
@@ -58,6 +59,7 @@ function CategoryTransactions({
   onSourceChange: (source: Source | undefined) => void;
 }) {
   const today = maldivesToday(new Date());
+  const rates = useConversionRates();
   const inCategory = monthTransactions.filter(
     (transaction) => transaction.category === category && !transaction.loan,
   );
@@ -66,8 +68,8 @@ function CategoryTransactions({
   const fromSource = (transaction: StoredTransaction) => !source || sourceOf(transaction) === source;
   const shown = inCategory.filter(fromSource);
 
-  const categoryTotal = homeCurrencyTotal(shown);
-  const monthTotal = homeCurrencyTotal(spendingOf(monthTransactions.filter(fromSource)));
+  const categoryTotal = homeCurrencyTotal(shown, rates);
+  const monthTotal = homeCurrencyTotal(spendingOf(monthTransactions.filter(fromSource)), rates);
   const share = monthTotal > 0 ? Math.round((categoryTotal / monthTotal) * 100) : 0;
   const count = shown.length === 1 ? '1 transaction' : `${shown.length} transactions`;
 

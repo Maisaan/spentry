@@ -2,7 +2,7 @@ import type { IconsaxIconName } from '@/components/iconsax-bulk-paths';
 import type { StoredTransaction } from '@/db/sms-store';
 
 import { categoryById, type CategoryId } from './categories';
-import { HOME_CURRENCY } from './money';
+import { toHomeCurrency, type ConversionRates } from './money';
 
 const LOANS = {
   id: 'loans',
@@ -31,11 +31,12 @@ export function spendingOf(
 
 export type GroupTotal = { group: SpendingGroupId; amountMinor: number };
 
-/** Home-currency spending per group, largest first; other currencies can't be added in. */
-export function homeCurrencyTotalsByGroup(spending: Spending[]): GroupTotal[] {
+/** Spending per group in the home currency, largest first; currencies without a rate are left out. */
+export function homeCurrencyTotalsByGroup(spending: Spending[], rates: ConversionRates): GroupTotal[] {
   const totals = new Map<SpendingGroupId, number>();
-  for (const { group, currency, amountMinor } of spending) {
-    if (currency === HOME_CURRENCY) totals.set(group, (totals.get(group) ?? 0) + amountMinor);
+  for (const entry of spending) {
+    const homeAmountMinor = toHomeCurrency(entry, rates);
+    if (homeAmountMinor !== null) totals.set(entry.group, (totals.get(entry.group) ?? 0) + homeAmountMinor);
   }
   return [...totals]
     .map(([group, amountMinor]) => ({ group, amountMinor }))
