@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { colors } from '@/constants/colors';
+import { startRequiringFaceId, stopRequiringFaceId } from '@/lock/app-lock';
 import { getUsdRate, setUsdRate } from '@/settings/conversion-rates';
+import { useIsFaceIdRequired } from '@/settings/face-id-requirement';
 import { HOME_CURRENCY, parseConversionRate } from '@/transactions/money';
 
 export default function SettingsScreen() {
@@ -18,6 +20,24 @@ export default function SettingsScreen() {
     else {
       const rate = parseConversionRate(text);
       if (rate !== null) setUsdRate(rate);
+    }
+  };
+
+  const isFaceIdRequired = useIsFaceIdRequired();
+  const [isConfirmingFaceId, setIsConfirmingFaceId] = useState(false);
+  const [hasNoPasscode, setHasNoPasscode] = useState(false);
+
+  const changeFaceIdRequirement = async (isRequired: boolean) => {
+    setHasNoPasscode(false);
+    if (!isRequired) {
+      stopRequiringFaceId();
+      return;
+    }
+    setIsConfirmingFaceId(true);
+    try {
+      setHasNoPasscode((await startRequiringFaceId()) === 'unprotected');
+    } finally {
+      setIsConfirmingFaceId(false);
     }
   };
 
@@ -48,6 +68,24 @@ export default function SettingsScreen() {
           ? 'Enter a number like 15.42.'
           : `USD spending is converted at this rate and added to your ${HOME_CURRENCY} totals. Leave it empty to keep USD separate.`}
       </Text>
+
+      <Text style={[styles.sectionTitle, styles.followingSection]}>Privacy</Text>
+      <View style={styles.group}>
+        <View style={styles.field}>
+          <Text style={[styles.label, styles.switchLabel]}>Require Face ID</Text>
+          <Switch
+            value={isFaceIdRequired}
+            onValueChange={changeFaceIdRequirement}
+            disabled={isConfirmingFaceId}
+            accessibilityLabel="Require Face ID"
+          />
+        </View>
+      </View>
+      <Text style={[styles.footnote, hasNoPasscode && styles.error]}>
+        {hasNoPasscode
+          ? 'This iPhone has no passcode. Set one in iOS Settings to lock Spentry.'
+          : 'Spentry asks for Face ID or your passcode when you open it and after a minute away. Bank SMS are still logged while it is locked.'}
+      </Text>
     </ScrollView>
   );
 }
@@ -57,7 +95,9 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 13, fontWeight: '600', color: colors.secondaryLabel, marginLeft: 4, marginBottom: 8 },
   group: { borderRadius: 12, backgroundColor: colors.groupedFill, paddingHorizontal: 14 },
   field: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 46 },
+  followingSection: { marginTop: 28 },
   label: { fontSize: 16, color: colors.label },
+  switchLabel: { flex: 1 },
   input: { flex: 1, fontSize: 16, color: colors.label, textAlign: 'right', paddingVertical: 12 },
   unit: { fontSize: 16, color: colors.secondaryLabel },
   footnote: { fontSize: 13, lineHeight: 18, color: colors.secondaryLabel, marginTop: 8, marginHorizontal: 4 },

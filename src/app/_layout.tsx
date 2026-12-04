@@ -7,6 +7,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { colors } from '@/constants/colors';
 import { migrateDatabase } from '@/db/database';
 import { reparseUnrecognizedSms } from '@/db/sms-store';
+import { AppLockGate } from '@/lock/app-lock-gate';
 import { excludeDirectoryFromBackup } from '@/native/backup-exclusion';
 import { BankSmsInboxProvider } from '@/sms/bank-sms-inbox-provider';
 
@@ -73,6 +74,7 @@ export default function RootLayout() {
               </Stack>
             </BankSmsInboxProvider>
           </SQLiteProvider>
+          <AppLockGate />
         </ThemeProvider>
       </KeyboardProvider>
     </GestureHandlerRootView>

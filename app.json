@@ -43,6 +43,12 @@
       ],
       "expo-app-intents",
       "expo-sqlite",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow Spentry to use Face ID to keep your spending private."
+        }
+      ],
       "./plugins/with-nvm-node-binary",
       "@bacons/apple-targets"
     ],
