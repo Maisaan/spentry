@@ -7,7 +7,7 @@ import { CATEGORIES, type CategoryId } from '@/transactions/categories';
 import { CategoryIcon } from './category-icon';
 
 type CategoryGridProps = {
-  selected: CategoryId;
+  selected: CategoryId | null;
   onPick: (category: CategoryId) => void;
   compact?: boolean;
 };

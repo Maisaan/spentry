@@ -1,4 +1,4 @@
-import { Button, DatePicker, Host, Menu } from '@expo/ui/swift-ui';
+import { Button, DatePicker, HStack, Host, Image, Menu, Text as SwiftText } from '@expo/ui/swift-ui';
 import { buttonStyle, controlSize } from '@expo/ui/swift-ui/modifiers';
 import { ClipboardPasteButton, isPasteButtonAvailable, type PasteEventPayload } from 'expo-clipboard';
 import { router } from 'expo-router';
@@ -12,6 +12,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useColorScheme,
   View,
 } from 'react-native';
 
@@ -19,7 +20,13 @@ import { CategoryGrid } from '@/components/category-grid';
 import { GlassButton } from '@/components/glass-button';
 import { colors } from '@/constants/colors';
 import type { Database } from '@/db/database';
-import { addCashTransaction, lastCashCategoryFor, listUsedCurrencies, logPastedSms, type PastedSmsOutcome } from '@/db/sms-store';
+import {
+  addCashTransaction,
+  lastCashCategoryFor,
+  listUsedCurrencies,
+  logPastedSms,
+  type PastedSmsOutcome,
+} from '@/db/sms-store';
 import { useDatabaseQuery } from '@/db/use-database-query';
 import { describeError } from '@/describe-error';
 import { guessCategory, type CategoryId } from '@/transactions/categories';
@@ -28,6 +35,11 @@ import { parseAmount } from '@/transactions/transfer-reply';
 
 const KEYBOARD_BAR_ID = 'add-cash-keyboard-bar';
 const ALWAYS_OFFERED_CURRENCIES = [HOME_CURRENCY, 'USD'];
+// UIPasteControl takes plain color strings, not iOS dynamic colors; these match tertiarySystemFill on the sheet.
+const PASTE_BUTTON_COLORS = {
+  light: { background: '#E3E3E8', foreground: '#000000' },
+  dark: { background: '#3A3A3C', foreground: '#FFFFFF' },
+};
 
 export default function AddCashScreen() {
   const db = useSQLiteContext();
@@ -39,6 +51,7 @@ export default function AddCashScreen() {
   const [isMerchantFocused, setIsMerchantFocused] = useState(false);
   const pastCategory = useLastCashCategory(merchant);
   const category = pickedCategory ?? pastCategory ?? guessCategory(merchant);
+  const pasteColors = PASTE_BUTTON_COLORS[useColorScheme() === 'light' ? 'light' : 'dark'];
   const amount = parseAmount(amountText, currency);
   const canSave = merchant.trim() !== '' && amount !== null;
 
@@ -64,57 +77,65 @@ export default function AddCashScreen() {
         <GlassButton label="Add" onPress={save} isDisabled={!canSave} prominent />
       </View>
 
-      <View style={styles.hero}>
-        <CurrencyMenu currency={currency} onChange={setCurrency} />
-        <TextInput
-          style={styles.amount}
-          value={amountText}
-          onChangeText={setAmountText}
-          placeholder="0.00"
-          placeholderTextColor={colors.secondaryLabel}
-          keyboardType="decimal-pad"
-          autoFocus
-          inputAccessoryViewID={KEYBOARD_BAR_ID}
-          accessibilityLabel={`Amount in ${currency}`}
-        />
-        <TextInput
-          style={[styles.merchant, isMerchantFocused && styles.focused]}
-          value={merchant}
-          onChangeText={setMerchant}
-          placeholder="Paid to…"
-          placeholderTextColor={colors.secondaryLabel}
-          autoCapitalize="words"
-          returnKeyType="done"
-          inputAccessoryViewID={KEYBOARD_BAR_ID}
-          onFocus={() => setIsMerchantFocused(true)}
-          onBlur={() => setIsMerchantFocused(false)}
-          accessibilityLabel="Paid to"
-        />
-      </View>
+      <View style={styles.entry}>
+        <View style={styles.hero}>
+          <CurrencyMenu currency={currency} onChange={setCurrency} />
+          <TextInput
+            style={styles.amount}
+            value={amountText}
+            onChangeText={setAmountText}
+            placeholder="0.00"
+            placeholderTextColor={colors.secondaryLabel}
+            keyboardType="decimal-pad"
+            autoFocus
+            inputAccessoryViewID={KEYBOARD_BAR_ID}
+            accessibilityLabel={`Amount in ${currency}`}
+          />
+          <TextInput
+            style={[styles.merchant, isMerchantFocused && styles.focused]}
+            value={merchant}
+            onChangeText={setMerchant}
+            placeholder="Paid to…"
+            placeholderTextColor={colors.secondaryLabel}
+            autoCapitalize="words"
+            returnKeyType="done"
+            inputAccessoryViewID={KEYBOARD_BAR_ID}
+            onFocus={() => setIsMerchantFocused(true)}
+            onBlur={() => setIsMerchantFocused(false)}
+            accessibilityLabel="Paid to"
+          />
+        </View>
 
-      <View style={styles.chips}>
-        <Host matchContents>
-          <DatePicker
-            selection={occurredAt}
-            displayedComponents={['date', 'hourAndMinute']}
-            range={{ end: new Date() }}
-            onDateChange={setOccurredAt}
-          />
-        </Host>
-        {isPasteButtonAvailable && (
-          <ClipboardPasteButton
-            style={styles.pasteButton}
-            acceptedContentTypes={['plain-text']}
-            displayMode="iconAndLabel"
-            cornerStyle="capsule"
-            onPress={logPastedBankSms}
-          />
-        )}
+        <View style={styles.chips}>
+          <Host matchContents>
+            <DatePicker
+              selection={occurredAt}
+              displayedComponents={['date', 'hourAndMinute']}
+              range={{ end: new Date() }}
+              onDateChange={setOccurredAt}
+            />
+          </Host>
+          {isPasteButtonAvailable && (
+            <ClipboardPasteButton
+              style={styles.pasteButton}
+              acceptedContentTypes={['plain-text']}
+              displayMode="iconAndLabel"
+              cornerStyle="capsule"
+              backgroundColor={pasteColors.background}
+              foregroundColor={pasteColors.foreground}
+              onPress={logPastedBankSms}
+            />
+          )}
+        </View>
       </View>
 
       <View style={styles.categoryTray}>
         <Text style={styles.trayTitle}>Category</Text>
-        <CategoryGrid selected={category} onPick={setPickedCategory} compact />
+        <CategoryGrid
+          selected={category === 'other' && !pickedCategory ? null : category}
+          onPick={setPickedCategory}
+          compact
+        />
       </View>
 
       <InputAccessoryView nativeID={KEYBOARD_BAR_ID}>
@@ -142,7 +163,14 @@ function CurrencyMenu({ currency, onChange }: { currency: string; onChange: (cur
 
   return (
     <Host matchContents>
-      <Menu label={currency} systemImage="chevron.down" modifiers={[buttonStyle('glass'), controlSize('small')]}>
+      <Menu
+        label={
+          <HStack spacing={4}>
+            <SwiftText>{currency}</SwiftText>
+            <Image systemName="chevron.down" size={11} />
+          </HStack>
+        }
+        modifiers={[buttonStyle('glass'), controlSize('small')]}>
         {offered.map((option) => (
           <Button
             key={option}
@@ -170,11 +198,12 @@ const styles = StyleSheet.create({
   sheet: { flex: 1, paddingHorizontal: 20, paddingTop: 18 },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 32 },
   title: { fontSize: 17, fontWeight: '600', color: colors.label },
-  hero: { alignItems: 'center', marginTop: 28, gap: 6 },
+  entry: { flex: 1, justifyContent: 'center', paddingBottom: 12 },
+  hero: { alignItems: 'center', gap: 6 },
   amount: {
     alignSelf: 'stretch',
     textAlign: 'center',
-    fontSize: 52,
+    fontSize: 64,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
     letterSpacing: -1,
@@ -196,10 +225,9 @@ const styles = StyleSheet.create({
     color: colors.label,
   },
   focused: { borderColor: colors.accent },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 20 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 24 },
   pasteButton: { width: 100, height: 34 },
   categoryTray: {
-    marginTop: 'auto',
     marginHorizontal: -8,
     paddingTop: 12,
     paddingBottom: 34,
