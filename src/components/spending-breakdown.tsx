@@ -7,7 +7,13 @@ import { PlatformColor, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '@/constants/colors';
 import type { Source } from '@/db/sms-store';
 import type { Month } from '@/transactions/calendar';
-import { formatRoundedAmount, type ConversionRates } from '@/transactions/money';
+import {
+  formatAmount,
+  formatRoundedAmount,
+  HOME_CURRENCY,
+  type ConversionRates,
+  type ConvertedTotal,
+} from '@/transactions/money';
 import {
   homeCurrencyTotalsByGroup,
   spendingGroupById,
@@ -19,17 +25,25 @@ import {
 import { useCategoryColors } from './category-color';
 import { CategoryIcon } from './category-icon';
 
+// Key predates the currency rows; renaming it would reset everyone's saved open state.
 const IS_OPEN_KEY = 'home.categoryBreakdownOpen';
 const ICON_SIZE = 32;
 const ROW_INSET = 16;
 const ICON_GAP = 14;
 
-type Props = { spending: Spending[]; rates: ConversionRates; month: Month; source: Source | undefined };
+type Props = {
+  spending: Spending[];
+  rates: ConversionRates;
+  convertedTotals: ConvertedTotal[];
+  month: Month;
+  source: Source | undefined;
+};
 
-export function CategoryBreakdown({ spending, rates, month, source }: Props) {
+export function SpendingBreakdown({ spending, rates, convertedTotals, month, source }: Props) {
   const colorOf = useCategoryColors();
   const [isOpen, setIsOpen] = useState(() => Storage.getItemSync(IS_OPEN_KEY) === 'true');
   const totals = homeCurrencyTotalsByGroup(spending, rates);
+  const hasConvertedSpending = convertedTotals.some((total) => total.currency !== HOME_CURRENCY);
   if (totals.length === 0) return null;
 
   const toggle = () => {
@@ -47,7 +61,7 @@ export function CategoryBreakdown({ spending, rates, month, source }: Props) {
       <Pressable
         onPress={toggle}
         accessibilityRole="button"
-        accessibilityLabel="Spending by category"
+        accessibilityLabel="Spending breakdown"
         accessibilityState={{ expanded: isOpen }}
         style={styles.barToggle}>
         <View style={styles.bar}>
@@ -57,6 +71,13 @@ export function CategoryBreakdown({ spending, rates, month, source }: Props) {
         </View>
         <SymbolView name={isOpen ? 'chevron.up' : 'chevron.down'} size={12} weight="semibold" tintColor="gray" />
       </Pressable>
+      {isOpen && hasConvertedSpending && (
+        <View style={styles.group}>
+          {convertedTotals.map((total, index) => (
+            <CurrencyRow key={total.currency} total={total} hasDivider={index > 0} />
+          ))}
+        </View>
+      )}
       {isOpen ? (
         <View style={styles.group}>
           {totals.map((total, index) => (
@@ -82,6 +103,20 @@ export function CategoryBreakdown({ spending, rates, month, source }: Props) {
           ))}
         </View>
       )}
+    </View>
+  );
+}
+
+function CurrencyRow({ total, hasDivider }: { total: ConvertedTotal; hasDivider: boolean }) {
+  const label =
+    total.currency === HOME_CURRENCY ? `Spent in ${HOME_CURRENCY}` : `${total.currency} ${formatAmount(total.amountMinor)}`;
+  const amount = formatAmount(total.homeAmountMinor);
+
+  return (
+    <View style={styles.currencyRow} accessible accessibilityLabel={`${label}, ${HOME_CURRENCY} ${amount}`}>
+      {hasDivider && <View style={[styles.divider, styles.currencyDivider]} />}
+      <Text style={styles.label}>{label}</Text>
+      <Text style={styles.amount}>{amount}</Text>
     </View>
   );
 }
@@ -149,6 +184,13 @@ const styles = StyleSheet.create({
     paddingTop: 11,
     paddingBottom: 16,
   },
+  currencyRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: ROW_INSET,
+    paddingVertical: 12,
+  },
+  currencyDivider: { left: ROW_INSET },
   pressed: { backgroundColor: colors.fill },
   divider: {
     position: 'absolute',

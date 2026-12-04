@@ -1,14 +1,12 @@
 import { Link, router, Stack } from 'expo-router';
-import Storage from 'expo-sqlite/kv-store';
-import { SymbolView } from 'expo-symbols';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, SectionList, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { ScrollView, SectionList, StyleSheet, Text, useColorScheme, View } from 'react-native';
 
-import { CategoryBreakdown } from '@/components/category-breakdown';
 import { DaySectionHeader, RowSeparator } from '@/components/day-section';
 import { GlassButton } from '@/components/glass-button';
 import { IconsaxIcon } from '@/components/iconsax-icon';
 import { SourceFilter } from '@/components/source-filter';
+import { SpendingBreakdown } from '@/components/spending-breakdown';
 import { TransactionRow } from '@/components/transaction-row';
 import { colors, iconHex } from '@/constants/colors';
 import type { Database } from '@/db/database';
@@ -18,16 +16,8 @@ import { useConversionRates } from '@/settings/conversion-rates';
 import { useBankSmsInboxProblem } from '@/sms/bank-sms-inbox-provider';
 import { maldivesToday, monthOf, monthTitle, shiftMonth, type Month } from '@/transactions/calendar';
 import { groupByDay } from '@/transactions/day-sections';
-import {
-  formatAmount,
-  formatConversionRate,
-  HOME_CURRENCY,
-  summarizeInHomeCurrency,
-  type ConvertedTotal,
-} from '@/transactions/money';
+import { formatAmount, HOME_CURRENCY, summarizeInHomeCurrency } from '@/transactions/money';
 import { spendingOf } from '@/transactions/spending';
-
-const CURRENCY_BREAKDOWN_OPEN_KEY = 'home.currencyBreakdownOpen';
 
 export default function TransactionsScreen() {
   const today = maldivesToday(new Date());
@@ -170,46 +160,16 @@ function MonthSummary({
   source: Source | undefined;
 }) {
   const rates = useConversionRates();
-  const [isBreakdownOpen, setIsBreakdownOpen] = useState(
-    () => Storage.getItemSync(CURRENCY_BREAKDOWN_OPEN_KEY) === 'true',
-  );
   const spending = spendingOf(overview.transactions);
   const { totalMinor, convertedTotals, unconvertedTotals } = summarizeInHomeCurrency(spending, rates);
-  const hasConvertedSpending = convertedTotals.some((total) => total.currency !== HOME_CURRENCY);
-
-  const toggleBreakdown = () => {
-    Storage.setItemSync(CURRENCY_BREAKDOWN_OPEN_KEY, String(!isBreakdownOpen));
-    setIsBreakdownOpen(!isBreakdownOpen);
-  };
-
-  const homeTotal = (
-    <Text style={styles.summaryTotal}>
-      <Text style={styles.summaryCurrency}>{HOME_CURRENCY} </Text>
-      {formatAmount(totalMinor)}
-    </Text>
-  );
 
   return (
     <View style={styles.summary}>
       <View style={styles.summaryTotals}>
-        {hasConvertedSpending ? (
-          <Pressable
-            onPress={toggleBreakdown}
-            accessibilityRole="button"
-            accessibilityLabel={`${HOME_CURRENCY} ${formatAmount(totalMinor)}, includes converted currencies`}
-            accessibilityState={{ expanded: isBreakdownOpen }}
-            style={styles.convertedTotal}>
-            {homeTotal}
-            <SymbolView
-              name={isBreakdownOpen ? 'chevron.up' : 'chevron.down'}
-              size={12}
-              weight="semibold"
-              tintColor="gray"
-            />
-          </Pressable>
-        ) : (
-          homeTotal
-        )}
+        <Text style={styles.summaryTotal}>
+          <Text style={styles.summaryCurrency}>{HOME_CURRENCY} </Text>
+          {formatAmount(totalMinor)}
+        </Text>
         {unconvertedTotals.map((total) => (
           <View key={total.currency} style={styles.foreignTotal}>
             <View style={styles.totalDivider} />
@@ -220,25 +180,13 @@ function MonthSummary({
           </View>
         ))}
       </View>
-      {hasConvertedSpending && isBreakdownOpen && <CurrencyBreakdown convertedTotals={convertedTotals} />}
-      <CategoryBreakdown spending={spending} rates={rates} month={month} source={source} />
-    </View>
-  );
-}
-
-function CurrencyBreakdown({ convertedTotals }: { convertedTotals: ConvertedTotal[] }) {
-  return (
-    <View style={styles.currencyBreakdown}>
-      {convertedTotals.map((total) => (
-        <View key={total.currency} style={styles.currencyRow}>
-          <Text style={styles.currencyRowLabel}>
-            {total.rate === null
-              ? `Spent in ${total.currency}`
-              : `${total.currency} ${formatAmount(total.amountMinor)} at ${formatConversionRate(total.rate)}`}
-          </Text>
-          <Text style={styles.currencyRowAmount}>{formatAmount(total.homeAmountMinor)}</Text>
-        </View>
-      ))}
+      <SpendingBreakdown
+        spending={spending}
+        rates={rates}
+        convertedTotals={convertedTotals}
+        month={month}
+        source={source}
+      />
     </View>
   );
 }
@@ -320,15 +268,10 @@ const styles = StyleSheet.create({
   },
   summaryCurrency: { fontSize: 18, fontWeight: '500', letterSpacing: 0, color: colors.secondaryLabel },
   summaryTotals: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 },
-  convertedTotal: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   foreignTotal: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   totalDivider: { width: StyleSheet.hairlineWidth * 2, height: 26, backgroundColor: colors.separator },
   foreignTotalAmount: { fontSize: 22, letterSpacing: -0.3, color: colors.secondaryLabel },
   foreignTotalCurrency: { fontSize: 15 },
-  currencyBreakdown: { marginTop: 6, gap: 2 },
-  currencyRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
-  currencyRowLabel: { fontSize: 15, color: colors.secondaryLabel },
-  currencyRowAmount: { fontSize: 15, fontVariant: ['tabular-nums'], color: colors.secondaryLabel },
   banner: {
     flexDirection: 'row',
     alignItems: 'center',

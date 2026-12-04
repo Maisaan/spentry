@@ -58,8 +58,8 @@ describe('money', () => {
     ).toEqual({
       totalMinor: 30000 + 27741,
       convertedTotals: [
-        { currency: 'MVR', amountMinor: 30000, homeAmountMinor: 30000, rate: null },
-        { currency: 'USD', amountMinor: 1799, homeAmountMinor: 27741, rate: 15.42 },
+        { currency: 'MVR', amountMinor: 30000, homeAmountMinor: 30000 },
+        { currency: 'USD', amountMinor: 1799, homeAmountMinor: 27741 },
       ],
       unconvertedTotals: [{ currency: 'EUR', amountMinor: 500 }],
     });
