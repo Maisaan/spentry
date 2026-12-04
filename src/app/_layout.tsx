@@ -35,7 +35,7 @@ export default function RootLayout() {
                   name="add"
                   options={{
                     presentation: 'formSheet',
-                    sheetAllowedDetents: 'fitToContents',
+                    sheetAllowedDetents: [1],
                     sheetGrabberVisible: true,
                     headerShown: false,
                   }}

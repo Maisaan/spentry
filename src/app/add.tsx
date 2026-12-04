@@ -2,8 +2,8 @@ import { DatePicker, Host } from '@expo/ui/swift-ui';
 import { ClipboardPasteButton, isPasteButtonAvailable, type PasteEventPayload } from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useState } from 'react';
-import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
 
 import { CategoryGrid } from '@/components/category-grid';
 import { GlassButton } from '@/components/glass-button';
@@ -20,6 +20,7 @@ export default function AddCashScreen() {
   const [amountText, setAmountText] = useState('');
   const [occurredAt, setOccurredAt] = useState(() => new Date());
   const [category, setCategory] = useState<CategoryId>('other');
+  const amountInput = useRef<TextInputInstance>(null);
   const amount = parseAmount(amountText);
   const canSave = merchant.trim() !== '' && amount !== null;
 
@@ -38,7 +39,11 @@ export default function AddCashScreen() {
   };
 
   return (
-    <View style={styles.sheet}>
+    <ScrollView
+      contentContainerStyle={styles.sheet}
+      keyboardDismissMode="interactive"
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets>
       <View style={styles.topBar}>
         <GlassButton label="Cancel" onPress={() => router.back()} />
         <Text style={styles.title}>Cash spending</Text>
@@ -57,11 +62,14 @@ export default function AddCashScreen() {
             autoFocus
             autoCapitalize="words"
             returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => amountInput.current?.focus()}
           />
         </View>
         <View style={[styles.field, styles.divider]}>
           <Text style={styles.label}>Amount ({amount?.currency ?? HOME_CURRENCY})</Text>
           <TextInput
+            ref={amountInput}
             style={styles.input}
             value={amountText}
             onChangeText={setAmountText}
@@ -73,7 +81,7 @@ export default function AddCashScreen() {
         </View>
         <View style={[styles.field, styles.divider]}>
           <Text style={styles.label}>When</Text>
-          <Host style={styles.datePicker}>
+          <Host style={styles.datePicker} alignment="trailing">
             <DatePicker
               selection={occurredAt}
               displayedComponents={['date', 'hourAndMinute']}
@@ -99,7 +107,7 @@ export default function AddCashScreen() {
           />
         </View>
       )}
-    </View>
+    </ScrollView>
   );
 }
 

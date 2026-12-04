@@ -71,7 +71,7 @@ function ReturnForm({ transaction, loan }: { transaction: TransactionDetail; loa
         </View>
         <View style={[styles.field, styles.divider]}>
           <Text style={styles.label}>When</Text>
-          <Host style={styles.datePicker}>
+          <Host style={styles.datePicker} alignment="trailing">
             <DatePicker
               selection={returnedAt}
               displayedComponents={['date', 'hourAndMinute']}
