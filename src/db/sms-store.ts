@@ -252,6 +252,23 @@ export async function addCashTransaction(db: Database, entry: CashEntry): Promis
   });
 }
 
+export async function lastCashCategoryFor(db: Database, merchant: string): Promise<CategoryId | null> {
+  const row = await db.getFirstAsync<{ category: string }>(
+    `SELECT category FROM transactions
+     WHERE kind = 'cash' AND merchant = ? COLLATE NOCASE AND category IS NOT NULL
+     ORDER BY occurred_at DESC LIMIT 1`,
+    merchant.trim(),
+  );
+  return row && isCategoryId(row.category) ? row.category : null;
+}
+
+export async function listUsedCurrencies(db: Database): Promise<string[]> {
+  const rows = await db.getAllAsync<{ currency: string }>(
+    'SELECT currency FROM transactions GROUP BY currency ORDER BY COUNT(*) DESC',
+  );
+  return rows.map((row) => row.currency);
+}
+
 export type TransactionEdit = Pick<StoredTransaction, 'merchant' | 'currency' | 'amountMinor'>;
 
 /**

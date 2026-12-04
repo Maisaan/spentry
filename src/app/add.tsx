@@ -1,27 +1,45 @@
-import { DatePicker, Host } from '@expo/ui/swift-ui';
+import { Button, DatePicker, Host, Menu } from '@expo/ui/swift-ui';
+import { buttonStyle, controlSize } from '@expo/ui/swift-ui/modifiers';
 import { ClipboardPasteButton, isPasteButtonAvailable, type PasteEventPayload } from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useRef, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
+import { useCallback, useState } from 'react';
+import {
+  Alert,
+  InputAccessoryView,
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { CategoryGrid } from '@/components/category-grid';
 import { GlassButton } from '@/components/glass-button';
 import { colors } from '@/constants/colors';
-import { addCashTransaction, logPastedSms, type PastedSmsOutcome } from '@/db/sms-store';
+import type { Database } from '@/db/database';
+import { addCashTransaction, lastCashCategoryFor, listUsedCurrencies, logPastedSms, type PastedSmsOutcome } from '@/db/sms-store';
+import { useDatabaseQuery } from '@/db/use-database-query';
 import { describeError } from '@/describe-error';
-import type { CategoryId } from '@/transactions/categories';
+import { guessCategory, type CategoryId } from '@/transactions/categories';
 import { HOME_CURRENCY } from '@/transactions/money';
 import { parseAmount } from '@/transactions/transfer-reply';
 
+const KEYBOARD_BAR_ID = 'add-cash-keyboard-bar';
+const ALWAYS_OFFERED_CURRENCIES = [HOME_CURRENCY, 'USD'];
+
 export default function AddCashScreen() {
   const db = useSQLiteContext();
-  const [merchant, setMerchant] = useState('');
   const [amountText, setAmountText] = useState('');
+  const [currency, setCurrency] = useState(HOME_CURRENCY);
+  const [merchant, setMerchant] = useState('');
   const [occurredAt, setOccurredAt] = useState(() => new Date());
-  const [category, setCategory] = useState<CategoryId>('other');
-  const amountInput = useRef<TextInputInstance>(null);
-  const amount = parseAmount(amountText);
+  const [pickedCategory, setPickedCategory] = useState<CategoryId | null>(null);
+  const [isMerchantFocused, setIsMerchantFocused] = useState(false);
+  const pastCategory = useLastCashCategory(merchant);
+  const category = pickedCategory ?? pastCategory ?? guessCategory(merchant);
+  const amount = parseAmount(amountText, currency);
   const canSave = merchant.trim() !== '' && amount !== null;
 
   const save = () => {
@@ -39,76 +57,107 @@ export default function AddCashScreen() {
   };
 
   return (
-    <ScrollView
-      contentContainerStyle={styles.sheet}
-      keyboardDismissMode="interactive"
-      keyboardShouldPersistTaps="handled"
-      automaticallyAdjustKeyboardInsets>
+    <Pressable style={styles.sheet} onPress={Keyboard.dismiss} accessible={false}>
       <View style={styles.topBar}>
         <GlassButton label="Cancel" onPress={() => router.back()} />
         <Text style={styles.title}>Cash spending</Text>
         <GlassButton label="Add" onPress={save} isDisabled={!canSave} prominent />
       </View>
 
-      <View style={styles.group}>
-        <View style={styles.field}>
-          <Text style={styles.label}>Paid to</Text>
-          <TextInput
-            style={styles.input}
-            value={merchant}
-            onChangeText={setMerchant}
-            placeholder="Shop or person"
-            placeholderTextColor={colors.secondaryLabel}
-            autoFocus
-            autoCapitalize="words"
-            returnKeyType="next"
-            submitBehavior="submit"
-            onSubmitEditing={() => amountInput.current?.focus()}
-          />
-        </View>
-        <View style={[styles.field, styles.divider]}>
-          <Text style={styles.label}>Amount ({amount?.currency ?? HOME_CURRENCY})</Text>
-          <TextInput
-            ref={amountInput}
-            style={styles.input}
-            value={amountText}
-            onChangeText={setAmountText}
-            placeholder="0.00"
-            placeholderTextColor={colors.secondaryLabel}
-            keyboardType="numbers-and-punctuation"
-            returnKeyType="done"
-          />
-        </View>
-        <View style={[styles.field, styles.divider]}>
-          <Text style={styles.label}>When</Text>
-          <Host style={styles.datePicker} alignment="trailing">
-            <DatePicker
-              selection={occurredAt}
-              displayedComponents={['date', 'hourAndMinute']}
-              range={{ end: new Date() }}
-              onDateChange={setOccurredAt}
-            />
-          </Host>
-        </View>
+      <View style={styles.hero}>
+        <CurrencyMenu currency={currency} onChange={setCurrency} />
+        <TextInput
+          style={styles.amount}
+          value={amountText}
+          onChangeText={setAmountText}
+          placeholder="0.00"
+          placeholderTextColor={colors.secondaryLabel}
+          keyboardType="decimal-pad"
+          autoFocus
+          inputAccessoryViewID={KEYBOARD_BAR_ID}
+          accessibilityLabel={`Amount in ${currency}`}
+        />
+        <TextInput
+          style={[styles.merchant, isMerchantFocused && styles.focused]}
+          value={merchant}
+          onChangeText={setMerchant}
+          placeholder="Paid to…"
+          placeholderTextColor={colors.secondaryLabel}
+          autoCapitalize="words"
+          returnKeyType="done"
+          inputAccessoryViewID={KEYBOARD_BAR_ID}
+          onFocus={() => setIsMerchantFocused(true)}
+          onBlur={() => setIsMerchantFocused(false)}
+          accessibilityLabel="Paid to"
+        />
       </View>
-      <Text style={styles.footnote}>For another currency, type it before the amount, like “USD 20”.</Text>
-      <Text style={styles.sectionTitle}>Category</Text>
-      <View style={styles.categoryGroup}>
-        <CategoryGrid selected={category} onPick={setCategory} />
-      </View>
-      {isPasteButtonAvailable && (
-        <View style={styles.pasteRow}>
-          <Text style={styles.pasteHint}>A bank SMS didn’t log? Copy it from Messages and paste it here.</Text>
+
+      <View style={styles.chips}>
+        <Host matchContents>
+          <DatePicker
+            selection={occurredAt}
+            displayedComponents={['date', 'hourAndMinute']}
+            range={{ end: new Date() }}
+            onDateChange={setOccurredAt}
+          />
+        </Host>
+        {isPasteButtonAvailable && (
           <ClipboardPasteButton
             style={styles.pasteButton}
             acceptedContentTypes={['plain-text']}
             displayMode="iconAndLabel"
+            cornerStyle="capsule"
             onPress={logPastedBankSms}
           />
+        )}
+      </View>
+
+      <View style={styles.categoryTray}>
+        <Text style={styles.trayTitle}>Category</Text>
+        <CategoryGrid selected={category} onPick={setPickedCategory} compact />
+      </View>
+
+      <InputAccessoryView nativeID={KEYBOARD_BAR_ID}>
+        <View style={styles.keyboardBar}>
+          <GlassButton label="Done" onPress={Keyboard.dismiss} />
         </View>
-      )}
-    </ScrollView>
+      </InputAccessoryView>
+    </Pressable>
   );
+}
+
+function useLastCashCategory(merchant: string): CategoryId | null {
+  const name = merchant.trim();
+  const loadLastCategory = useCallback(
+    (db: Database) => (name ? lastCashCategoryFor(db, name) : Promise.resolve(null)),
+    [name],
+  );
+  const lastCategory = useDatabaseQuery(loadLastCategory);
+  return lastCategory.status === 'ready' ? lastCategory.data : null;
+}
+
+function CurrencyMenu({ currency, onChange }: { currency: string; onChange: (currency: string) => void }) {
+  const used = useDatabaseQuery(loadUsedCurrencies);
+  const offered = [...new Set([...ALWAYS_OFFERED_CURRENCIES, ...(used.status === 'ready' ? used.data : [])])];
+
+  return (
+    <Host matchContents>
+      <Menu label={currency} systemImage="chevron.down" modifiers={[buttonStyle('glass'), controlSize('small')]}>
+        {offered.map((option) => (
+          <Button
+            key={option}
+            label={option}
+            systemImage={option === currency ? 'checkmark' : undefined}
+            onPress={() => onChange(option)}
+          />
+        ))}
+      </Menu>
+    </Host>
+  );
+}
+
+function loadUsedCurrencies(db: Database) {
+  return listUsedCurrencies(db);
 }
 
 function showPastedSmsOutcome(outcome: PastedSmsOutcome) {
@@ -118,19 +167,51 @@ function showPastedSmsOutcome(outcome: PastedSmsOutcome) {
 }
 
 const styles = StyleSheet.create({
-  sheet: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 24 },
+  sheet: { flex: 1, paddingHorizontal: 20, paddingTop: 18 },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 32 },
   title: { fontSize: 17, fontWeight: '600', color: colors.label },
-  group: { marginTop: 16, borderRadius: 12, backgroundColor: colors.groupedFill, paddingLeft: 14 },
-  field: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46, paddingRight: 14 },
-  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
-  label: { fontSize: 16, color: colors.secondaryLabel },
-  input: { flex: 1, fontSize: 16, color: colors.label, textAlign: 'right', paddingVertical: 12 },
-  datePicker: { flex: 1, height: 46 },
-  categoryGroup: { marginTop: 8, padding: 6, borderRadius: 12, backgroundColor: colors.groupedFill },
-  sectionTitle: { fontSize: 13, fontWeight: '600', color: colors.secondaryLabel, marginTop: 20, marginLeft: 4 },
-  pasteRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 20, marginHorizontal: 4 },
-  pasteHint: { flex: 1, fontSize: 13, lineHeight: 18, color: colors.secondaryLabel },
-  pasteButton: { width: 100, height: 36 },
-  footnote: { fontSize: 13, lineHeight: 18, color: colors.secondaryLabel, marginTop: 8, marginHorizontal: 4 },
+  hero: { alignItems: 'center', marginTop: 28, gap: 6 },
+  amount: {
+    alignSelf: 'stretch',
+    textAlign: 'center',
+    fontSize: 52,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    letterSpacing: -1,
+    color: colors.label,
+    paddingVertical: 4,
+  },
+  merchant: {
+    width: '80%',
+    marginTop: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderCurve: 'continuous',
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    backgroundColor: colors.groupedFill,
+    fontSize: 17,
+    textAlign: 'center',
+    color: colors.label,
+  },
+  focused: { borderColor: colors.accent },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 20 },
+  pasteButton: { width: 100, height: 34 },
+  categoryTray: {
+    marginTop: 'auto',
+    marginHorizontal: -8,
+    paddingTop: 12,
+    paddingBottom: 34,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.separator,
+  },
+  trayTitle: { fontSize: 13, fontWeight: '600', color: colors.secondaryLabel, marginLeft: 12, marginBottom: 6 },
+  keyboardBar: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
 });

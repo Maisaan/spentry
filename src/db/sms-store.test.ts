@@ -10,7 +10,9 @@ import {
   editTransaction,
   getTransactionDetail,
   ingestSms,
+  lastCashCategoryFor,
   listTransactions,
+  listUsedCurrencies,
   listSmsToReview,
   listUnrecognizedSms,
   loadTransactionsOverview,
@@ -261,6 +263,24 @@ describe('sms store', () => {
   });
 
   describe('cash and categories', () => {
+    it('remembers the category of earlier cash spending at the same place, ignoring case', async () => {
+      const spend = { currency: 'MVR', amountMinor: 5000 };
+      await addCashTransaction(db, { ...spend, merchant: 'Kafe Rasa', category: 'other', occurredAt: new Date('2026-11-01T03:00:00Z') });
+      await addCashTransaction(db, { ...spend, merchant: 'Kafe Rasa', category: 'food', occurredAt: new Date('2026-11-02T03:00:00Z') });
+
+      expect(await lastCashCategoryFor(db, ' kafe rasa ')).toBe('food');
+      expect(await lastCashCategoryFor(db, 'Somewhere new')).toBeNull();
+    });
+
+    it('lists the currencies already used, most used first', async () => {
+      const spend = { merchant: 'Shop', category: 'other' as const, occurredAt: new Date('2026-11-01T03:00:00Z') };
+      await addCashTransaction(db, { ...spend, currency: 'USD', amountMinor: 100 });
+      await addCashTransaction(db, { ...spend, currency: 'MVR', amountMinor: 100 });
+      await addCashTransaction(db, { ...spend, currency: 'MVR', amountMinor: 200 });
+
+      expect(await listUsedCurrencies(db)).toEqual(['MVR', 'USD']);
+    });
+
     it('adds cash spending with no SMS, filed under Cash', async () => {
       await ingestSms(db, BML_SMS, RECEIVED_AT);
       await addCashTransaction(db, {
