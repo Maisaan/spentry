@@ -2,7 +2,7 @@ import Storage from 'expo-sqlite/kv-store';
 import { useSyncExternalStore } from 'react';
 
 const REQUIRE_FACE_ID_KEY = 'settings.requireFaceId';
-const NOT_REQUIRED = 'false';
+const REQUIRED = 'true';
 
 const listeners = new Set<() => void>();
 let storedRequirement: string | null | undefined;
@@ -18,13 +18,13 @@ function subscribe(listener: () => void) {
 }
 
 export function isFaceIdRequired(): boolean {
-  return readStoredRequirement() !== NOT_REQUIRED;
+  return readStoredRequirement() === REQUIRED;
 }
 
 export function setFaceIdRequired(isRequired: boolean) {
-  if (isRequired) Storage.removeItemSync(REQUIRE_FACE_ID_KEY);
-  else Storage.setItemSync(REQUIRE_FACE_ID_KEY, NOT_REQUIRED);
-  storedRequirement = isRequired ? null : NOT_REQUIRED;
+  if (isRequired) Storage.setItemSync(REQUIRE_FACE_ID_KEY, REQUIRED);
+  else Storage.removeItemSync(REQUIRE_FACE_ID_KEY);
+  storedRequirement = isRequired ? REQUIRED : null;
   for (const listener of listeners) listener();
 }
 
