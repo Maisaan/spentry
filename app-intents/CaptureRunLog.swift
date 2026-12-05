@@ -18,11 +18,12 @@ struct CaptureRun: Codable {
 
 enum CaptureRunLog {
   private static let keptRunCount = 500
+  private static let folder = JsonFileFolder<CaptureRun>(name: "BankSmsCaptureRuns")
 
   static func begin(message: String, deviceWasLocked: Bool) -> CaptureRun {
     let startedAtMs = (Date().timeIntervalSince1970 * 1000).rounded()
     let run = CaptureRun(
-      id: "\(Int64(startedAtMs))-\(UUID().uuidString)",
+      id: timestampedEntryId(atMs: startedAtMs),
       startedAtMs: startedAtMs,
       messageLength: message.trimmingCharacters(in: .whitespacesAndNewlines).count,
       deviceWasLocked: deviceWasLocked,
@@ -36,32 +37,17 @@ enum CaptureRunLog {
   static func save(_ run: CaptureRun) {
     // A log that can't be written must not stop the SMS from being saved, and with no SMS text in it
     // the file needs no protection, so it can record a run that fails because the phone is locked.
-    try? JSONEncoder().encode(run).write(to: fileURL(for: run.id), options: [.atomic, .noFileProtection])
+    try? folder.write(run, id: run.id, protection: .noFileProtection)
   }
 
   static func runs() throws -> [CaptureRun] {
-    try runFiles().map { try JSONDecoder().decode(CaptureRun.self, from: Data(contentsOf: $0)) }
+    try folder.entries()
   }
 
   private static func dropOldestRuns() throws {
-    for file in try runFiles().dropLast(keptRunCount) {
+    for file in try folder.files().dropLast(keptRunCount) {
       try FileManager.default.removeItem(at: file)
     }
-  }
-
-  private static func runFiles() throws -> [URL] {
-    try FileManager.default
-      .contentsOfDirectory(at: try directory(), includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
-      .filter { $0.pathExtension == "json" }
-      .sorted { $0.lastPathComponent < $1.lastPathComponent }
-  }
-
-  private static func fileURL(for id: String) throws -> URL {
-    try directory().appendingPathComponent(id).appendingPathExtension("json")
-  }
-
-  private static func directory() throws -> URL {
-    try DeviceOnlyDirectory.url(named: "BankSmsCaptureRuns")
   }
 
   private static func processAgeSeconds() -> Double? {

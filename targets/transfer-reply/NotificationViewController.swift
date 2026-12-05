@@ -92,7 +92,22 @@ final class NotificationViewController: UIViewController, UNNotificationContentE
   }
 
   @objc private func updateSaveButton() {
-    saveButton.isEnabled = !recipient.isEmpty && !amount.isEmpty
+    saveButton.isEnabled = !recipient.isEmpty && Self.isReadableAmount(amount)
+  }
+
+  // Must match parseAmount in src/transactions/transfer-reply.ts, or a saved reply is dropped when the app reads it.
+  private static let amountPattern = try! NSRegularExpression(
+    pattern: #"^(?:([A-Za-z]{3})\s*)?((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)(?:\s*([A-Za-z]{3}))?$"#
+  )
+
+  private static func isReadableAmount(_ text: String) -> Bool {
+    let range = NSRange(text.startIndex..., in: text)
+    guard let match = amountPattern.firstMatch(in: text, range: range),
+      let numberRange = Range(match.range(at: 2), in: text),
+      let number = Double(text[numberRange].replacingOccurrences(of: ",", with: ""))
+    else { return false }
+    let hasCurrencyOnBothSides = match.range(at: 1).location != NSNotFound && match.range(at: 3).location != NSNotFound
+    return number > 0 && !hasCurrencyOnBothSides
   }
 
   @objc private func save() {

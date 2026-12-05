@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 struct TransferReply: Codable {
   enum Action: String, Codable {
@@ -18,32 +19,40 @@ enum TransferReplyStore {
 
   static func append(_ reply: TransferReply) throws {
     try JSONEncoder().encode(reply).write(
-      to: try sharedDirectory().appendingPathComponent(reply.id).appendingPathExtension("json"),
+      to: try fileURL(for: reply.id),
       options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
     )
   }
 
+  /// A file that can't be decoded is logged and left in place, so it doesn't block the replies after it.
   static func entries() throws -> [TransferReply] {
-    let replyFiles = try directories()
-      .flatMap { try FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) }
+    try FileManager.default
+      .contentsOfDirectory(at: try directory(), includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
       .filter { $0.pathExtension == "json" }
       .sorted { $0.lastPathComponent < $1.lastPathComponent }
-    return try replyFiles.map { try JSONDecoder().decode(TransferReply.self, from: Data(contentsOf: $0)) }
+      .compactMap { file in
+        let data = try Data(contentsOf: file)
+        do {
+          return try JSONDecoder().decode(TransferReply.self, from: data)
+        } catch {
+          Logger(subsystem: "com.maisaan.spentry", category: "TransferReplies")
+            .error("Skipped unreadable \(file.lastPathComponent, privacy: .public): \(error, privacy: .public)")
+          return nil
+        }
+      }
   }
 
   static func remove(id: String) throws {
-    for directory in try directories() {
-      let file = directory.appendingPathComponent(id).appendingPathExtension("json")
-      if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
-    }
+    let file = try fileURL(for: id)
+    guard FileManager.default.fileExists(atPath: file.path) else { return }
+    try FileManager.default.removeItem(at: file)
   }
 
-  private static func directories() throws -> [URL] {
-    let legacy = try legacyDirectory()
-    return FileManager.default.fileExists(atPath: legacy.path) ? [try sharedDirectory(), legacy] : [try sharedDirectory()]
+  private static func fileURL(for id: String) throws -> URL {
+    try directory().appendingPathComponent(id).appendingPathExtension("json")
   }
 
-  private static func sharedDirectory() throws -> URL {
+  private static func directory() throws -> URL {
     guard let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) else {
       throw CocoaError(.fileNoSuchFile)
     }
@@ -54,12 +63,5 @@ enum TransferReplyStore {
     values.isExcludedFromBackup = true
     try replies.setResourceValues(values)
     return replies
-  }
-
-  // Replies saved before they moved to the App Group; still read so none are lost.
-  private static func legacyDirectory() throws -> URL {
-    try FileManager.default
-      .url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-      .appendingPathComponent("TransferReplies", isDirectory: true)
   }
 }

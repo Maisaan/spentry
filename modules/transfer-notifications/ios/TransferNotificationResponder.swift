@@ -24,11 +24,24 @@ final class TransferNotificationResponder: NSObject, UNUserNotificationCenterDel
     switch response.actionIdentifier {
     case PossibleTransferNotifications.logActionIdentifier:
       guard let reply = (response as? UNTextInputNotificationResponse)?.userText else { return }
-      try? TransferReplyStore.append(TransferReply(smsMessage: smsMessage, action: .log, text: reply))
+      save(TransferReply(smsMessage: smsMessage, action: .log, text: reply))
     case PossibleTransferNotifications.dismissActionIdentifier:
-      try? TransferReplyStore.append(TransferReply(smsMessage: smsMessage, action: .dismiss, text: nil))
+      save(TransferReply(smsMessage: smsMessage, action: .dismiss, text: nil))
     default:
       break
+    }
+  }
+
+  private func save(_ reply: TransferReply) {
+    do {
+      try TransferReplyStore.append(reply)
+    } catch {
+      let content = UNMutableNotificationContent()
+      content.title = "Couldn’t save your reply"
+      content.body = "Open Spentry to log it from Review."
+      UNUserNotificationCenter.current().add(
+        UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+      )
     }
   }
 }
