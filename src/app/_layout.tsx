@@ -46,9 +46,9 @@ export default function RootLayout() {
                   }}
                 />
                 <Stack.Screen name="category/[id]" options={{ headerLargeTitleEnabled: true }} />
-                <Stack.Screen name="loans" options={{ title: 'Loans', headerLargeTitleEnabled: true }} />
+                <Stack.Screen name="lending" options={{ title: 'Lending', headerLargeTitleEnabled: true }} />
                 <Stack.Screen
-                  name="add-return"
+                  name="add-repayment"
                   options={{
                     presentation: 'formSheet',
                     sheetAllowedDetents: 'fitToContents',

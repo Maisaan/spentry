@@ -14,11 +14,11 @@ import type { TransferDetails } from '@/transactions/transfer-reply';
 import { writeTransaction, type Database, type SqlParam } from './database';
 
 /** Money lent out of a transaction, and how much of it has come back so far. */
-export type Loan = { returnedMinor: number; owedMinor: number; lastReturnedAt: string | null };
+export type Lending = { repaidMinor: number; owedMinor: number; lastRepaidAt: string | null };
 type SharedFields = Pick<CardTransaction, 'occurredAt' | 'currency' | 'amountMinor' | 'merchant'> & {
   id: number;
   category: CategoryId;
-  loan: Loan | null;
+  lending: Lending | null;
   /** A transfer between your own accounts, which isn't spending. */
   isSelfTransfer: boolean;
   hasSms: boolean;
@@ -48,7 +48,7 @@ export type SmsToReview = UnrecognizedSms & {
   nearbyCardPurchase: StoredCardTransaction | null;
 };
 export type PastedSmsOutcome = 'logged' | 'already-logged' | 'unrecognized';
-type TransactionFilter = { month?: Month; source?: Source; search?: string; onlyLoans?: boolean };
+type TransactionFilter = { month?: Month; source?: Source; search?: string; onlyLending?: boolean };
 export type TransactionsOverview = {
   transactions: StoredTransaction[];
   sources: Source[];
@@ -57,9 +57,9 @@ export type TransactionsOverview = {
   possibleTransferCount: number;
   missedPurchaseCount: number;
   unreadableSmsCount: number;
-  owedLoans: OwedLoans;
+  owedLending: OwedLending;
 };
-export type OwedLoans = { count: number; owedTotals: CurrencyTotal[] };
+export type OwedLending = { count: number; owedTotals: CurrencyTotal[] };
 
 type SmsParser = (body: string) => CardTransaction | null;
 
@@ -312,11 +312,11 @@ export async function logSlipTransfer(
       ...sameTransferParams({ ...entry, occurredAt: slipOccurredAt, references }),
     );
     if (texted) {
-      // A loan you marked outranks the slip's guess that the money went to your own account.
+      // A lending you marked outranks the slip's guess that the money went to your own account.
       await db.runAsync(
         `UPDATE transactions
          SET merchant = ?, category = COALESCE(?, category), slip_text = ?,
-             is_self_transfer = (? AND NOT EXISTS (SELECT 1 FROM loans WHERE transaction_id = transactions.id))
+             is_self_transfer = (? AND NOT EXISTS (SELECT 1 FROM lendings WHERE transaction_id = transactions.id))
          WHERE id = ?`,
         entry.merchant,
         entry.category,
@@ -346,12 +346,12 @@ export async function logSlipTransfer(
   });
 }
 
-/** Only a transfer can be a self transfer, and then it can't be a loan. */
+/** Only a transfer can be a self transfer, and then it can't be a lending. */
 export async function setSelfTransfer(db: Database, transactionId: number, isSelfTransfer: boolean): Promise<void> {
   await writeTransaction(db, async () => {
     const row = await findTransactionKind(db, transactionId);
     if (row.kind !== 'transfer') throw new Error('Only transfers can be self transfers.');
-    if (isSelfTransfer) await db.runAsync('DELETE FROM loans WHERE transaction_id = ?', transactionId);
+    if (isSelfTransfer) await db.runAsync('DELETE FROM lendings WHERE transaction_id = ?', transactionId);
     await db.runAsync('UPDATE transactions SET is_self_transfer = ? WHERE id = ?', isSelfTransfer ? 1 : 0, transactionId);
   });
 }
@@ -508,7 +508,7 @@ export async function loadTransactionsOverview(
     listUnrecognizedSms(db),
     db.getAllAsync<CurrencyTotal & { count: number }>(
       `SELECT t.currency, COUNT(*) AS count, SUM(${OWED}) AS amountMinor
-       FROM transactions t ${LOAN_JOINS} WHERE l.transaction_id IS NOT NULL AND ${OWED} > 0
+       FROM transactions t ${LENDING_JOINS} WHERE l.transaction_id IS NOT NULL AND ${OWED} > 0
        GROUP BY t.currency`,
     ),
   ]);
@@ -522,7 +522,7 @@ export async function loadTransactionsOverview(
     possibleTransferCount,
     missedPurchaseCount,
     unreadableSmsCount: unrecognized.length - possibleTransferCount - missedPurchaseCount,
-    owedLoans: {
+    owedLending: {
       count: owedByCurrency.reduce((sum, row) => sum + row.count, 0),
       owedTotals: owedByCurrency.map(({ currency, amountMinor }) => ({ currency, amountMinor })),
     },
@@ -590,28 +590,28 @@ async function findCardPurchaseWhileValid(
 
 const SOURCE = `COALESCE(t.bank, 'Cash')`;
 
-const LOAN_JOINS = `LEFT JOIN loans l ON l.transaction_id = t.id
+const LENDING_JOINS = `LEFT JOIN lendings l ON l.transaction_id = t.id
   LEFT JOIN (
-    SELECT loan_id, SUM(amount_minor) AS returned_minor, MAX(returned_at) AS last_returned_at
-    FROM loan_returns GROUP BY loan_id
+    SELECT lending_id, SUM(amount_minor) AS repaid_minor, MAX(repaid_at) AS last_repaid_at
+    FROM lending_repayments GROUP BY lending_id
   ) r
-    ON r.loan_id = t.id`;
+    ON r.lending_id = t.id`;
 
-const OWED = 't.amount_minor - COALESCE(r.returned_minor, 0)';
+const OWED = 't.amount_minor - COALESCE(r.repaid_minor, 0)';
 
 const TRANSACTIONS_WITH_NAMES = `transactions t
   LEFT JOIN merchant_profiles p ON t.kind = 'card' AND p.merchant_in_sms = t.merchant
-  ${LOAN_JOINS}`;
+  ${LENDING_JOINS}`;
 
 const TRANSACTION_COLUMNS = `t.id, t.kind, t.bank, t.card_last4, t.occurred_at, t.currency, t.amount_minor,
   COALESCE(p.display_name, t.merchant) AS merchant, t.merchant AS merchant_in_sms,
   t.merchant_country, t.reference_no, t.approval_code, COALESCE(t.category, p.category) AS category,
-  t.is_self_transfer, t.sms_id IS NOT NULL AS has_sms, l.transaction_id IS NOT NULL AS is_loan, COALESCE(r.returned_minor, 0) AS loan_returned_minor,
-  r.last_returned_at AS loan_last_returned_at`;
+  t.is_self_transfer, t.sms_id IS NOT NULL AS has_sms, l.transaction_id IS NOT NULL AS is_lent, COALESCE(r.repaid_minor, 0) AS lending_repaid_minor,
+  r.last_repaid_at AS lending_last_repaid_at`;
 
 export async function listTransactions(
   db: Database,
-  { month, source, search, onlyLoans }: TransactionFilter = {},
+  { month, source, search, onlyLending }: TransactionFilter = {},
 ): Promise<StoredTransaction[]> {
   const conditions: string[] = [];
   const params: SqlParam[] = [];
@@ -630,7 +630,7 @@ export async function listTransactions(
     conditions.push("(t.merchant LIKE ? ESCAPE '\\' OR p.display_name LIKE ? ESCAPE '\\')");
     params.push(pattern, pattern);
   }
-  if (onlyLoans) conditions.push('l.transaction_id IS NOT NULL');
+  if (onlyLending) conditions.push('l.transaction_id IS NOT NULL');
 
   const rows = await db.getAllAsync<TransactionRow>(
     `SELECT ${TRANSACTION_COLUMNS}
@@ -723,9 +723,9 @@ type TransactionRow = {
   category: string | null;
   is_self_transfer: number;
   has_sms: number;
-  is_loan: number;
-  loan_returned_minor: number;
-  loan_last_returned_at: string | null;
+  is_lent: number;
+  lending_repaid_minor: number;
+  lending_last_repaid_at: string | null;
 };
 
 function toStoredTransaction(row: TransactionRow): StoredTransaction {
@@ -737,11 +737,11 @@ function toStoredTransaction(row: TransactionRow): StoredTransaction {
     merchant: row.merchant,
     isSelfTransfer: Boolean(row.is_self_transfer),
     hasSms: Boolean(row.has_sms),
-    loan: row.is_loan
+    lending: row.is_lent
       ? {
-          returnedMinor: row.loan_returned_minor,
-          owedMinor: Math.max(0, row.amount_minor - row.loan_returned_minor),
-          lastReturnedAt: row.loan_last_returned_at,
+          repaidMinor: row.lending_repaid_minor,
+          owedMinor: Math.max(0, row.amount_minor - row.lending_repaid_minor),
+          lastRepaidAt: row.lending_last_repaid_at,
         }
       : null,
   };

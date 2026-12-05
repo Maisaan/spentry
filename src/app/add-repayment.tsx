@@ -7,42 +7,42 @@ import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import { GlassButton } from '@/components/glass-button';
 import { colors } from '@/constants/colors';
 import type { Database } from '@/db/database';
-import { addLoanReturn } from '@/db/loan-store';
-import { getTransactionDetail, type Loan, type TransactionDetail } from '@/db/sms-store';
+import { addRepayment } from '@/db/lending-store';
+import { getTransactionDetail, type Lending, type TransactionDetail } from '@/db/sms-store';
 import { useDatabaseQuery } from '@/db/use-database-query';
 import { describeError } from '@/describe-error';
 import { formatAmount, formatMoney } from '@/transactions/money';
 import { parseAmount } from '@/transactions/transfer-reply';
 
-export default function AddReturnScreen() {
-  const { loanId } = useLocalSearchParams<'/add-return'>();
-  const loadLoan = useCallback((db: Database) => getTransactionDetail(db, Number(loanId)), [loanId]);
-  const loan = useDatabaseQuery(loadLoan);
+export default function AddRepaymentScreen() {
+  const { lendingId } = useLocalSearchParams<'/add-repayment'>();
+  const loadLending = useCallback((db: Database) => getTransactionDetail(db, Number(lendingId)), [lendingId]);
+  const lending = useDatabaseQuery(loadLending);
 
-  if (loan.status === 'loading') return null;
-  if (loan.status === 'error') return <Text style={styles.message}>{loan.message}</Text>;
-  if (!loan.data?.loan) return <Text style={styles.message}>This is no longer a loan.</Text>;
-  return <ReturnForm transaction={loan.data} loan={loan.data.loan} />;
+  if (lending.status === 'loading') return null;
+  if (lending.status === 'error') return <Text style={styles.message}>{lending.message}</Text>;
+  if (!lending.data?.lending) return <Text style={styles.message}>This is no longer marked as lent.</Text>;
+  return <RepaymentForm transaction={lending.data} lending={lending.data.lending} />;
 }
 
-function ReturnForm({ transaction, loan }: { transaction: TransactionDetail; loan: Loan }) {
+function RepaymentForm({ transaction, lending }: { transaction: TransactionDetail; lending: Lending }) {
   const db = useSQLiteContext();
-  const [amountText, setAmountText] = useState(() => formatAmount(loan.owedMinor));
-  const [returnedAt, setReturnedAt] = useState(() => new Date());
+  const [amountText, setAmountText] = useState(() => formatAmount(lending.owedMinor));
+  const [repaidAt, setRepaidAt] = useState(() => new Date());
   const amount = parseAmount(amountText, transaction.currency);
-  const isTooMuch = amount !== null && amount.amountMinor > loan.owedMinor;
+  const isTooMuch = amount !== null && amount.amountMinor > lending.owedMinor;
   const [isSaving, startSaving] = useTransition();
   const canSave = amount !== null && !isTooMuch && !isSaving;
-  const owed = formatMoney({ currency: transaction.currency, amountMinor: loan.owedMinor });
+  const owed = formatMoney({ currency: transaction.currency, amountMinor: lending.owedMinor });
 
   const save = () => {
     if (!canSave) return;
     startSaving(async () => {
       try {
-        await addLoanReturn(db, transaction.id, { amountMinor: amount.amountMinor, returnedAt });
+        await addRepayment(db, transaction.id, { amountMinor: amount.amountMinor, repaidAt });
         router.back();
       } catch (error) {
-        Alert.alert('Couldn’t add the return', describeError(error));
+        Alert.alert('Couldn’t add the repayment', describeError(error));
       }
     });
   };
@@ -51,7 +51,7 @@ function ReturnForm({ transaction, loan }: { transaction: TransactionDetail; loa
     <View style={styles.sheet}>
       <View style={styles.topBar}>
         <GlassButton label="Cancel" onPress={() => router.back()} />
-        <Text style={styles.title}>Return</Text>
+        <Text style={styles.title}>Repayment</Text>
         <GlassButton label="Add" onPress={save} isDisabled={!canSave} prominent />
       </View>
 
@@ -79,16 +79,16 @@ function ReturnForm({ transaction, loan }: { transaction: TransactionDetail; loa
           <Text style={styles.label}>When</Text>
           <Host style={styles.datePicker} alignment="trailing">
             <DatePicker
-              selection={returnedAt}
+              selection={repaidAt}
               displayedComponents={['date', 'hourAndMinute']}
               range={{ start: new Date(transaction.occurredAt), end: new Date() }}
-              onDateChange={setReturnedAt}
+              onDateChange={setRepaidAt}
             />
           </Host>
         </View>
       </View>
       <Text style={[styles.footnote, isTooMuch && styles.error]}>
-        {owed} still owed. A return can’t be more than that.
+        {owed} still owed. A repayment can’t be more than that.
       </Text>
     </View>
   );

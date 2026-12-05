@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest';
 
 import { homeCurrencyTotalsByGroup, spendingOf } from './spending';
 
-const owing = (owedMinor: number, returnedMinor: number) => ({ owedMinor, returnedMinor, lastReturnedAt: null });
+const owing = (owedMinor: number, repaidMinor: number) => ({ owedMinor, repaidMinor, lastRepaidAt: null });
 
 describe('spendingOf', () => {
   it('counts purchases and transfers in every currency', () => {
     expect(
       spendingOf([
-        { category: 'food', currency: 'MVR', amountMinor: 500, loan: null, isSelfTransfer: false },
-        { category: 'transfers', currency: 'MVR', amountMinor: 700000, loan: null, isSelfTransfer: false },
-        { category: 'subscriptions', currency: 'USD', amountMinor: 1799, loan: null, isSelfTransfer: false },
+        { category: 'food', currency: 'MVR', amountMinor: 500, lending: null, isSelfTransfer: false },
+        { category: 'transfers', currency: 'MVR', amountMinor: 700000, lending: null, isSelfTransfer: false },
+        { category: 'subscriptions', currency: 'USD', amountMinor: 1799, lending: null, isSelfTransfer: false },
       ]),
     ).toEqual([
       { group: 'food', currency: 'MVR', amountMinor: 500 },
@@ -22,26 +22,26 @@ describe('spendingOf', () => {
   it('leaves out transfers between your own accounts', () => {
     expect(
       spendingOf([
-        { category: 'transfers', currency: 'MVR', amountMinor: 700000, loan: null, isSelfTransfer: true },
-        { category: 'food', currency: 'MVR', amountMinor: 500, loan: null, isSelfTransfer: false },
+        { category: 'transfers', currency: 'MVR', amountMinor: 700000, lending: null, isSelfTransfer: true },
+        { category: 'food', currency: 'MVR', amountMinor: 500, lending: null, isSelfTransfer: false },
       ]),
     ).toEqual([{ group: 'food', currency: 'MVR', amountMinor: 500 }]);
   });
 
-  it('counts a loan for what is still owed, whatever its category', () => {
+  it('counts a lending for what is still owed, whatever its category', () => {
     expect(
       spendingOf([
-        { category: 'transfers', currency: 'MVR', amountMinor: 1000000, loan: owing(1000000, 0), isSelfTransfer: false },
-        { category: 'food', currency: 'MVR', amountMinor: 20000, loan: owing(6000, 14000), isSelfTransfer: false },
+        { category: 'transfers', currency: 'MVR', amountMinor: 1000000, lending: owing(1000000, 0), isSelfTransfer: false },
+        { category: 'food', currency: 'MVR', amountMinor: 20000, lending: owing(6000, 14000), isSelfTransfer: false },
       ]),
     ).toEqual([
-      { group: 'loans', currency: 'MVR', amountMinor: 1000000 },
-      { group: 'loans', currency: 'MVR', amountMinor: 6000 },
+      { group: 'lending', currency: 'MVR', amountMinor: 1000000 },
+      { group: 'lending', currency: 'MVR', amountMinor: 6000 },
     ]);
   });
 
-  it('drops a loan once it is fully repaid', () => {
-    expect(spendingOf([{ category: 'transfers', currency: 'MVR', amountMinor: 1000000, loan: owing(0, 1000000), isSelfTransfer: false }])).toEqual(
+  it('drops a lending once it is fully repaid', () => {
+    expect(spendingOf([{ category: 'transfers', currency: 'MVR', amountMinor: 1000000, lending: owing(0, 1000000), isSelfTransfer: false }])).toEqual(
       [],
     );
   });
@@ -52,12 +52,12 @@ describe('homeCurrencyTotalsByGroup', () => {
     expect(
       homeCurrencyTotalsByGroup([
         { group: 'food', currency: 'MVR', amountMinor: 500 },
-        { group: 'loans', currency: 'MVR', amountMinor: 2000 },
+        { group: 'lending', currency: 'MVR', amountMinor: 2000 },
         { group: 'food', currency: 'MVR', amountMinor: 700 },
         { group: 'subscriptions', currency: 'USD', amountMinor: 1799 },
       ], new Map()),
     ).toEqual([
-      { group: 'loans', amountMinor: 2000 },
+      { group: 'lending', amountMinor: 2000 },
       { group: 'food', amountMinor: 1200 },
     ]);
   });

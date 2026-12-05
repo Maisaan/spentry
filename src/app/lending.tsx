@@ -10,21 +10,21 @@ import { dayTitle, maldivesToday } from '@/transactions/calendar';
 import { useConversionRates } from '@/settings/conversion-rates';
 import { formatAmount, HOME_CURRENCY, homeCurrencyTotal } from '@/transactions/money';
 
-const loadLoans = (db: Database) => listTransactions(db, { onlyLoans: true });
+const loadLending = (db: Database) => listTransactions(db, { onlyLending: true });
 
-export default function LoansScreen() {
-  const loans = useDatabaseQuery(loadLoans);
+export default function LendingScreen() {
+  const lendings = useDatabaseQuery(loadLending);
   const rates = useConversionRates();
 
-  if (loans.status === 'loading') return null;
-  if (loans.status === 'error') {
-    return <Text style={[styles.message, styles.error]}>Couldn&apos;t load loans: {loans.message}</Text>;
+  if (lendings.status === 'loading') return null;
+  if (lendings.status === 'error') {
+    return <Text style={[styles.message, styles.error]}>Couldn&apos;t load lending: {lendings.message}</Text>;
   }
 
-  const owed = loans.data.filter((t) => t.loan && t.loan.owedMinor > 0);
-  const repaid = loans.data.filter((t) => t.loan?.owedMinor === 0);
+  const owed = lendings.data.filter((t) => t.lending && t.lending.owedMinor > 0);
+  const repaid = lendings.data.filter((t) => t.lending?.owedMinor === 0);
   const homeOwed = homeCurrencyTotal(
-    owed.map(({ currency, loan }) => ({ currency, amountMinor: loan?.owedMinor ?? 0 })),
+    owed.map(({ currency, lending }) => ({ currency, amountMinor: lending?.owedMinor ?? 0 })),
     rates,
   );
   const today = maldivesToday(new Date());
@@ -37,7 +37,7 @@ export default function LoansScreen() {
     <SectionList
       sections={sections}
       keyExtractor={(transaction) => String(transaction.id)}
-      renderItem={({ item }) => <TransactionRow transaction={item} detail={loanProgress(item, today)} />}
+      renderItem={({ item }) => <TransactionRow transaction={item} detail={lendingProgress(item, today)} />}
       renderSectionHeader={({ section }) => <Text style={styles.sectionTitle}>{section.title}</Text>}
       ItemSeparatorComponent={RowSeparator}
       stickySectionHeadersEnabled={false}
@@ -49,25 +49,25 @@ export default function LoansScreen() {
             <Text style={styles.currency}>{HOME_CURRENCY} </Text>
             {formatAmount(homeOwed)}
           </Text>
-          <Text style={styles.detail}>owed to you</Text>
+          <Text style={styles.detail}>owed back</Text>
         </View>
       }
       ListEmptyComponent={
-        <Text style={styles.message}>No loans yet. Open a transaction and turn on Loan to track it here.</Text>
+        <Text style={styles.message}>Nothing lent yet. Open a transaction and turn on Lent to track it here.</Text>
       }
     />
   );
 }
 
-function loanProgress(transaction: StoredTransaction, today: string): string {
+function lendingProgress(transaction: StoredTransaction, today: string): string {
   const lentOn = dayTitle(transaction.occurredAt.slice(0, 10), today);
-  const { loan } = transaction;
-  if (!loan || loan.returnedMinor === 0) return `${lentOn} · nothing back yet`;
-  if (loan.owedMinor === 0 && loan.lastReturnedAt) {
-    const repaidOn = dayTitle(loan.lastReturnedAt.slice(0, 10), today);
+  const { lending } = transaction;
+  if (!lending || lending.repaidMinor === 0) return `${lentOn} · nothing back yet`;
+  if (lending.owedMinor === 0 && lending.lastRepaidAt) {
+    const repaidOn = dayTitle(lending.lastRepaidAt.slice(0, 10), today);
     return `${lentOn} · repaid ${repaidOn === 'Today' || repaidOn === 'Yesterday' ? repaidOn.toLowerCase() : repaidOn}`;
   }
-  return `${lentOn} · ${formatAmount(loan.returnedMinor)} of ${formatAmount(transaction.amountMinor)} back`;
+  return `${lentOn} · ${formatAmount(lending.repaidMinor)} of ${formatAmount(transaction.amountMinor)} back`;
 }
 
 const styles = StyleSheet.create({

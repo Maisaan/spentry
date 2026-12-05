@@ -215,6 +215,15 @@ export const MIGRATIONS = [
   `
   ALTER TABLE transactions ADD COLUMN is_self_transfer INTEGER NOT NULL DEFAULT 0 CHECK (is_self_transfer IN (0, 1));
   `,
+  // Money lent comes back as repayments. Renames keep every row and rewrite the foreign keys that point at them.
+  `
+  ALTER TABLE loans RENAME TO lendings;
+  ALTER TABLE loan_returns RENAME TO lending_repayments;
+  ALTER TABLE lending_repayments RENAME COLUMN loan_id TO lending_id;
+  ALTER TABLE lending_repayments RENAME COLUMN returned_at TO repaid_at;
+  DROP INDEX loan_returns_loan_id;
+  CREATE INDEX lending_repayments_lending_id ON lending_repayments (lending_id, repaid_at);
+  `,
 ];
 
 /** `beforeMigrating` runs once, before the first pending migration of a database that already has data. */

@@ -9,11 +9,11 @@ const transaction = (
   occurredAt: string,
   currency: string,
   amountMinor: number,
-  loan: StoredTransaction['loan'] = null,
+  lending: StoredTransaction['lending'] = null,
 ): StoredTransaction => ({
   id,
   kind: 'card',
-  loan,
+  lending,
   isSelfTransfer: false,
   hasSms: true,
   bank: 'BML',
@@ -41,8 +41,8 @@ describe('groupByDay', () => {
     ]);
   });
 
-  it('totals a loan for what is still owed', () => {
-    const partlyRepaid = { owedMinor: 400000, returnedMinor: 600000, lastReturnedAt: null };
+  it('totals a lending for what is still owed', () => {
+    const partlyRepaid = { owedMinor: 400000, repaidMinor: 600000, lastRepaidAt: null };
     const sections = groupByDay([
       transaction(2, '2026-12-01T12:00:00+05:00', 'MVR', 1000000, partlyRepaid),
       transaction(1, '2026-12-01T09:00:00+05:00', 'MVR', 5000),

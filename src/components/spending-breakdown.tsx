@@ -52,7 +52,7 @@ export function SpendingBreakdown({ spending, rates, convertedTotals, month, sou
   };
 
   const open = (group: SpendingGroupId) => {
-    if (group === 'loans') router.push('/loans');
+    if (group === 'lending') router.push('/lending');
     else router.push({ pathname: '/category/[id]', params: { id: group, month, source: source ?? '' } });
   };
 

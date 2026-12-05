@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MIGRATIONS, migrateDatabase, onWriteFinished, writeTransaction, type Database } from './database';
 import { createInMemoryDatabase } from './in-memory-database';
-import { addLoanReturn, listLoanReturns, markAsLoan } from './loan-store';
+import { listRepayments, markAsLent } from './lending-store';
 import {
   addCashTransaction,
   deleteTransaction,
@@ -328,7 +328,7 @@ describe('sms store', () => {
           amountMinor: 12000,
           merchant: 'Fish market',
           category: 'groceries',
-          loan: null,
+          lending: null,
           isSelfTransfer: false,
           hasSms: false,
         },
@@ -532,12 +532,12 @@ describe('sms store', () => {
       expect(await getTransactionDetail(db, purchase.id)).toMatchObject({ smsBody: CARD_PASSWORD_SMS });
     });
 
-    it('completes a purchase logged from its password when the purchase SMS comes late, keeping its loan', async () => {
+    it('completes a purchase logged from its password when the purchase SMS comes late, keeping its lending', async () => {
       await ingestSms(db, CARD_PASSWORD_SMS, PASSWORD_LOGGED_AT);
       const [missed] = await listUnrecognizedSms(db);
       await logMissedPurchase(db, missed.id);
       const [fromPassword] = await listTransactions(db);
-      await markAsLoan(db, fromPassword.id);
+      await markAsLent(db, fromPassword.id);
 
       await ingestSms(db, stelcoPurchase('10:33:34'), secondsLater(600));
 
@@ -548,7 +548,7 @@ describe('sms store', () => {
         occurredAt: '2026-12-02T10:33:34+05:00',
         cardLast4: '2207',
         approvalCode: 'a',
-        loan: { owedMinor: 131246 },
+        lending: { owedMinor: 131246 },
       });
       expect(await getTransactionDetail(db, purchase.id)).toMatchObject({ smsBody: stelcoPurchase('10:33:34') });
       expect(await listUnrecognizedSms(db)).toEqual([]);
@@ -774,15 +774,15 @@ describe('sms store', () => {
       expect(transfer).toMatchObject({ merchant: 'Hussain Ali' });
     });
 
-    it('keeps a loan you marked when a slip says the transfer went to your own account', async () => {
+    it('keeps a lending you marked when a slip says the transfer went to your own account', async () => {
       await ingestSms(db, TRANSFER_SMS, SMS_AT);
       const [texted] = await listTransactions(db);
-      await markAsLoan(db, texted.id);
+      await markAsLent(db, texted.id);
 
       await logSlipTransfer(db, { ...SLIP, isSelfTransfer: true });
 
       expect(await listTransactions(db)).toMatchObject([
-        { merchant: 'Hussain Ali', isSelfTransfer: false, loan: { owedMinor: 100 } },
+        { merchant: 'Hussain Ali', isSelfTransfer: false, lending: { owedMinor: 100 } },
       ]);
     });
 
@@ -799,13 +799,13 @@ describe('sms store', () => {
       expect(transfer).toMatchObject({ id: texted.id, merchant: 'Hussain Ali', isNamed: true });
     });
 
-    it('makes a transfer a self transfer, dropping its loan, and back', async () => {
+    it('makes a transfer a self transfer, dropping its lending, and back', async () => {
       await ingestSms(db, TRANSFER_SMS, SMS_AT);
       const [transfer] = await listTransactions(db);
-      await markAsLoan(db, transfer.id);
+      await markAsLent(db, transfer.id);
 
       await setSelfTransfer(db, transfer.id, true);
-      expect(await listTransactions(db)).toMatchObject([{ isSelfTransfer: true, loan: null }]);
+      expect(await listTransactions(db)).toMatchObject([{ isSelfTransfer: true, lending: null }]);
 
       await setSelfTransfer(db, transfer.id, false);
       expect(await listTransactions(db)).toMatchObject([{ isSelfTransfer: false }]);
@@ -827,7 +827,7 @@ describe('sms store', () => {
     });
   });
 
-  it('keeps transactions, loans and returns when transfers can come from slips', async () => {
+  it('keeps transactions, lendings and repayments when transfers can come from slips', async () => {
     const v7 = createInMemoryDatabase();
     await v7.execAsync('PRAGMA foreign_keys = ON;');
     for (const migration of MIGRATIONS.slice(0, 7)) await v7.execAsync(migration);
@@ -836,15 +836,15 @@ describe('sms store', () => {
     await reparseUnrecognizedSms(v7);
     await addCashTransaction(v7, { merchant: 'Ali', currency: 'MVR', amountMinor: 5000, category: 'food', occurredAt: RECEIVED_AT });
     await v7.runAsync('INSERT INTO loans (transaction_id) VALUES (1)');
-    await addLoanReturn(v7, 1, { amountMinor: 1000, returnedAt: new Date('2026-11-23T09:00:00Z') });
+    await v7.runAsync("INSERT INTO loan_returns (loan_id, returned_at, amount_minor) VALUES (1, '2026-11-23T14:00:00+05:00', 1000)");
     const before = await transactionRows(v7);
 
     await migrateDatabase(v7);
 
     expect(await transactionRows(v7)).toEqual(before);
     expect(before).toHaveLength(2);
-    expect(await listTransactions(v7)).toMatchObject([{ isSelfTransfer: false }, { loan: { returnedMinor: 1000 } }]);
-    expect(await listLoanReturns(v7, 1)).toHaveLength(1);
+    expect(await listTransactions(v7)).toMatchObject([{ isSelfTransfer: false }, { lending: { repaidMinor: 1000 } }]);
+    expect(await listRepayments(v7, 1)).toHaveLength(1);
   });
 
   it('runs beforeMigrating once before pending migrations, only for a database that already has data', async () => {
@@ -899,14 +899,14 @@ describe('sms store', () => {
         referenceNo: 'x',
         approvalCode: 'y',
         category: 'other',
-        loan: null,
+        lending: null,
         isSelfTransfer: false,
         hasSms: true,
       },
     ]);
   });
 
-  it('keeps loans and their returns when card details become optional', async () => {
+  it('keeps lendings and their repayments when card details become optional', async () => {
     const v5 = createInMemoryDatabase();
     await v5.execAsync('PRAGMA foreign_keys = ON;');
     for (const migration of MIGRATIONS.slice(0, 5)) await v5.execAsync(migration);
@@ -918,7 +918,7 @@ describe('sms store', () => {
         (8, NULL, 'cash', NULL, NULL, '2026-11-22T10:00:00+05:00', 'MVR', 5000, 'Ali', NULL, NULL, NULL, 'other');
     `);
     await v5.runAsync('INSERT INTO loans (transaction_id) VALUES (7)');
-    await addLoanReturn(v5, 7, { amountMinor: 1000, returnedAt: new Date('2026-11-23T09:00:00Z') });
+    await v5.runAsync("INSERT INTO loan_returns (loan_id, returned_at, amount_minor) VALUES (7, '2026-11-23T14:00:00+05:00', 1000)");
     const before = await transactionRows(v5);
 
     await migrateDatabase(v5);
@@ -926,11 +926,11 @@ describe('sms store', () => {
     expect(await transactionRows(v5)).toEqual(before);
     expect((await listTransactions(v5)).find((t) => t.id === 7)).toMatchObject({
       category: 'food',
-      loan: { returnedMinor: 1000 },
+      lending: { repaidMinor: 1000 },
     });
-    expect(await listLoanReturns(v5, 7)).toHaveLength(1);
+    expect(await listRepayments(v5, 7)).toHaveLength(1);
     await deleteTransaction(v5, 7);
-    expect(await v5.getFirstAsync('SELECT COUNT(*) AS n FROM loan_returns')).toEqual({ n: 0 });
+    expect(await v5.getFirstAsync('SELECT COUNT(*) AS n FROM lending_repayments')).toEqual({ n: 0 });
   });
 
   it('keeps every SMS and marks none as pasted when the pasted flag is added', async () => {
@@ -946,9 +946,52 @@ describe('sms store', () => {
     await migrateDatabase(v6);
 
     expect(await transactionRows(v6)).toEqual(before);
-    expect(await listTransactions(v6)).toMatchObject([{ merchant: 'STOCKMAN', loan: { owedMinor: 30000 } }]);
+    expect(await listTransactions(v6)).toMatchObject([{ merchant: 'STOCKMAN', lending: { owedMinor: 30000 } }]);
     expect(await v6.getAllAsync('SELECT id, body, received_at, was_pasted FROM sms_messages')).toEqual([
       { id: 1, body: BML_SMS, received_at: RECEIVED_AT.toISOString(), was_pasted: 0 },
+    ]);
+  });
+
+  it('renames loans to lendings and keeps every lending, repayment and cascade', async () => {
+    const v9 = createInMemoryDatabase();
+    await v9.execAsync('PRAGMA foreign_keys = ON;');
+    for (const migration of MIGRATIONS.slice(0, 9)) await v9.execAsync(migration);
+    await v9.execAsync('PRAGMA user_version = 9;');
+    await v9.runAsync('INSERT INTO sms_messages VALUES (1, ?, ?, 0)', BML_SMS, RECEIVED_AT.toISOString());
+    await reparseUnrecognizedSms(v9);
+    await addCashTransaction(v9, { merchant: 'Ali', currency: 'MVR', amountMinor: 5000, category: 'food', occurredAt: RECEIVED_AT });
+    await addCashTransaction(v9, { merchant: 'Sam', currency: 'USD', amountMinor: 2000, category: 'other', occurredAt: RECEIVED_AT });
+    await v9.execAsync(`
+      INSERT INTO loans (transaction_id) VALUES (1), (2), (3);
+      INSERT INTO loan_returns (id, loan_id, returned_at, amount_minor) VALUES
+        (1, 1, '2026-11-23T14:00:00+05:00', 1000),
+        (2, 1, '2026-11-24T14:00:00+05:00', 2000),
+        (3, 3, '2026-11-25T14:00:00+05:00', 2000);
+    `);
+    const transactionsBefore = await transactionRows(v9);
+    const lendingsBefore = await v9.getAllAsync('SELECT transaction_id FROM loans ORDER BY transaction_id');
+    const repaymentsBefore = await v9.getAllAsync(
+      'SELECT id, loan_id AS lending_id, returned_at AS repaid_at, amount_minor FROM loan_returns ORDER BY id',
+    );
+
+    await migrateDatabase(v9);
+
+    expect(await v9.getFirstAsync('PRAGMA user_version')).toEqual({ user_version: MIGRATIONS.length });
+    expect(await transactionRows(v9)).toEqual(transactionsBefore);
+    expect(await v9.getAllAsync('SELECT transaction_id FROM lendings ORDER BY transaction_id')).toEqual(lendingsBefore);
+    expect(
+      await v9.getAllAsync('SELECT id, lending_id, repaid_at, amount_minor FROM lending_repayments ORDER BY id'),
+    ).toEqual(repaymentsBefore);
+    expect(await v9.getAllAsync("SELECT name FROM sqlite_master WHERE name LIKE '%loan%'")).toEqual([]);
+    expect(await v9.getAllAsync('PRAGMA foreign_key_check')).toEqual([]);
+    expect(await listRepayments(v9, 1)).toHaveLength(2);
+    expect((await listTransactions(v9)).find((t) => t.id === 3)).toMatchObject({ lending: { repaidMinor: 2000, owedMinor: 0 } });
+
+    await deleteTransaction(v9, 1);
+    expect(await v9.getAllAsync('SELECT lending_id FROM lending_repayments')).toEqual([{ lending_id: 3 }]);
+    expect(await v9.getAllAsync('SELECT transaction_id FROM lendings ORDER BY transaction_id')).toEqual([
+      { transaction_id: 2 },
+      { transaction_id: 3 },
     ]);
   });
 

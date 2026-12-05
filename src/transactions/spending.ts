@@ -4,28 +4,28 @@ import type { StoredTransaction } from '@/db/sms-store';
 import { categoryById, type CategoryId } from './categories';
 import { toHomeCurrency, type ConversionRates } from './money';
 
-const LOANS = {
-  id: 'loans',
-  label: 'Loans',
+const LENDING = {
+  id: 'lending',
+  label: 'Lending',
   icon: 'moneySend',
   color: { light: '#008772', dark: '#00a38c' },
 } as const satisfies { id: string; label: string; icon: IconsaxIconName; color: { light: string; dark: string } };
 
-export type SpendingGroupId = CategoryId | typeof LOANS.id;
+export type SpendingGroupId = CategoryId | typeof LENDING.id;
 
 export function spendingGroupById(id: SpendingGroupId) {
-  return id === LOANS.id ? LOANS : categoryById(id);
+  return id === LENDING.id ? LENDING : categoryById(id);
 }
 
 export type Spending = { group: SpendingGroupId; currency: string; amountMinor: number };
 
-// A loan counts for what is still owed, so a repayment reverses it in the month it was lent.
+// A lending counts for what is still owed, so a repayment reverses it in the month it was lent.
 export function spendingOf(
-  transactions: Pick<StoredTransaction, 'category' | 'currency' | 'amountMinor' | 'loan' | 'isSelfTransfer'>[],
+  transactions: Pick<StoredTransaction, 'category' | 'currency' | 'amountMinor' | 'lending' | 'isSelfTransfer'>[],
 ): Spending[] {
-  return transactions.flatMap(({ category, currency, amountMinor, loan, isSelfTransfer }): Spending[] => {
+  return transactions.flatMap(({ category, currency, amountMinor, lending, isSelfTransfer }): Spending[] => {
     if (isSelfTransfer) return [];
-    if (loan) return loan.owedMinor > 0 ? [{ group: LOANS.id, currency, amountMinor: loan.owedMinor }] : [];
+    if (lending) return lending.owedMinor > 0 ? [{ group: LENDING.id, currency, amountMinor: lending.owedMinor }] : [];
     return [{ group: category, currency, amountMinor }];
   });
 }

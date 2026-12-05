@@ -10,14 +10,14 @@ export function confirmDeleteTransaction(
   { onDeleted, onCancel }: { onDeleted?: () => void; onCancel?: () => void } = {},
 ) {
   const noun = transaction.kind === 'transfer' ? 'transfer' : 'purchase';
-  const hasReturns = Boolean(transaction.loan?.returnedMinor);
+  const hasRepayments = Boolean(transaction.lending?.repaidMinor);
   const alsoDeleted =
-    transaction.hasSms && hasReturns
-      ? 'Its SMS and returns are'
+    transaction.hasSms && hasRepayments
+      ? 'Its SMS and repayments are'
       : transaction.hasSms
         ? 'Its SMS is'
-        : hasReturns
-          ? 'Its returns are'
+        : hasRepayments
+          ? 'Its repayments are'
           : null;
   const consequence = `${alsoDeleted ? `${alsoDeleted} deleted too. ` : ''}This can’t be undone.`;
   Alert.alert(`Delete this ${noun}?`, consequence, [

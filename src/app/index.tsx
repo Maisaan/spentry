@@ -11,7 +11,7 @@ import { SpendingBreakdown } from '@/components/spending-breakdown';
 import { TransactionRow } from '@/components/transaction-row';
 import { colors, iconHex } from '@/constants/colors';
 import type { Database } from '@/db/database';
-import { loadTransactionsOverview, type OwedLoans, type Source, type TransactionsOverview } from '@/db/sms-store';
+import { loadTransactionsOverview, type OwedLending, type Source, type TransactionsOverview } from '@/db/sms-store';
 import { useDatabaseQuery } from '@/db/use-database-query';
 import { pasteBankRecord } from '@/paste/paste-bank-record';
 import { useConversionRates } from '@/settings/conversion-rates';
@@ -47,8 +47,8 @@ export default function TransactionsScreen() {
       <Stack.Title large>{monthTitle(shownMonth, today)}</Stack.Title>
       <Stack.Toolbar placement="left">
         <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel="More">
-          <Stack.Toolbar.MenuAction icon="banknote" onPress={() => router.push('/loans')}>
-            Loans
+          <Stack.Toolbar.MenuAction icon="banknote" onPress={() => router.push('/lending')}>
+            Lending
           </Stack.Toolbar.MenuAction>
           <Stack.Toolbar.MenuAction icon="message.badge" onPress={() => router.push('/setup')}>
             Set up SMS logging
@@ -113,7 +113,7 @@ function TransactionList({ loaded, today, onSourceChange }: TransactionListProps
   const { month, source, search, overview } = loaded;
   const monthName = monthTitle(month, today);
   const inboxProblem = useBankSmsInboxProblem();
-  const { transactions, sources, possibleTransferCount, missedPurchaseCount, unreadableSmsCount, owedLoans } = overview;
+  const { transactions, sources, possibleTransferCount, missedPurchaseCount, unreadableSmsCount, owedLending } = overview;
 
   return (
     <SectionList
@@ -130,7 +130,7 @@ function TransactionList({ loaded, today, onSourceChange }: TransactionListProps
           {inboxProblem && <Text style={[styles.notice, styles.error]}>{inboxProblem}</Text>}
           {search === undefined && <MonthSummary overview={overview} month={month} source={source} />}
           {sources.length > 1 && <SourceFilter sources={sources} selected={source} onChange={onSourceChange} />}
-          {owedLoans.count > 0 && <OwedLoansBanner owedLoans={owedLoans} />}
+          {owedLending.count > 0 && <OwedLendingBanner owedLending={owedLending} />}
           {possibleTransferCount + missedPurchaseCount + unreadableSmsCount > 0 && (
             <ReviewBanner
               possibleTransferCount={possibleTransferCount}
@@ -225,18 +225,17 @@ function ReviewBanner({
   );
 }
 
-function OwedLoansBanner({ owedLoans }: { owedLoans: OwedLoans }) {
+function OwedLendingBanner({ owedLending }: { owedLending: OwedLending }) {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const rates = useConversionRates();
-  const loans = owedLoans.count === 1 ? '1 loan' : `${owedLoans.count} loans`;
-
+  
   return (
-    <View style={[styles.banner, styles.loansBanner]}>
+    <View style={[styles.banner, styles.lendingBanner]}>
       <IconsaxIcon name="moneyReceive" size={20} color={iconHex.repaid[scheme]} />
-      <Text style={[styles.bannerText, styles.loansBannerText]} numberOfLines={1}>
-        {loans} · {formatAmount(homeCurrencyTotal(owedLoans.owedTotals, rates))} owed to you
+      <Text style={[styles.bannerText, styles.lendingBannerText]} numberOfLines={1}>
+        {owedLending.count} lent · {formatAmount(homeCurrencyTotal(owedLending.owedTotals, rates))} owed back
       </Text>
-      <GlassButton label="Loans" onPress={() => router.push('/loans')} size="small" />
+      <GlassButton label="Lending" onPress={() => router.push('/lending')} size="small" />
     </View>
   );
 }
@@ -293,6 +292,6 @@ const styles = StyleSheet.create({
   bannerText: { flex: 1, fontSize: 15, fontWeight: '500' },
   reviewBanner: { backgroundColor: colors.warningSurface },
   reviewBannerText: { color: colors.warningOnSurface },
-  loansBanner: { backgroundColor: colors.successSurface },
-  loansBannerText: { color: colors.successOnSurface },
+  lendingBanner: { backgroundColor: colors.successSurface },
+  lendingBannerText: { color: colors.successOnSurface },
 });

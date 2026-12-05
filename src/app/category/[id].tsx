@@ -63,7 +63,7 @@ function CategoryTransactions({
   const today = maldivesToday(new Date());
   const rates = useConversionRates();
   const inCategory = monthTransactions.filter(
-    (transaction) => transaction.category === category && !transaction.loan && !transaction.isSelfTransfer,
+    (transaction) => transaction.category === category && !transaction.lending && !transaction.isSelfTransfer,
   );
   const sources = [...new Set(inCategory.map(sourceOf))].sort(cashLast);
   const source = sources.find((candidate) => candidate === sourceName);

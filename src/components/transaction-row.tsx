@@ -13,11 +13,11 @@ import { confirmDeleteTransaction } from './confirm-delete-transaction';
 /** `detail` replaces the usual source and time line. */
 export function TransactionRow({ transaction, detail }: { transaction: StoredTransaction; detail?: string }) {
   const db = useSQLiteContext();
-  const { id, merchant, occurredAt, loan } = transaction;
+  const { id, merchant, occurredAt, lending } = transaction;
   const source = transaction.kind === 'transfer' ? `${transaction.bank} transfer` : sourceOf(transaction);
   const meta = detail ?? `${source} · ${occurredAt.slice(11, 16)}`;
-  const loanStatus = loan && (loan.owedMinor > 0 ? `${formatAmount(loan.owedMinor)} owed` : 'Repaid');
-  const status = transaction.isSelfTransfer ? 'Self transfer' : loanStatus;
+  const lendingStatus = lending && (lending.owedMinor > 0 ? `${formatAmount(lending.owedMinor)} owed` : 'Repaid');
+  const status = transaction.isSelfTransfer ? 'Self transfer' : lendingStatus;
 
   return (
     <ReanimatedSwipeable
@@ -51,7 +51,7 @@ export function TransactionRow({ transaction, detail }: { transaction: StoredTra
         <View style={styles.amountColumn}>
           <Text style={[styles.amount, transaction.isSelfTransfer && styles.notSpending]}>{formatMoney(transaction)}</Text>
           {transaction.isSelfTransfer && <Text style={styles.meta}>{status}</Text>}
-          {loan && <Text style={[styles.meta, loan.owedMinor > 0 ? styles.owed : styles.repaid]}>{loanStatus}</Text>}
+          {lending && <Text style={[styles.meta, lending.owedMinor > 0 ? styles.owed : styles.repaid]}>{lendingStatus}</Text>}
         </View>
       </Pressable>
     </ReanimatedSwipeable>

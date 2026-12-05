@@ -49,7 +49,7 @@ describe('drainTransferReplies', () => {
         merchant: 'Ali',
         isNamed: true,
         category: 'transfers',
-        loan: null,
+        lending: null,
         isSelfTransfer: false,
         hasSms: true,
       },
