@@ -532,6 +532,38 @@ describe('sms store', () => {
       expect(await getTransactionDetail(db, purchase.id)).toMatchObject({ smsBody: CARD_PASSWORD_SMS });
     });
 
+    it('completes a purchase logged from its password when the purchase SMS comes late, keeping its loan', async () => {
+      await ingestSms(db, CARD_PASSWORD_SMS, PASSWORD_LOGGED_AT);
+      const [missed] = await listUnrecognizedSms(db);
+      await logMissedPurchase(db, missed.id);
+      const [fromPassword] = await listTransactions(db);
+      await markAsLoan(db, fromPassword.id);
+
+      await ingestSms(db, stelcoPurchase('10:33:34'), secondsLater(600));
+
+      const [purchase, ...others] = await listTransactions(db);
+      expect(others).toEqual([]);
+      expect(purchase).toMatchObject({
+        id: fromPassword.id,
+        occurredAt: '2026-12-02T10:33:34+05:00',
+        cardLast4: '2207',
+        approvalCode: 'a',
+        loan: { owedMinor: 131246 },
+      });
+      expect(await getTransactionDetail(db, purchase.id)).toMatchObject({ smsBody: stelcoPurchase('10:33:34') });
+      expect(await listUnrecognizedSms(db)).toEqual([]);
+    });
+
+    it('logs a separate purchase of the same amount made after the password expired', async () => {
+      await ingestSms(db, CARD_PASSWORD_SMS, PASSWORD_LOGGED_AT);
+      const [missed] = await listUnrecognizedSms(db);
+      await logMissedPurchase(db, missed.id);
+
+      await ingestSms(db, stelcoPurchase('10:40:00'), secondsLater(600));
+
+      expect(await listTransactions(db)).toHaveLength(2);
+    });
+
     it('refuses to log a purchase from an SMS that is not a card payment password', async () => {
       await ingestSms(db, 'Your OTP is 123456', PASSWORD_LOGGED_AT);
       const [sms] = await listUnrecognizedSms(db);
@@ -598,8 +630,8 @@ describe('sms store', () => {
       category: 'transfers' as const,
       isSelfTransfer: false,
       occurredAt: new Date('2026-11-21T14:01:00Z'),
-      reference: 'TRF1',
       slipText: 'To: Aisha Rasheed',
+      slip: { occurredAt: '2026-11-21T19:01:00+05:00', references: ['TRF1'] },
     };
     const PASSWORD_SMS =
       'BML Internet Banking: Your One Time Password is 338447. It will expire after use or after 21/11/2026 19:02:00 MVT. Do not share your OTP.';
@@ -632,7 +664,11 @@ describe('sms store', () => {
     it('leaves a password SMS alone when the slip is from outside its two minutes', async () => {
       await ingestSms(db, PASSWORD_SMS, new Date('2026-11-21T14:00:10Z'));
 
-      await logSlipTransfer(db, { ...SLIP, occurredAt: new Date('2026-11-21T14:10:00Z') });
+      await logSlipTransfer(db, {
+        ...SLIP,
+        occurredAt: new Date('2026-11-21T14:10:00Z'),
+        slip: { occurredAt: '2026-11-21T19:10:00+05:00', references: ['TRF1'] },
+      });
 
       expect(await listUnrecognizedSms(db)).toHaveLength(1);
     });
@@ -651,7 +687,11 @@ describe('sms store', () => {
         await findTransferLikeSlip(db, { ...slip, amountMinor: 200, occurredAt: '2026-11-21T19:01:00+05:00' }),
       ).toBeNull();
 
-      await logSlipTransfer(db, { ...SLIP, occurredAt: new Date('2026-11-25T10:00:00Z'), reference: 'TRF9' });
+      await logSlipTransfer(db, {
+        ...SLIP,
+        occurredAt: new Date('2026-11-25T10:00:00Z'),
+        slip: { occurredAt: '2026-11-25T15:00:00+05:00', references: ['TRF9'] },
+      });
       expect(
         await findTransferLikeSlip(db, { ...slip, amountMinor: 999, occurredAt: '2026-11-01T10:00:00+05:00' }),
       ).toMatchObject({ merchant: 'Aisha Rasheed' });
@@ -670,8 +710,8 @@ describe('sms store', () => {
       category: 'transfers' as const,
       isSelfTransfer: false,
       occurredAt: new Date('2026-12-04T13:08:00Z'),
-      reference: '1034567851',
       slipText: 'To: Hussain Ali',
+      slip: { occurredAt: '2026-12-04T18:08:00+05:00', references: ['1034567851'] },
     };
 
     it('logs the transfer, unnamed until you add who received it', async () => {
@@ -712,6 +752,26 @@ describe('sms store', () => {
       await logSlipTransfer(db, { ...SLIP, isSelfTransfer: true });
 
       expect(await listTransactions(db)).toMatchObject([{ merchant: 'Hussain Ali', isSelfTransfer: true }]);
+    });
+
+    it('keeps the category you gave the texted transfer when a slip names it without picking one', async () => {
+      await ingestSms(db, TRANSFER_SMS, SMS_AT);
+      const [texted] = await listTransactions(db);
+      await setTransactionCategory(db, texted.id, 'bills');
+
+      await logSlipTransfer(db, { ...SLIP, category: null });
+
+      expect(await listTransactions(db)).toMatchObject([{ merchant: 'Hussain Ali', category: 'bills' }]);
+    });
+
+    it('matches the texted transfer by the slip’s time even when the review sheet’s time was changed', async () => {
+      await ingestSms(db, TRANSFER_SMS, SMS_AT);
+
+      await logSlipTransfer(db, { ...SLIP, occurredAt: new Date('2026-12-04T13:20:00Z') });
+
+      const [transfer, ...others] = await listTransactions(db);
+      expect(others).toEqual([]);
+      expect(transfer).toMatchObject({ merchant: 'Hussain Ali' });
     });
 
     it('keeps a loan you marked when a slip says the transfer went to your own account', async () => {
@@ -775,7 +835,7 @@ describe('sms store', () => {
     await v7.runAsync('INSERT INTO sms_messages (id, body, received_at) VALUES (1, ?, ?)', BML_SMS, RECEIVED_AT.toISOString());
     await reparseUnrecognizedSms(v7);
     await addCashTransaction(v7, { merchant: 'Ali', currency: 'MVR', amountMinor: 5000, category: 'food', occurredAt: RECEIVED_AT });
-    await markAsLoan(v7, 1);
+    await v7.runAsync('INSERT INTO loans (transaction_id) VALUES (1)');
     await addLoanReturn(v7, 1, { amountMinor: 1000, returnedAt: new Date('2026-11-23T09:00:00Z') });
     const before = await transactionRows(v7);
 
@@ -838,7 +898,7 @@ describe('sms store', () => {
         (7, 1, 'card', 'BML', '2207', '2026-11-21T19:00:21+05:00', 'MVR', 30000, 'STOCKMAN', NULL, 'x', 'y', 'food'),
         (8, NULL, 'cash', NULL, NULL, '2026-11-22T10:00:00+05:00', 'MVR', 5000, 'Ali', NULL, NULL, NULL, 'other');
     `);
-    await markAsLoan(v5, 7);
+    await v5.runAsync('INSERT INTO loans (transaction_id) VALUES (7)');
     await addLoanReturn(v5, 7, { amountMinor: 1000, returnedAt: new Date('2026-11-23T09:00:00Z') });
     const before = await transactionRows(v5);
 
@@ -861,7 +921,7 @@ describe('sms store', () => {
     await v6.execAsync('PRAGMA user_version = 6;');
     await v6.runAsync('INSERT INTO sms_messages VALUES (1, ?, ?)', BML_SMS, RECEIVED_AT.toISOString());
     await reparseUnrecognizedSms(v6);
-    await markAsLoan(v6, 1);
+    await v6.runAsync('INSERT INTO loans (transaction_id) VALUES (1)');
     const before = await transactionRows(v6);
 
     await migrateDatabase(v6);

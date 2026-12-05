@@ -44,7 +44,14 @@ export default function AddScreen() {
     startSaving(async () => {
       try {
         await (slip
-          ? logSlipTransfer(db, { ...entry, bank: slip.bank, reference: slip.reference, slipText: slip.text, isSelfTransfer })
+          ? logSlipTransfer(db, {
+              ...entry,
+              category: pickedCategory,
+              bank: slip.bank,
+              slipText: slip.text,
+              isSelfTransfer,
+              slip,
+            })
           : addCashTransaction(db, entry));
         router.back();
       } catch (error) {

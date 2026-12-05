@@ -7,6 +7,12 @@ export type LoanReturn = { id: number; returnedAt: string; amountMinor: number }
 
 export async function markAsLoan(db: Database, transactionId: number): Promise<void> {
   await writeTransaction(db, async () => {
+    const transaction = await db.getFirstAsync<{ isSelfTransfer: number }>(
+      'SELECT is_self_transfer AS isSelfTransfer FROM transactions WHERE id = ?',
+      transactionId,
+    );
+    if (!transaction) throw new Error('That transaction no longer exists.');
+    if (transaction.isSelfTransfer) throw new Error('A self transfer can’t be a loan.');
     await db.runAsync('INSERT INTO loans (transaction_id) VALUES (?) ON CONFLICT DO NOTHING', transactionId);
   });
 }

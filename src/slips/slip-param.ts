@@ -3,10 +3,8 @@ import type { TransferSlip } from './parse-transfer-slip';
 /** What the Add sheet needs from a pasted slip, carried as one route param. */
 type SlipDraft = Pick<
   TransferSlip,
-  'bank' | 'occurredAt' | 'currency' | 'amountMinor' | 'recipient' | 'isSelfTransfer' | 'text'
-> & {
-  reference: string | null;
-};
+  'bank' | 'occurredAt' | 'currency' | 'amountMinor' | 'recipient' | 'references' | 'isSelfTransfer' | 'text'
+>;
 
 export function encodeSlipParam(slip: TransferSlip): string {
   const draft: SlipDraft = {
@@ -16,8 +14,8 @@ export function encodeSlipParam(slip: TransferSlip): string {
     amountMinor: slip.amountMinor,
     recipient: slip.recipient,
     isSelfTransfer: slip.isSelfTransfer,
+    references: slip.references,
     text: slip.text,
-    reference: slip.references[0] ?? null,
   };
   return JSON.stringify(draft);
 }
@@ -35,7 +33,8 @@ export function decodeSlipParam(param: string | string[] | undefined): SlipDraft
       Number.isSafeInteger(draft.amountMinor) &&
       draft.amountMinor > 0 &&
       (typeof draft.recipient === 'string' || draft.recipient === null) &&
-      (typeof draft.reference === 'string' || draft.reference === null) &&
+      Array.isArray(draft.references) &&
+      draft.references.every((reference) => typeof reference === 'string') &&
       typeof draft.isSelfTransfer === 'boolean' &&
       typeof draft.text === 'string';
     return isDraft ? (draft as SlipDraft) : null;

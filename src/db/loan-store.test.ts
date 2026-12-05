@@ -3,9 +3,18 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { migrateDatabase, type Database } from './database';
 import { createInMemoryDatabase } from './in-memory-database';
 import { addLoanReturn, deleteLoanReturn, listLoanReturns, markAsLoan, unmarkLoan } from './loan-store';
-import { addCashTransaction, deleteTransaction, listTransactions, loadTransactionsOverview } from './sms-store';
+import {
+  addCashTransaction,
+  deleteTransaction,
+  ingestSms,
+  listTransactions,
+  loadTransactionsOverview,
+  setSelfTransfer,
+} from './sms-store';
 
 const LENT_AT = new Date('2026-12-01T05:00:00Z');
+const MIB_TRANSFER_SMS =
+  'Fund Transfer from your account 90103***91000 for MVR 1.00 was processed on 01/12/2026 10:00:00. Ref. no. 123-456';
 
 describe('loan store', () => {
   let db: Database;
@@ -67,6 +76,30 @@ describe('loan store', () => {
     );
   });
 
+  it('refuses to make a self transfer a loan', async () => {
+    await ingestSms(db, MIB_TRANSFER_SMS, LENT_AT);
+    const transfer = (await listTransactions(db)).find((t) => t.kind === 'transfer')!;
+    await setSelfTransfer(db, transfer.id, true);
+
+    await expect(markAsLoan(db, transfer.id)).rejects.toThrow('can’t be a loan');
+    expect((await listTransactions(db, { onlyLoans: true })).map((t) => t.id)).not.toContain(transfer.id);
+  });
+
+  it('totals owed loans per currency, so foreign loans can be converted', async () => {
+    await markAsLoan(db, loanId);
+    await addCashTransaction(db, { merchant: 'Sam', currency: 'USD', amountMinor: 10000, category: 'other', occurredAt: LENT_AT });
+    await markAsLoan(db, (await listTransactions(db)).find((t) => t.merchant === 'Sam')!.id);
+
+    const { owedLoans } = await loadTransactionsOverview(db);
+    expect(owedLoans.count).toBe(2);
+    expect(owedLoans.owedTotals).toEqual(
+      expect.arrayContaining([
+        { currency: 'MVR', amountMinor: 50000 },
+        { currency: 'USD', amountMinor: 10000 },
+      ]),
+    );
+  });
+
   it('counts only loans with money still owed', async () => {
     await markAsLoan(db, loanId);
     await addCashTransaction(db, { merchant: 'Hassan', currency: 'MVR', amountMinor: 2000, category: 'other', occurredAt: LENT_AT });
@@ -74,7 +107,10 @@ describe('loan store', () => {
     await markAsLoan(db, repaidId);
     await addLoanReturn(db, repaidId, { amountMinor: 2000, returnedAt: LENT_AT });
 
-    expect((await loadTransactionsOverview(db)).owedLoans).toEqual({ count: 1, homeCurrencyOwedMinor: 50000 });
+    expect((await loadTransactionsOverview(db)).owedLoans).toEqual({
+      count: 1,
+      owedTotals: [{ currency: 'MVR', amountMinor: 50000 }],
+    });
     expect((await listTransactions(db, { onlyLoans: true })).map((t) => t.merchant)).toEqual(['Hassan', 'Ali']);
   });
 

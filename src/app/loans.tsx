@@ -7,12 +7,14 @@ import type { Database } from '@/db/database';
 import { listTransactions, type StoredTransaction } from '@/db/sms-store';
 import { useDatabaseQuery } from '@/db/use-database-query';
 import { dayTitle, maldivesToday } from '@/transactions/calendar';
-import { formatAmount, HOME_CURRENCY } from '@/transactions/money';
+import { useConversionRates } from '@/settings/conversion-rates';
+import { formatAmount, HOME_CURRENCY, homeCurrencyTotal } from '@/transactions/money';
 
 const loadLoans = (db: Database) => listTransactions(db, { onlyLoans: true });
 
 export default function LoansScreen() {
   const loans = useDatabaseQuery(loadLoans);
+  const rates = useConversionRates();
 
   if (loans.status === 'loading') return null;
   if (loans.status === 'error') {
@@ -21,7 +23,10 @@ export default function LoansScreen() {
 
   const owed = loans.data.filter((t) => t.loan && t.loan.owedMinor > 0);
   const repaid = loans.data.filter((t) => t.loan?.owedMinor === 0);
-  const homeOwed = owed.reduce((sum, t) => (t.currency === HOME_CURRENCY ? sum + (t.loan?.owedMinor ?? 0) : sum), 0);
+  const homeOwed = homeCurrencyTotal(
+    owed.map(({ currency, loan }) => ({ currency, amountMinor: loan?.owedMinor ?? 0 })),
+    rates,
+  );
   const today = maldivesToday(new Date());
   const sections = [
     { title: 'Owed', data: owed },

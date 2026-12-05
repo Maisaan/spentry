@@ -24,7 +24,7 @@ describe('slip param', () => {
       currency: 'MVR',
       amountMinor: 100,
       recipient: 'Hussain Ali',
-      reference: '1034567851',
+      references: ['1034567851'],
       isSelfTransfer: false,
       text: 'To: Hussain Ali',
     });
@@ -37,7 +37,8 @@ describe('slip param', () => {
       { ...valid, amountMinor: 1.5 },
       { ...valid, amountMinor: 0 },
       { ...valid, recipient: undefined },
-      { ...valid, reference: 42 },
+      { ...valid, references: '1034567851' },
+      { ...valid, references: [42] },
     ];
     for (const draft of broken) expect(decodeSlipParam(JSON.stringify(draft))).toBeNull();
     expect(decodeSlipParam('not json')).toBeNull();

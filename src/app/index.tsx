@@ -18,7 +18,7 @@ import { useConversionRates } from '@/settings/conversion-rates';
 import { useBankSmsInboxProblem } from '@/sms/bank-sms-inbox-provider';
 import { maldivesToday, monthOf, monthTitle, shiftMonth, type Month } from '@/transactions/calendar';
 import { groupByDay } from '@/transactions/day-sections';
-import { formatAmount, HOME_CURRENCY, summarizeInHomeCurrency } from '@/transactions/money';
+import { formatAmount, HOME_CURRENCY, homeCurrencyTotal, summarizeInHomeCurrency } from '@/transactions/money';
 import { spendingOf } from '@/transactions/spending';
 
 export default function TransactionsScreen() {
@@ -227,13 +227,14 @@ function ReviewBanner({
 
 function OwedLoansBanner({ owedLoans }: { owedLoans: OwedLoans }) {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const rates = useConversionRates();
   const loans = owedLoans.count === 1 ? '1 loan' : `${owedLoans.count} loans`;
 
   return (
     <View style={[styles.banner, styles.loansBanner]}>
       <IconsaxIcon name="moneyReceive" size={20} color={iconHex.repaid[scheme]} />
       <Text style={[styles.bannerText, styles.loansBannerText]} numberOfLines={1}>
-        {loans} · {formatAmount(owedLoans.homeCurrencyOwedMinor)} owed to you
+        {loans} · {formatAmount(homeCurrencyTotal(owedLoans.owedTotals, rates))} owed to you
       </Text>
       <GlassButton label="Loans" onPress={() => router.push('/loans')} size="small" />
     </View>
