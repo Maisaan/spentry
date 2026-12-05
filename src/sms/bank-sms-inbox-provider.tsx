@@ -31,10 +31,12 @@ export function BankSmsInboxProvider({ children }: { children: ReactNode }) {
         const smsResult = await drainBankSmsInbox(getNativeBankSmsInbox(), (message, receivedAt) =>
           ingestSms(db, message, receivedAt),
         );
-        const replyResult = await drainTransferReplies(db, getNativeTransferReplies());
         if (smsResult.failedCount > 0) {
           setProblem(`${smsResult.failedCount} bank SMS couldn't be saved yet: ${describeError(smsResult.firstError)}`);
-        } else if (replyResult.failedCount > 0) {
+          return;
+        }
+        const replyResult = await drainTransferReplies(db, getNativeTransferReplies());
+        if (replyResult.failedCount > 0) {
           setProblem(
             `${replyResult.failedCount} transfer replies couldn't be saved yet: ${describeError(replyResult.firstError)}`,
           );

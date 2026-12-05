@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react';
 
 import { describeError } from '@/describe-error';
 
-import { onWriteCommitted, type Database } from './database';
+import { onWriteFinished, type Database } from './database';
 
-export type QueryState<T> =
+type QueryState<T> =
   | { status: 'loading' }
   | { status: 'ready'; data: T }
   | { status: 'error'; message: string };
@@ -29,7 +29,7 @@ export function useDatabaseQuery<T>(query: (db: Database) => Promise<T>): QueryS
     };
 
     load();
-    const unsubscribe = onWriteCommitted(load);
+    const unsubscribe = onWriteFinished(load);
     return () => {
       unmounted = true;
       unsubscribe();

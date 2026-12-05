@@ -128,6 +128,13 @@ describe('parseTransferSlip', () => {
     expect(parseTransferSlip(mibSlip('-MVR 1.00', 'Processed', 'Post Date'))).toMatchObject(expected);
   });
 
+  it('reads an MIB slip as MIB when the money went to a BML account', () => {
+    const toBml = mibSlip('MVR 1.00', 'Transfer Successful', 'Processed Date').map((l) =>
+      l.text === 'Maldives Islamic Bank' ? { ...l, text: 'Bank of Maldives' } : l,
+    );
+    expect(parseTransferSlip(toBml)).toMatchObject({ bank: 'MIB' });
+  });
+
   it('flags a history slip without a minus sign as money coming in', () => {
     expect(parseTransferSlip(mibSlip('MVR 1.00', 'Processed', 'Post Date'))).toMatchObject({ isIncoming: true });
   });

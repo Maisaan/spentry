@@ -48,12 +48,11 @@ enum TransferReplyStore {
       throw CocoaError(.fileNoSuchFile)
     }
     var replies = container.appendingPathComponent("TransferReplies", isDirectory: true)
-    if !FileManager.default.fileExists(atPath: replies.path) {
-      try FileManager.default.createDirectory(at: replies, withIntermediateDirectories: true)
-      var values = URLResourceValues()
-      values.isExcludedFromBackup = true
-      try replies.setResourceValues(values)
-    }
+    try FileManager.default.createDirectory(at: replies, withIntermediateDirectories: true)
+    // Set on every call: the notification extension may have created the folder without it.
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try replies.setResourceValues(values)
     return replies
   }
 

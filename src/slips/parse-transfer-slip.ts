@@ -60,13 +60,15 @@ const FIELD_LABELS: Record<string, FieldName> = {
 const LABEL_COLUMN_END = 0.25;
 
 type Row = { text: string; center: number };
-type Field = { name: FieldName; label: string; center: number; rows: Row[] };
+type Field = { name: FieldName; label: string; center: number; lines: RecognizedLine[]; rows: Row[] };
 
 export function parseTransferSlip(lines: RecognizedLine[]): TransferSlip | null {
-  const bank = bankOf(lines);
+  const { header, fields } = layOut(lines);
+  // MIB slips name the recipient's bank, which can be BML.
+  const recipientBankLines = new Set(fields.find((field) => field.name === 'bank')?.lines);
+  const bank = bankOf(lines.filter((line) => !recipientBankLines.has(line)));
   if (!bank) return null;
 
-  const { header, fields } = layOut(lines);
   const value = (name: FieldName) => fields.find((field) => field.name === name)?.rows.map((row) => row.text) ?? [];
 
   const amount = readAmount(value('amount').join(' ')) ?? readAmount(header.join(' '));
@@ -107,7 +109,7 @@ function layOut(lines: RecognizedLine[]): { header: string[]; fields: Field[] } 
     const name = FIELD_LABELS[label.toLowerCase()];
     if (!name || line.left > LABEL_COLUMN_END) continue;
     labels.add(line);
-    fields.push({ name, label, center: centerOf(line), rows: [] });
+    fields.push({ name, label, center: centerOf(line), lines: [], rows: [] });
   }
   fields.sort((a, b) => a.center - b.center);
   if (fields.length === 0) return { header: toRows(lines).map((row) => row.text), fields };
@@ -115,7 +117,6 @@ function layOut(lines: RecognizedLine[]): { header: string[]; fields: Field[] } 
   const rowGap = medianGap(fields.map((field) => field.center));
   const firstLabelCenter = fields[0].center;
   const headerLines: RecognizedLine[] = [];
-  const linesByField = new Map<Field, RecognizedLine[]>(fields.map((field) => [field, []]));
 
   for (const line of lines) {
     if (labels.has(line)) continue;
@@ -124,11 +125,10 @@ function layOut(lines: RecognizedLine[]): { header: string[]; fields: Field[] } 
       headerLines.push(line);
       continue;
     }
-    const field = fieldFor(center, fields, rowGap);
-    if (field) linesByField.get(field)?.push(line);
+    fieldFor(center, fields, rowGap)?.lines.push(line);
   }
 
-  for (const [field, fieldLines] of linesByField) field.rows = toRows(fieldLines);
+  for (const field of fields) field.rows = toRows(field.lines);
   return { header: toRows(headerLines).map((row) => row.text), fields };
 }
 

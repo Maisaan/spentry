@@ -2,7 +2,7 @@ import { Button, DatePicker, HStack, Host, Image, Menu, Text as SwiftText } from
 import { buttonStyle, controlSize } from '@expo/ui/swift-ui/modifiers';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, useTransition } from 'react';
 import { Alert, InputAccessoryView, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { CategoryGrid } from '@/components/category-grid';
@@ -35,17 +35,22 @@ export default function AddScreen() {
   const pastCategory = useLastCashCategory(slip ? '' : merchant);
   const category = pickedCategory ?? (slip ? 'transfers' : (pastCategory ?? guessCategory(merchant)));
   const amount = parseAmount(amountText, currency);
-  const canSave = merchant.trim() !== '' && amount !== null;
+  const [isSaving, startSaving] = useTransition();
+  const canSave = merchant.trim() !== '' && amount !== null && !isSaving;
 
   const save = () => {
-    if (!amount) return;
+    if (!amount || isSaving) return;
     const entry = { merchant: merchant.trim(), ...amount, occurredAt, category };
-    const saved = slip
-      ? logSlipTransfer(db, { ...entry, bank: slip.bank, reference: slip.reference, slipText: slip.text, isSelfTransfer })
-      : addCashTransaction(db, entry);
-    saved
-      .then(() => router.back())
-      .catch((error: unknown) => Alert.alert('Couldn’t add it', describeError(error)));
+    startSaving(async () => {
+      try {
+        await (slip
+          ? logSlipTransfer(db, { ...entry, bank: slip.bank, reference: slip.reference, slipText: slip.text, isSelfTransfer })
+          : addCashTransaction(db, entry));
+        router.back();
+      } catch (error) {
+        Alert.alert('Couldn’t add it', describeError(error));
+      }
+    });
   };
 
   return (

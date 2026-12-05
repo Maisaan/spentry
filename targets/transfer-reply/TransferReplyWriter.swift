@@ -23,8 +23,11 @@ enum TransferReplyWriter {
     guard let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) else {
       throw CocoaError(.fileNoSuchFile)
     }
-    let replies = container.appendingPathComponent("TransferReplies", isDirectory: true)
+    var replies = container.appendingPathComponent("TransferReplies", isDirectory: true)
     try FileManager.default.createDirectory(at: replies, withIntermediateDirectories: true)
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try replies.setResourceValues(values)
     return replies
   }
 }

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { MIGRATIONS, migrateDatabase, onWriteCommitted, writeTransaction, type Database } from './database';
+import { MIGRATIONS, migrateDatabase, onWriteFinished, writeTransaction, type Database } from './database';
 import { createInMemoryDatabase } from './in-memory-database';
 import { addLoanReturn, listLoanReturns, markAsLoan } from './loan-store';
 import {
@@ -117,18 +117,33 @@ describe('sms store', () => {
     expect(await listTransactions(db)).toHaveLength(1);
   });
 
-  it('notifies once per committed write, after the commit', async () => {
+  it('notifies once per finished write, after the commit', async () => {
     const seenDuringNotify: number[] = [];
     const listener = vi.fn(async () => {
       seenDuringNotify.push((await listTransactions(db)).length);
     });
-    const unsubscribe = onWriteCommitted(listener);
+    const unsubscribe = onWriteFinished(listener);
 
     await ingestSms(db, BML_SMS, RECEIVED_AT);
     await vi.waitFor(() => expect(seenDuringNotify).toEqual([1]));
     unsubscribe();
 
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('notifies after a write rolls back, so reads that saw it load again', async () => {
+    const listener = vi.fn();
+    const unsubscribe = onWriteFinished(listener);
+
+    const failed = writeTransaction(db, async () => {
+      await db.runAsync("INSERT INTO sms_messages (body, received_at) VALUES ('x', '2026-01-01T00:00:00Z')");
+      throw new Error('boom');
+    });
+    await expect(failed).rejects.toThrow('boom');
+    unsubscribe();
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(await db.getAllAsync('SELECT id FROM sms_messages')).toEqual([]);
   });
 
   it('runs overlapping writes one after another', async () => {

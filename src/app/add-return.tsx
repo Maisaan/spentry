@@ -1,7 +1,7 @@
 import { DatePicker, Host } from '@expo/ui/swift-ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, useTransition } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { GlassButton } from '@/components/glass-button';
@@ -31,14 +31,20 @@ function ReturnForm({ transaction, loan }: { transaction: TransactionDetail; loa
   const [returnedAt, setReturnedAt] = useState(() => new Date());
   const amount = parseAmount(amountText, transaction.currency);
   const isTooMuch = amount !== null && amount.amountMinor > loan.owedMinor;
-  const canSave = amount !== null && !isTooMuch;
+  const [isSaving, startSaving] = useTransition();
+  const canSave = amount !== null && !isTooMuch && !isSaving;
   const owed = formatMoney({ currency: transaction.currency, amountMinor: loan.owedMinor });
 
   const save = () => {
     if (!canSave) return;
-    addLoanReturn(db, transaction.id, { amountMinor: amount.amountMinor, returnedAt })
-      .then(() => router.back())
-      .catch((error: unknown) => Alert.alert('Couldn’t add the return', describeError(error)));
+    startSaving(async () => {
+      try {
+        await addLoanReturn(db, transaction.id, { amountMinor: amount.amountMinor, returnedAt });
+        router.back();
+      } catch (error) {
+        Alert.alert('Couldn’t add the return', describeError(error));
+      }
+    });
   };
 
   return (

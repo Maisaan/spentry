@@ -6,10 +6,9 @@ enum DeviceOnlyDirectory {
     var directory = try FileManager.default
       .url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
       .appendingPathComponent(name, isDirectory: true)
-    if !FileManager.default.fileExists(atPath: directory.path) {
-      try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-      try directory.excludeFromBackup()
-    }
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    // Set on every call, not only on creation: a folder made by an older build may not be excluded yet.
+    try directory.excludeFromBackup()
     return directory
   }
 }

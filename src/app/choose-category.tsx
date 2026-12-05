@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback } from 'react';
+import { useCallback, useTransition } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { CategoryGrid } from '@/components/category-grid';
@@ -27,11 +27,19 @@ export default function ChooseCategoryScreen() {
 
 function Picker({ transaction }: { transaction: TransactionDetail }) {
   const db = useSQLiteContext();
+  const [isSaving, startSaving] = useTransition();
 
-  const choose = (category: CategoryId) =>
-    setTransactionCategory(db, transaction.id, category)
-      .then(() => router.back())
-      .catch((error: unknown) => Alert.alert('Couldn’t change the category', describeError(error)));
+  const choose = (category: CategoryId) => {
+    if (isSaving) return;
+    startSaving(async () => {
+      try {
+        await setTransactionCategory(db, transaction.id, category);
+        router.back();
+      } catch (error) {
+        Alert.alert('Couldn’t change the category', describeError(error));
+      }
+    });
+  };
 
   return (
     <View style={styles.sheet}>

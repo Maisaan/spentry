@@ -236,26 +236,30 @@ export async function migrateDatabase(db: Database): Promise<void> {
 }
 
 const pendingWrites = new WeakMap<Database, Promise<unknown>>();
-const commitListeners = new Set<() => void>();
+const writeListeners = new Set<() => void>();
 
 // expo-sqlite transactions share one connection, so overlapping BEGINs would abort each other.
+// Reads on that connection can see a write before it ends, so listeners also hear about rollbacks.
 export function writeTransaction<T>(db: Database, task: () => Promise<T>): Promise<T> {
   const previousWrite = pendingWrites.get(db) ?? Promise.resolve();
   const write = previousWrite
     .catch(() => undefined)
     .then(async () => {
       let result!: T;
-      await db.withTransactionAsync(async () => {
-        result = await task();
-      });
-      for (const listener of commitListeners) listener();
+      try {
+        await db.withTransactionAsync(async () => {
+          result = await task();
+        });
+      } finally {
+        for (const listener of writeListeners) listener();
+      }
       return result;
     });
   pendingWrites.set(db, write);
   return write;
 }
 
-export function onWriteCommitted(listener: () => void): () => void {
-  commitListeners.add(listener);
-  return () => commitListeners.delete(listener);
+export function onWriteFinished(listener: () => void): () => void {
+  writeListeners.add(listener);
+  return () => writeListeners.delete(listener);
 }

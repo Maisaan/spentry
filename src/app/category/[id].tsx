@@ -11,16 +11,18 @@ import type { Database } from '@/db/database';
 import { listTransactions, sourceOf, type Source, type StoredTransaction } from '@/db/sms-store';
 import { useDatabaseQuery } from '@/db/use-database-query';
 import { useConversionRates } from '@/settings/conversion-rates';
-import { maldivesToday, monthTitle } from '@/transactions/calendar';
+import { maldivesToday, monthOf, monthTitle } from '@/transactions/calendar';
 import { categoryById, isCategoryId, type CategoryId } from '@/transactions/categories';
 import { groupByDay } from '@/transactions/day-sections';
 import { formatAmount, HOME_CURRENCY, homeCurrencyTotal } from '@/transactions/money';
 import { spendingOf } from '@/transactions/spending';
 
+const MONTH_PARAM = /^\d{4}-\d{2}$/;
+
 export default function CategoryScreen() {
-  const params = useLocalSearchParams<{ id: string; month: string; source?: string }>();
+  const params = useLocalSearchParams<{ id: string; month?: string; source?: string }>();
   const category: CategoryId = isCategoryId(params.id) ? params.id : 'other';
-  const { month } = params;
+  const month = params.month && MONTH_PARAM.test(params.month) ? params.month : monthOf(maldivesToday(new Date()));
   const [sourceName, setSourceName] = useState(params.source || undefined);
 
   const loadMonth = useCallback((db: Database) => listTransactions(db, { month }), [month]);
