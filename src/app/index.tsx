@@ -1,10 +1,11 @@
 import { Link, router, Stack } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
-import { ScrollView, SectionList, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, ScrollView, SectionList, StyleSheet, Text, useColorScheme, View } from 'react-native';
 
 import { DaySectionHeader, RowSeparator } from '@/components/day-section';
 import { GlassButton } from '@/components/glass-button';
+import { HouseholdMonthBreakdown } from '@/components/household-month-breakdown';
 import { IconsaxIcon } from '@/components/iconsax-icon';
 import { SourceFilter } from '@/components/source-filter';
 import { SpendingBreakdown } from '@/components/spending-breakdown';
@@ -13,6 +14,7 @@ import { colors, iconHex } from '@/constants/colors';
 import type { Database } from '@/db/database';
 import { loadTransactionsOverview, type OwedLending, type Source, type TransactionsOverview } from '@/db/sms-store';
 import { useDatabaseQuery } from '@/db/use-database-query';
+import { useHouseholdActions } from '@/household/household-provider';
 import { pasteBankRecord } from '@/paste/paste-bank-record';
 import { useConversionRates } from '@/settings/conversion-rates';
 import { useBankSmsInboxProblem } from '@/sms/bank-sms-inbox-provider';
@@ -41,6 +43,11 @@ export default function TransactionsScreen() {
   );
   const overview = useDatabaseQuery(loadOverview);
   const shownMonth = overview.status === 'ready' ? overview.data.month : month;
+  const household = useHouseholdActions();
+
+  useEffect(() => {
+    if (household.invite) router.push('/household-join');
+  }, [household.invite]);
 
   return (
     <>
@@ -49,6 +56,12 @@ export default function TransactionsScreen() {
         <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel="More">
           <Stack.Toolbar.MenuAction icon="banknote" onPress={() => router.push('/lending')}>
             Lending
+          </Stack.Toolbar.MenuAction>
+          <Stack.Toolbar.MenuAction
+            icon="house"
+            hidden={!household.isAvailable}
+            onPress={() => router.push('/household')}>
+            Household
           </Stack.Toolbar.MenuAction>
           <Stack.Toolbar.MenuAction icon="message.badge" onPress={() => router.push('/setup')}>
             Set up SMS logging
@@ -168,10 +181,16 @@ function MonthSummary({
   const rates = useConversionRates();
   const spending = spendingOf(overview.transactions);
   const { totalMinor, convertedTotals, unconvertedTotals } = summarizeInHomeCurrency(spending, rates);
+  const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
 
   return (
     <View style={styles.summary}>
-      <View style={styles.summaryTotals}>
+      <Pressable
+        onPress={() => setIsBreakdownOpen(!isBreakdownOpen)}
+        disabled={source !== undefined}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: isBreakdownOpen }}
+        style={styles.summaryTotals}>
         <Text style={styles.summaryTotal}>
           <Text style={styles.summaryCurrency}>{HOME_CURRENCY} </Text>
           {formatAmount(totalMinor)}
@@ -185,7 +204,8 @@ function MonthSummary({
             </Text>
           </View>
         ))}
-      </View>
+      </Pressable>
+      {isBreakdownOpen && source === undefined && <HouseholdMonthBreakdown month={month} paidMinor={totalMinor} />}
       <SpendingBreakdown
         spending={spending}
         rates={rates}

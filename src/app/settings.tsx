@@ -3,6 +3,7 @@ import { useState, useTransition } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { GlassButton } from '@/components/glass-button';
+import { HouseholdSettings } from '@/components/household-settings';
 import { NativeSwitch } from '@/components/native-switch';
 import { colors } from '@/constants/colors';
 import { exportDatabase } from '@/db/database-copies';
@@ -103,11 +104,14 @@ export default function SettingsScreen() {
           : 'Spentry asks for Face ID or your passcode whenever you open it. Bank SMS are still logged while it is locked.'}
       </Text>
 
+      <HouseholdSettings />
+
       <Text style={[styles.sectionTitle, styles.followingSection]}>Data</Text>
       <GlassButton label="Export Database" onPress={exportCopy} isDisabled={isExporting} fullWidth />
       <Text style={styles.footnote}>
-        Spentry keeps your data on this iPhone only, out of iCloud and computer backups. Export a copy to keep it safe.
-        The copy isn’t encrypted, so store it somewhere private.
+        Your SMS and transactions stay on this iPhone, out of iCloud and computer backups; only what you make visible
+        to a household syncs, encrypted, through iCloud. Export a copy to keep it safe. The copy isn’t encrypted, so
+        store it somewhere private.
       </Text>
     </ScrollView>
   );

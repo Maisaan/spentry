@@ -10,12 +10,26 @@
     "ios": {
       "bundleIdentifier": "com.maisaan.spentry",
       "appleTeamId": "3CDG93VPPJ",
+      "deploymentTarget": "17.0",
       "config": {
         "usesNonExemptEncryption": false
       },
       "entitlements": {
         "com.apple.security.application-groups": [
           "group.com.maisaan.spentry"
+        ],
+        "com.apple.developer.icloud-container-identifiers": [
+          "iCloud.com.maisaan.spentry"
+        ],
+        "com.apple.developer.icloud-services": [
+          "CloudKit"
+        ],
+        "aps-environment": "development"
+      },
+      "infoPlist": {
+        "CKSharingSupported": true,
+        "UIBackgroundModes": [
+          "remote-notification"
         ]
       }
     },
@@ -50,6 +64,7 @@
         }
       ],
       "./plugins/with-nvm-node-binary",
+      "./plugins/with-cloud-sharing-scene-delegate",
       "@bacons/apple-targets"
     ],
     "experiments": {

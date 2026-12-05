@@ -8,6 +8,7 @@ import { colors } from '@/constants/colors';
 import { migrateDatabase } from '@/db/database';
 import { snapshotDatabase } from '@/db/database-copies';
 import { reparseUnrecognizedSms } from '@/db/sms-store';
+import { HouseholdProvider } from '@/household/household-provider';
 import { AppLockGate } from '@/lock/app-lock-gate';
 import { excludeDirectoryFromBackup } from '@/native/backup-exclusion';
 import { BankSmsInboxProvider } from '@/sms/bank-sms-inbox-provider';
@@ -30,51 +31,66 @@ export default function RootLayout() {
         <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
           <SQLiteProvider databaseName="spentry.db" onInit={prepareDatabase}>
             <BankSmsInboxProvider>
-              <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
-                <Stack.Screen name="index" />
-                <Stack.Screen name="review" options={{ title: 'Review', headerLargeTitleEnabled: true }} />
-                <Stack.Screen name="setup" options={{ title: 'SMS logging', headerLargeTitleEnabled: true }} />
-                <Stack.Screen name="capture-log" options={{ title: 'Capture log', headerLargeTitleEnabled: true }} />
-                <Stack.Screen name="settings" options={{ title: 'Settings', headerLargeTitleEnabled: true }} />
-                <Stack.Screen
-                  name="add"
-                  options={{
-                    presentation: 'formSheet',
-                    sheetAllowedDetents: [1],
-                    sheetGrabberVisible: true,
-                    headerShown: false,
-                  }}
-                />
-                <Stack.Screen name="category/[id]" options={{ headerLargeTitleEnabled: true }} />
-                <Stack.Screen name="lending" options={{ title: 'Lending', headerLargeTitleEnabled: true }} />
-                <Stack.Screen
-                  name="add-repayment"
-                  options={{
-                    presentation: 'formSheet',
-                    sheetAllowedDetents: 'fitToContents',
-                    sheetGrabberVisible: true,
-                    headerShown: false,
-                  }}
-                />
-                <Stack.Screen
-                  name="choose-category"
-                  options={{
-                    presentation: 'formSheet',
-                    sheetAllowedDetents: 'fitToContents',
-                    sheetGrabberVisible: true,
-                    headerShown: false,
-                  }}
-                />
-                <Stack.Screen
-                  name="transaction/[id]"
-                  options={{
-                    presentation: 'formSheet',
-                    sheetAllowedDetents: 'fitToContents',
-                    sheetGrabberVisible: true,
-                    headerShown: false,
-                  }}
-                />
-              </Stack>
+              <HouseholdProvider>
+                <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
+                  <Stack.Screen name="index" />
+                  <Stack.Screen name="review" options={{ title: 'Review', headerLargeTitleEnabled: true }} />
+                  <Stack.Screen name="setup" options={{ title: 'SMS logging', headerLargeTitleEnabled: true }} />
+                  <Stack.Screen name="capture-log" options={{ title: 'Capture log', headerLargeTitleEnabled: true }} />
+                  <Stack.Screen name="settings" options={{ title: 'Settings', headerLargeTitleEnabled: true }} />
+                  <Stack.Screen
+                    name="add"
+                    options={{
+                      presentation: 'formSheet',
+                      sheetAllowedDetents: [1],
+                      sheetGrabberVisible: true,
+                      headerShown: false,
+                    }}
+                  />
+                  <Stack.Screen name="category/[id]" options={{ headerLargeTitleEnabled: true }} />
+                  <Stack.Screen name="lending" options={{ title: 'Lending', headerLargeTitleEnabled: true }} />
+                  <Stack.Screen name="household" options={{ title: 'Household', headerLargeTitleEnabled: true }} />
+                  {['household-create', 'household-join', 'household-ratio'].map((name) => (
+                    <Stack.Screen
+                      key={name}
+                      name={name}
+                      options={{
+                        presentation: 'formSheet',
+                        sheetAllowedDetents: 'fitToContents',
+                        sheetGrabberVisible: true,
+                        headerShown: false,
+                      }}
+                    />
+                  ))}
+                  <Stack.Screen
+                    name="add-repayment"
+                    options={{
+                      presentation: 'formSheet',
+                      sheetAllowedDetents: 'fitToContents',
+                      sheetGrabberVisible: true,
+                      headerShown: false,
+                    }}
+                  />
+                  <Stack.Screen
+                    name="choose-category"
+                    options={{
+                      presentation: 'formSheet',
+                      sheetAllowedDetents: 'fitToContents',
+                      sheetGrabberVisible: true,
+                      headerShown: false,
+                    }}
+                  />
+                  <Stack.Screen
+                    name="transaction/[id]"
+                    options={{
+                      presentation: 'formSheet',
+                      sheetAllowedDetents: 'fitToContents',
+                      sheetGrabberVisible: true,
+                      headerShown: false,
+                    }}
+                  />
+                </Stack>
+              </HouseholdProvider>
             </BankSmsInboxProvider>
           </SQLiteProvider>
           <AppLockGate />

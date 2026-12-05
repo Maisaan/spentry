@@ -7,6 +7,7 @@ import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-nativ
 import { CategoryIcon } from '@/components/category-icon';
 import { confirmDeleteTransaction } from '@/components/confirm-delete-transaction';
 import { GlassButton } from '@/components/glass-button';
+import { HouseholdSection } from '@/components/household-section';
 import { LendingRepayments, LentSwitchRow } from '@/components/lending-section';
 import { SwitchRow } from '@/components/native-switch';
 import { colors } from '@/constants/colors';
@@ -101,6 +102,7 @@ function Summary({ transaction, onEdit }: { transaction: TransactionDetail; onEd
       </View>
       <Footnote transaction={transaction} />
       <LendingRepayments transaction={transaction} />
+      <HouseholdSection transaction={transaction} />
 
       {transaction.slipText !== null && <OriginalText title="Transfer slip" text={transaction.slipText} />}
       {transaction.smsBody !== null && <OriginalText title="Original SMS" text={transaction.smsBody} />}

@@ -28,6 +28,16 @@ struct JsonFileFolder<Entry: Codable> {
     }
   }
 
+  func entry(id: String) throws -> Entry? {
+    let file = try fileURL(for: id)
+    guard FileManager.default.fileExists(atPath: file.path) else { return nil }
+    return try JSONDecoder().decode(Entry.self, from: Data(contentsOf: file))
+  }
+
+  func removeAll() throws {
+    for file in try files() { try FileManager.default.removeItem(at: file) }
+  }
+
   func files() throws -> [URL] {
     try FileManager.default
       .contentsOfDirectory(at: try directory(), includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])

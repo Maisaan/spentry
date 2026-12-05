@@ -1,7 +1,7 @@
 import { effectiveRatio, isCompleteRatio, parseSplit, splitAmount, type Ratio, type Split } from '@/household/split';
 import { shiftMonth, type Month } from '@/transactions/calendar';
 
-import { writeTransaction, type Database } from './database';
+import { writeTransaction, type Database, type SqlParam } from './database';
 import { listHouseholdCandidates, type HouseholdCandidate, type StoredTransaction } from './sms-store';
 
 const PAYLOAD_VERSION = 1;
@@ -27,6 +27,8 @@ export type Household = {
 };
 export type HouseholdEntry = {
   recordName: string;
+  /** Your own transaction behind this entry, when it's yours. */
+  transactionId: number | null;
   memberId: string;
   memberName: string;
   isMine: boolean;
@@ -131,15 +133,11 @@ export async function getHousehold(db: Database): Promise<Household | null> {
 }
 
 export async function listHouseholdEntries(db: Database, { month }: { month?: Month } = {}): Promise<HouseholdEntry[]> {
-  const rows = await db.getAllAsync<EntryRow & { member_name: string | null }>(
-    `SELECT e.*, m.display_name AS member_name
-     FROM household_entries e LEFT JOIN household_members m ON m.member_id = e.member_id
-     WHERE e.is_deleted = 0 ${month ? 'AND e.occurred_at >= ? AND e.occurred_at < ?' : ''}
-     ORDER BY e.occurred_at DESC, e.record_name`,
-    ...(month ? [month, shiftMonth(month, 1)] : []),
+  return queryEntries(
+    db,
+    `e.is_deleted = 0 ${month ? 'AND e.occurred_at >= ? AND e.occurred_at < ?' : ''}`,
+    month ? [month, shiftMonth(month, 1)] : [],
   );
-  const me = (await householdRow(db))?.my_member_id;
-  return rows.map((row) => ({ ...toEntry(row), memberName: row.member_name || 'Member', isMine: row.member_id === me }));
 }
 
 export type TransactionHouseholdState = { isVisible: boolean; entry: HouseholdEntry | null };
@@ -161,7 +159,9 @@ export async function transactionHouseholdState(
     transactionId,
   );
   if (!row) return null;
-  const entries = row.recordName ? await listEntriesByName(db, row.recordName) : [];
+  const entries = row.recordName
+    ? await queryEntries(db, 'e.record_name = ? AND e.is_deleted = 0', [row.recordName])
+    : [];
   return {
     isVisible: isVisibleToHousehold(row.visibility, row.smsReceivedAt, household.activated_at),
     entry: entries[0] ?? null,
@@ -570,7 +570,7 @@ function sameProjection(entry: EntryProjection, projection: EntryProjection): bo
   return (Object.keys(projection) as (keyof EntryProjection)[]).every((key) => entry[key] === projection[key]);
 }
 
-function toEntry(row: EntryRow): Omit<HouseholdEntry, 'memberName' | 'isMine'> {
+function toEntry(row: EntryRow): Omit<HouseholdEntry, 'memberName' | 'isMine' | 'transactionId'> {
   return {
     recordName: row.record_name,
     memberId: row.member_id,
@@ -631,15 +631,23 @@ async function householdRow(db: Database): Promise<HouseholdRow | null> {
   return db.getFirstAsync<HouseholdRow>('SELECT * FROM household WHERE id = 1');
 }
 
-async function listEntriesByName(db: Database, recordName: string): Promise<HouseholdEntry[]> {
+async function queryEntries(db: Database, where: string, params: SqlParam[]): Promise<HouseholdEntry[]> {
   const me = (await householdRow(db))?.my_member_id;
-  const rows = await db.getAllAsync<EntryRow & { member_name: string | null }>(
-    `SELECT e.*, m.display_name AS member_name
-     FROM household_entries e LEFT JOIN household_members m ON m.member_id = e.member_id
-     WHERE e.record_name = ? AND e.is_deleted = 0`,
-    recordName,
+  const rows = await db.getAllAsync<EntryRow & { member_name: string | null; transaction_id: number | null }>(
+    `SELECT e.*, m.display_name AS member_name, t.id AS transaction_id
+     FROM household_entries e
+       LEFT JOIN household_members m ON m.member_id = e.member_id
+       LEFT JOIN transactions t ON e.is_local = 1 AND t.household_record_name = e.record_name
+     WHERE ${where}
+     ORDER BY e.occurred_at DESC, e.record_name`,
+    ...params,
   );
-  return rows.map((row) => ({ ...toEntry(row), memberName: row.member_name || 'Member', isMine: row.member_id === me }));
+  return rows.map((row) => ({
+    ...toEntry(row),
+    transactionId: row.transaction_id,
+    memberName: row.member_name || 'Member',
+    isMine: row.member_id === me,
+  }));
 }
 
 async function loadSavedRatio(db: Database): Promise<Ratio> {
