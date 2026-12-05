@@ -224,6 +224,54 @@ export const MIGRATIONS = [
   DROP INDEX loan_returns_loan_id;
   CREATE INDEX lending_repayments_lending_id ON lending_repayments (lending_id, repaid_at);
   `,
+  // No foreign key from entries to transactions, so a later rebuild of transactions can't cascade into them.
+  `
+  ALTER TABLE transactions ADD COLUMN household_visibility TEXT CHECK (household_visibility IN ('visible', 'hidden'));
+  ALTER TABLE transactions ADD COLUMN household_record_name TEXT;
+  CREATE UNIQUE INDEX transactions_household_record_name ON transactions (household_record_name);
+
+  CREATE TABLE household (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    name TEXT NOT NULL,
+    my_member_id TEXT NOT NULL,
+    is_head INTEGER NOT NULL CHECK (is_head IN (0, 1)),
+    activated_at TEXT,
+    settings_revision INTEGER NOT NULL DEFAULT 0,
+    settings_pushed_revision INTEGER NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE household_members (
+    member_id TEXT PRIMARY KEY,
+    display_name TEXT NOT NULL,
+    is_head INTEGER NOT NULL DEFAULT 0 CHECK (is_head IN (0, 1)),
+    is_active INTEGER NOT NULL DEFAULT 0 CHECK (is_active IN (0, 1)),
+    local_revision INTEGER NOT NULL DEFAULT 0,
+    pushed_revision INTEGER NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE household_ratios (
+    member_id TEXT PRIMARY KEY,
+    basis_points INTEGER NOT NULL CHECK (basis_points BETWEEN 0 AND 10000)
+  );
+
+  CREATE TABLE household_entries (
+    record_name TEXT PRIMARY KEY,
+    member_id TEXT NOT NULL,
+    is_local INTEGER NOT NULL CHECK (is_local IN (0, 1)),
+    occurred_at TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    currency TEXT NOT NULL,
+    amount_minor INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    category TEXT NOT NULL,
+    split_json TEXT,
+    lent_repaid_minor INTEGER,
+    is_deleted INTEGER NOT NULL DEFAULT 0 CHECK (is_deleted IN (0, 1)),
+    local_revision INTEGER NOT NULL DEFAULT 0,
+    pushed_revision INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX household_entries_occurred_at ON household_entries (occurred_at DESC);
+  `,
 ];
 
 /** `beforeMigrating` runs once, before the first pending migration of a database that already has data. */

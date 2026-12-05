@@ -52,6 +52,8 @@ describe('drainTransferReplies', () => {
         lending: null,
         isSelfTransfer: false,
         hasSms: true,
+        householdVisibility: null,
+        householdRecordName: null,
       },
     ]);
     expect(await listUnrecognizedSms(db)).toEqual([]);

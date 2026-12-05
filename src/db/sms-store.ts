@@ -22,6 +22,10 @@ type SharedFields = Pick<CardTransaction, 'occurredAt' | 'currency' | 'amountMin
   /** A transfer between your own accounts, which isn't spending. */
   isSelfTransfer: boolean;
   hasSms: boolean;
+  /** Null until a household decides it; new transactions in an active household start visible. */
+  householdVisibility: 'visible' | 'hidden' | null;
+  /** The household entry this transaction is shown as, if any. */
+  householdRecordName: string | null;
 };
 /** `merchant` is the name to show (yours, if you renamed it); `merchantInSms` is how the bank wrote it. */
 export type StoredCardTransaction = Omit<CardTransaction, 'cardLast4' | 'approvalCode'> &
@@ -607,7 +611,7 @@ const TRANSACTION_COLUMNS = `t.id, t.kind, t.bank, t.card_last4, t.occurred_at, 
   COALESCE(p.display_name, t.merchant) AS merchant, t.merchant AS merchant_in_sms,
   t.merchant_country, t.reference_no, t.approval_code, COALESCE(t.category, p.category) AS category,
   t.is_self_transfer, t.sms_id IS NOT NULL AS has_sms, l.transaction_id IS NOT NULL AS is_lent, COALESCE(r.repaid_minor, 0) AS lending_repaid_minor,
-  r.last_repaid_at AS lending_last_repaid_at`;
+  r.last_repaid_at AS lending_last_repaid_at, t.household_visibility, t.household_record_name`;
 
 export async function listTransactions(
   db: Database,
@@ -726,6 +730,8 @@ type TransactionRow = {
   is_lent: number;
   lending_repaid_minor: number;
   lending_last_repaid_at: string | null;
+  household_visibility: 'visible' | 'hidden' | null;
+  household_record_name: string | null;
 };
 
 function toStoredTransaction(row: TransactionRow): StoredTransaction {
@@ -737,6 +743,8 @@ function toStoredTransaction(row: TransactionRow): StoredTransaction {
     merchant: row.merchant,
     isSelfTransfer: Boolean(row.is_self_transfer),
     hasSms: Boolean(row.has_sms),
+    householdVisibility: row.household_visibility,
+    householdRecordName: row.household_record_name,
     lending: row.is_lent
       ? {
           repaidMinor: row.lending_repaid_minor,

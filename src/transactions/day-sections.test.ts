@@ -16,6 +16,8 @@ const transaction = (
   lending,
   isSelfTransfer: false,
   hasSms: true,
+  householdVisibility: null,
+  householdRecordName: null,
   bank: 'BML',
   cardLast4: '2207',
   occurredAt,

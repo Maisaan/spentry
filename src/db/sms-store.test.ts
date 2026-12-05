@@ -331,6 +331,8 @@ describe('sms store', () => {
           lending: null,
           isSelfTransfer: false,
           hasSms: false,
+          householdVisibility: null,
+          householdRecordName: null,
         },
       ]);
       expect(await getTransactionDetail(db, cash[0].id)).toMatchObject({ smsBody: null });
@@ -902,6 +904,8 @@ describe('sms store', () => {
         lending: null,
         isSelfTransfer: false,
         hasSms: true,
+        householdVisibility: null,
+        householdRecordName: null,
       },
     ]);
   });
@@ -993,6 +997,34 @@ describe('sms store', () => {
       { transaction_id: 2 },
       { transaction_id: 3 },
     ]);
+  });
+
+  it('adds the household columns and tables without touching existing transactions', async () => {
+    const v10 = createInMemoryDatabase();
+    await v10.execAsync('PRAGMA foreign_keys = ON;');
+    for (const migration of MIGRATIONS.slice(0, 10)) await v10.execAsync(migration);
+    await v10.execAsync('PRAGMA user_version = 10;');
+    await v10.runAsync('INSERT INTO sms_messages VALUES (1, ?, ?, 0)', BML_SMS, RECEIVED_AT.toISOString());
+    await reparseUnrecognizedSms(v10);
+    await addCashTransaction(v10, { merchant: 'Ali', currency: 'MVR', amountMinor: 5000, category: 'food', occurredAt: RECEIVED_AT });
+    await v10.execAsync('INSERT INTO lendings (transaction_id) VALUES (2)');
+    const transactionsBefore = await transactionRows(v10);
+
+    await migrateDatabase(v10);
+
+    expect(await transactionRows(v10)).toEqual(transactionsBefore);
+    expect(await v10.getAllAsync('SELECT household_visibility, household_record_name FROM transactions')).toEqual([
+      { household_visibility: null, household_record_name: null },
+      { household_visibility: null, household_record_name: null },
+    ]);
+    expect(await v10.getAllAsync('SELECT transaction_id FROM lendings')).toEqual([{ transaction_id: 2 }]);
+    expect(await v10.getAllAsync("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'household%' ORDER BY name")).toEqual([
+      { name: 'household' },
+      { name: 'household_entries' },
+      { name: 'household_members' },
+      { name: 'household_ratios' },
+    ]);
+    expect(await v10.getAllAsync('PRAGMA foreign_key_check')).toEqual([]);
   });
 
   it('migrates an already migrated database without changes', async () => {
