@@ -847,6 +847,25 @@ describe('sms store', () => {
     expect(await listLoanReturns(v7, 1)).toHaveLength(1);
   });
 
+  it('runs beforeMigrating once before pending migrations, only for a database that already has data', async () => {
+    const beforeMigrating = vi.fn(async () => {});
+    const fresh = createInMemoryDatabase();
+    await migrateDatabase(fresh, { beforeMigrating });
+    await migrateDatabase(fresh, { beforeMigrating });
+    expect(beforeMigrating).not.toHaveBeenCalled();
+
+    const older = createInMemoryDatabase();
+    await older.execAsync(MIGRATIONS[0]);
+    await older.execAsync('PRAGMA user_version = 1');
+    const versionSeen: number[] = [];
+    await migrateDatabase(older, {
+      beforeMigrating: async () => {
+        versionSeen.push((await older.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))!.user_version);
+      },
+    });
+    expect(versionSeen).toEqual([1]);
+  });
+
   it('keeps card transactions when upgrading from the first schema', async () => {
     const legacy = createInMemoryDatabase();
     await legacy.execAsync(`

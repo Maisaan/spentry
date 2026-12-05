@@ -217,7 +217,11 @@ export const MIGRATIONS = [
   `,
 ];
 
-export async function migrateDatabase(db: Database): Promise<void> {
+/** `beforeMigrating` runs once, before the first pending migration of a database that already has data. */
+export async function migrateDatabase(
+  db: Database,
+  { beforeMigrating }: { beforeMigrating?: (appliedCount: number) => Promise<void> } = {},
+): Promise<void> {
   await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   const appliedCount =
     (await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version ?? 0;
@@ -226,6 +230,7 @@ export async function migrateDatabase(db: Database): Promise<void> {
       `The database schema (v${appliedCount}) is newer than this build supports (v${MIGRATIONS.length}). Install the latest build.`,
     );
   }
+  if (appliedCount > 0 && appliedCount < MIGRATIONS.length) await beforeMigrating?.(appliedCount);
 
   for (let version = appliedCount; version < MIGRATIONS.length; version++) {
     await db.withTransactionAsync(async () => {

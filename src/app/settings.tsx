@@ -1,14 +1,29 @@
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useState, useTransition } from 'react';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { GlassButton } from '@/components/glass-button';
 import { NativeSwitch } from '@/components/native-switch';
 import { colors } from '@/constants/colors';
+import { exportDatabase } from '@/db/database-copies';
+import { describeError } from '@/describe-error';
 import { startRequiringFaceId, stopRequiringFaceId } from '@/lock/app-lock';
 import { getUsdRate, setUsdRate } from '@/settings/conversion-rates';
 import { useIsFaceIdRequired } from '@/settings/face-id-requirement';
 import { HOME_CURRENCY, parseConversionRate } from '@/transactions/money';
 
 export default function SettingsScreen() {
+  const db = useSQLiteContext();
+  const [isExporting, startExporting] = useTransition();
+  const exportCopy = () =>
+    startExporting(async () => {
+      try {
+        await exportDatabase(db);
+      } catch (error) {
+        Alert.alert('Couldn’t export', describeError(error));
+      }
+    });
+
   const [rateText, setRateText] = useState(() => {
     const rate = getUsdRate();
     return rate === null ? '' : String(rate);
@@ -86,6 +101,13 @@ export default function SettingsScreen() {
         {hasNoPasscode
           ? 'This iPhone has no passcode. Set one in iOS Settings to lock Spentry.'
           : 'Spentry asks for Face ID or your passcode whenever you open it. Bank SMS are still logged while it is locked.'}
+      </Text>
+
+      <Text style={[styles.sectionTitle, styles.followingSection]}>Data</Text>
+      <GlassButton label="Export Database" onPress={exportCopy} isDisabled={isExporting} fullWidth />
+      <Text style={styles.footnote}>
+        Spentry keeps your data on this iPhone only, out of iCloud and computer backups. Export a copy to keep it safe.
+        The copy isn’t encrypted, so store it somewhere private.
       </Text>
     </ScrollView>
   );

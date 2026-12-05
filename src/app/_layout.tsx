@@ -6,6 +6,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { colors } from '@/constants/colors';
 import { migrateDatabase } from '@/db/database';
+import { snapshotDatabase } from '@/db/database-copies';
 import { reparseUnrecognizedSms } from '@/db/sms-store';
 import { AppLockGate } from '@/lock/app-lock-gate';
 import { excludeDirectoryFromBackup } from '@/native/backup-exclusion';
@@ -14,7 +15,9 @@ import { BankSmsInboxProvider } from '@/sms/bank-sms-inbox-provider';
 async function prepareDatabase(db: SQLiteDatabase) {
   // Bank SMS stay on this device only: no iCloud or computer backups. Covers the WAL sidecars too.
   await excludeDirectoryFromBackup(db.databasePath.slice(0, db.databasePath.lastIndexOf('/')));
-  await migrateDatabase(db);
+  await migrateDatabase(db, {
+    beforeMigrating: (appliedCount) => snapshotDatabase(db, `spentry-v${appliedCount}.db`),
+  });
   await reparseUnrecognizedSms(db);
 }
 
