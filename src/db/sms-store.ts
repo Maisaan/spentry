@@ -646,6 +646,19 @@ export async function listTransactions(
   return rows.map(toStoredTransaction);
 }
 
+export type HouseholdCandidate = StoredTransaction & { smsReceivedAt: string | null };
+
+/** Every transaction not hidden from the household, plus any it already shows. */
+export async function listHouseholdCandidates(db: Database): Promise<HouseholdCandidate[]> {
+  const rows = await db.getAllAsync<TransactionRow & { sms_received_at: string | null }>(
+    `SELECT ${TRANSACTION_COLUMNS}, s.received_at AS sms_received_at
+     FROM ${TRANSACTIONS_WITH_NAMES} LEFT JOIN sms_messages s ON s.id = t.sms_id
+     WHERE t.household_visibility IS NOT 'hidden' OR t.household_record_name IS NOT NULL
+     ORDER BY t.occurred_at, t.id`,
+  );
+  return rows.map((row) => ({ ...toStoredTransaction(row), smsReceivedAt: row.sms_received_at }));
+}
+
 // A purchase you logged from its payment password is completed by its purchase SMS, however late that comes.
 async function recordCardPurchase(db: Database, smsId: number, purchase: CardTransaction): Promise<void> {
   const loggedFromPassword = await findPurchaseLoggedFromPassword(db, purchase);
