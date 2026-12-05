@@ -30,15 +30,21 @@ export default function TransactionsScreen() {
   const [search, setSearch] = useState('');
   const isSearching = search.trim() !== '';
 
+  // The filter travels with its rows, so labels never describe a month or search the rows aren't from yet.
   const loadOverview = useCallback(
-    (db: Database) => loadTransactionsOverview(db, isSearching ? { source, search } : { source, month }),
+    async (db: Database) => {
+      const shownSearch = isSearching ? search.trim() : undefined;
+      const filter = shownSearch === undefined ? { source, month } : { source, search: shownSearch };
+      return { month, source, search: shownSearch, overview: await loadTransactionsOverview(db, filter) };
+    },
     [isSearching, month, search, source],
   );
   const overview = useDatabaseQuery(loadOverview);
+  const shownMonth = overview.status === 'ready' ? overview.data.month : month;
 
   return (
     <>
-      <Stack.Title large>{monthTitle(month, today)}</Stack.Title>
+      <Stack.Title large>{monthTitle(shownMonth, today)}</Stack.Title>
       <Stack.Toolbar placement="left">
         <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel="More">
           <Stack.Toolbar.MenuAction icon="banknote" onPress={() => router.push('/loans')}>
@@ -68,7 +74,7 @@ export default function TransactionsScreen() {
           icon="chevron.left"
           accessibilityLabel="Previous month"
           hidden={isSearching}
-          disabled={overview.status === 'ready' && !overview.data.hasEarlierTransactions}
+          disabled={overview.status === 'ready' && !overview.data.overview.hasEarlierTransactions}
           onPress={() => setMonth(shiftMonth(month, -1))}
         />
         <Stack.Toolbar.Button
@@ -86,15 +92,7 @@ export default function TransactionsScreen() {
         </ScrollView>
       ) : (
         overview.status === 'ready' && (
-          <TransactionList
-            overview={overview.data}
-            today={today}
-            month={month}
-            monthName={monthTitle(month, today)}
-            search={isSearching ? search.trim() : undefined}
-            source={source}
-            onSourceChange={setSource}
-          />
+          <TransactionList loaded={overview.data} today={today} onSourceChange={setSource} />
         )
       )}
       {/* Keep after the list: the large title only collapses when the list is the screen's first native view. */}
@@ -106,16 +104,14 @@ export default function TransactionsScreen() {
 }
 
 type TransactionListProps = {
-  overview: TransactionsOverview;
+  loaded: { month: Month; source: Source | undefined; search: string | undefined; overview: TransactionsOverview };
   today: string;
-  month: Month;
-  monthName: string;
-  search: string | undefined;
-  source: Source | undefined;
   onSourceChange: (source: Source | undefined) => void;
 };
 
-function TransactionList({ overview, today, month, monthName, search, source, onSourceChange }: TransactionListProps) {
+function TransactionList({ loaded, today, onSourceChange }: TransactionListProps) {
+  const { month, source, search, overview } = loaded;
+  const monthName = monthTitle(month, today);
   const inboxProblem = useBankSmsInboxProblem();
   const { transactions, sources, possibleTransferCount, missedPurchaseCount, unreadableSmsCount, owedLoans } = overview;
 

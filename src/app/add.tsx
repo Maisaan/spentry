@@ -129,11 +129,11 @@ export default function AddScreen() {
 function useLastCashCategory(merchant: string): CategoryId | null {
   const name = merchant.trim();
   const loadLastCategory = useCallback(
-    (db: Database) => (name ? lastCashCategoryFor(db, name) : Promise.resolve(null)),
+    async (db: Database) => ({ name, category: name ? await lastCashCategoryFor(db, name) : null }),
     [name],
   );
   const lastCategory = useDatabaseQuery(loadLastCategory);
-  return lastCategory.status === 'ready' ? lastCategory.data : null;
+  return lastCategory.status === 'ready' && lastCategory.data.name === name ? lastCategory.data.category : null;
 }
 
 function CurrencyMenu({ currency, onChange }: { currency: string; onChange: (currency: string) => void }) {
