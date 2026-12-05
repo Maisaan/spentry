@@ -330,6 +330,7 @@ describe('sms store', () => {
           category: 'groceries',
           loan: null,
           isSelfTransfer: false,
+          hasSms: false,
         },
       ]);
       expect(await getTransactionDetail(db, cash[0].id)).toMatchObject({ smsBody: null });
@@ -713,6 +714,31 @@ describe('sms store', () => {
       expect(await listTransactions(db)).toMatchObject([{ merchant: 'Hussain Ali', isSelfTransfer: true }]);
     });
 
+    it('keeps a loan you marked when a slip says the transfer went to your own account', async () => {
+      await ingestSms(db, TRANSFER_SMS, SMS_AT);
+      const [texted] = await listTransactions(db);
+      await markAsLoan(db, texted.id);
+
+      await logSlipTransfer(db, { ...SLIP, isSelfTransfer: true });
+
+      expect(await listTransactions(db)).toMatchObject([
+        { merchant: 'Hussain Ali', isSelfTransfer: false, loan: { owedMinor: 100 } },
+      ]);
+    });
+
+    it('keeps an unnamed transfer unnamed when only its amount is edited, so a later slip still names it', async () => {
+      await ingestSms(db, TRANSFER_SMS, SMS_AT);
+      const [texted] = await listTransactions(db);
+      expect(texted).toMatchObject({ merchant: 'MIB transfer', isNamed: false });
+
+      await editTransaction(db, texted.id, { merchant: '', currency: 'MVR', amountMinor: 100 });
+      await logSlipTransfer(db, SLIP);
+
+      const [transfer, ...others] = await listTransactions(db);
+      expect(others).toEqual([]);
+      expect(transfer).toMatchObject({ id: texted.id, merchant: 'Hussain Ali', isNamed: true });
+    });
+
     it('makes a transfer a self transfer, dropping its loan, and back', async () => {
       await ingestSms(db, TRANSFER_SMS, SMS_AT);
       const [transfer] = await listTransactions(db);
@@ -796,6 +822,7 @@ describe('sms store', () => {
         category: 'other',
         loan: null,
         isSelfTransfer: false,
+        hasSms: true,
       },
     ]);
   });

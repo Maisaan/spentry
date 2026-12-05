@@ -5,13 +5,13 @@ import { useCallback, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { CategoryIcon } from '@/components/category-icon';
+import { confirmDeleteTransaction } from '@/components/confirm-delete-transaction';
 import { GlassButton } from '@/components/glass-button';
 import { LoanReturns, LoanSwitchRow } from '@/components/loan-section';
 import { SwitchRow } from '@/components/native-switch';
 import { colors } from '@/constants/colors';
 import type { Database } from '@/db/database';
 import {
-  deleteTransaction,
   editTransaction,
   getTransactionDetail,
   setSelfTransfer,
@@ -19,6 +19,7 @@ import {
 } from '@/db/sms-store';
 import { useDatabaseQuery } from '@/db/use-database-query';
 import { describeError } from '@/describe-error';
+import { useConversionRates } from '@/settings/conversion-rates';
 import { fullDateTime } from '@/transactions/calendar';
 import { categoryById } from '@/transactions/categories';
 import { formatAmount, HOME_CURRENCY } from '@/transactions/money';
@@ -56,24 +57,7 @@ function Summary({ transaction, onEdit }: { transaction: TransactionDetail; onEd
   const chooseCategory = () =>
     router.push({ pathname: '/choose-category', params: { transactionId: transaction.id } });
 
-  const confirmDelete = () => {
-    const hasSms = transaction.smsBody !== null;
-    const hasReturns = Boolean(transaction.loan?.returnedMinor);
-    const alsoDeleted =
-      hasSms && hasReturns ? 'Its SMS and returns are' : hasSms ? 'Its SMS is' : hasReturns ? 'Its returns are' : null;
-    const consequence = `${alsoDeleted ? `${alsoDeleted} deleted too. ` : ''}This can’t be undone.`;
-    Alert.alert(`Delete this ${noun}?`, consequence, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () =>
-          deleteTransaction(db, transaction.id)
-            .then(() => router.back())
-            .catch((error: unknown) => Alert.alert(`Couldn’t delete the ${noun}`, describeError(error))),
-      },
-    ]);
-  };
+  const confirmDelete = () => confirmDeleteTransaction(db, transaction, { onDeleted: () => router.back() });
 
   return (
     <View style={styles.sheet}>
@@ -147,6 +131,7 @@ function SelfTransferSwitchRow({ transaction }: { transaction: TransactionDetail
 }
 
 function Footnote({ transaction }: { transaction: TransactionDetail }) {
+  const rates = useConversionRates();
   const notes: string[] = [];
   if (transaction.kind === 'transfer' && transaction.slipText === null) {
     notes.push(
@@ -156,7 +141,11 @@ function Footnote({ transaction }: { transaction: TransactionDetail }) {
     );
   }
   if (transaction.currency !== HOME_CURRENCY) {
-    notes.push(`Charged in ${transaction.currency}. Not converted to ${HOME_CURRENCY}.`);
+    notes.push(
+      rates.has(transaction.currency)
+        ? `Charged in ${transaction.currency}. Totals count it in ${HOME_CURRENCY} at your rate.`
+        : `Charged in ${transaction.currency}. Not converted to ${HOME_CURRENCY}.`,
+    );
   }
   return notes.length > 0 ? <Text style={styles.footnote}>{notes.join(' ')}</Text> : null;
 }
@@ -186,10 +175,11 @@ function OriginalText({ title, text }: { title: string; text: string }) {
 
 function EditForm({ transaction, onDone }: { transaction: TransactionDetail; onDone: () => void }) {
   const db = useSQLiteContext();
-  const [merchant, setMerchant] = useState(transaction.merchant);
+  const isUnnamedTransfer = transaction.kind === 'transfer' && !transaction.isNamed;
+  const [merchant, setMerchant] = useState(isUnnamedTransfer ? '' : transaction.merchant);
   const [amountText, setAmountText] = useState(formatAmount(transaction.amountMinor));
   const amount = parseAmount(amountText, transaction.currency);
-  const canSave = merchant.trim() !== '' && amount !== null;
+  const canSave = (merchant.trim() !== '' || isUnnamedTransfer) && amount !== null;
 
   const save = () => {
     if (!amount) return;
@@ -213,6 +203,8 @@ function EditForm({ transaction, onDone }: { transaction: TransactionDetail; onD
             style={styles.input}
             value={merchant}
             onChangeText={setMerchant}
+            placeholder={isUnnamedTransfer ? transaction.merchant : undefined}
+            placeholderTextColor={colors.secondaryLabel}
             autoFocus
             autoCapitalize="words"
             returnKeyType="done"

@@ -15,6 +15,7 @@ const transaction = (
   kind: 'card',
   loan,
   isSelfTransfer: false,
+  hasSms: true,
   bank: 'BML',
   cardLast4: '2207',
   occurredAt,

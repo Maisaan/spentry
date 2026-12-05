@@ -60,6 +60,10 @@ export function useLockState(): LockState {
   return useSyncExternalStore(subscribe, currentLockState);
 }
 
+export function isAppLocked(): boolean {
+  return state.isLocked;
+}
+
 export function unlock() {
   if (canPromptForUnlock(state)) void promptForUnlock();
 }

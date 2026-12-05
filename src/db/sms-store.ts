@@ -21,13 +21,14 @@ type SharedFields = Pick<CardTransaction, 'occurredAt' | 'currency' | 'amountMin
   loan: Loan | null;
   /** A transfer between your own accounts, which isn't spending. */
   isSelfTransfer: boolean;
+  hasSms: boolean;
 };
 /** `merchant` is the name to show (yours, if you renamed it); `merchantInSms` is how the bank wrote it. */
 export type StoredCardTransaction = Omit<CardTransaction, 'cardLast4' | 'approvalCode'> &
   Partial<Pick<CardTransaction, 'cardLast4' | 'approvalCode'>> &
   SharedFields & { kind: 'card'; merchantInSms: string };
 /** `merchant` holds whoever received the transfer, or "<bank> transfer" until you name them. */
-export type StoredTransfer = SharedFields & { kind: 'transfer'; bank: Bank };
+export type StoredTransfer = SharedFields & { kind: 'transfer'; bank: Bank; isNamed: boolean };
 type StoredCashTransaction = SharedFields & { kind: 'cash' };
 export type StoredTransaction = StoredCardTransaction | StoredTransfer | StoredCashTransaction;
 /** Where the money came from: a bank account or cash. */
@@ -309,8 +310,12 @@ export async function logSlipTransfer(
       ...sameTransferParams({ ...entry, occurredAt, references }),
     );
     if (texted) {
+      // A loan you marked outranks the slip's guess that the money went to your own account.
       await db.runAsync(
-        'UPDATE transactions SET merchant = ?, category = ?, slip_text = ?, is_self_transfer = ? WHERE id = ?',
+        `UPDATE transactions
+         SET merchant = ?, category = ?, slip_text = ?,
+             is_self_transfer = (? AND NOT EXISTS (SELECT 1 FROM loans WHERE transaction_id = transactions.id))
+         WHERE id = ?`,
         entry.merchant,
         entry.category,
         entry.slipText,
@@ -597,7 +602,7 @@ const TRANSACTIONS_WITH_NAMES = `transactions t
 const TRANSACTION_COLUMNS = `t.id, t.kind, t.bank, t.card_last4, t.occurred_at, t.currency, t.amount_minor,
   COALESCE(p.display_name, t.merchant) AS merchant, t.merchant AS merchant_in_sms,
   t.merchant_country, t.reference_no, t.approval_code, COALESCE(t.category, p.category) AS category,
-  t.is_self_transfer, l.transaction_id IS NOT NULL AS is_loan, COALESCE(r.returned_minor, 0) AS loan_returned_minor,
+  t.is_self_transfer, t.sms_id IS NOT NULL AS has_sms, l.transaction_id IS NOT NULL AS is_loan, COALESCE(r.returned_minor, 0) AS loan_returned_minor,
   r.last_returned_at AS loan_last_returned_at`;
 
 export async function listTransactions(
@@ -667,6 +672,7 @@ type TransactionRow = {
   approval_code: string | null;
   category: string | null;
   is_self_transfer: number;
+  has_sms: number;
   is_loan: number;
   loan_returned_minor: number;
   loan_last_returned_at: string | null;
@@ -680,6 +686,7 @@ function toStoredTransaction(row: TransactionRow): StoredTransaction {
     amountMinor: row.amount_minor,
     merchant: row.merchant,
     isSelfTransfer: Boolean(row.is_self_transfer),
+    hasSms: Boolean(row.has_sms),
     loan: row.is_loan
       ? {
           returnedMinor: row.loan_returned_minor,
@@ -697,6 +704,7 @@ function toStoredTransaction(row: TransactionRow): StoredTransaction {
       kind: 'transfer',
       bank: row.bank,
       merchant: row.merchant || `${row.bank} transfer`,
+      isNamed: row.merchant !== '',
       category: chosenCategory ?? 'transfers',
     };
   }

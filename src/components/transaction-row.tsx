@@ -1,14 +1,14 @@
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { colors } from '@/constants/colors';
-import { deleteTransaction, sourceOf, type StoredTransaction } from '@/db/sms-store';
-import { describeError } from '@/describe-error';
+import { sourceOf, type StoredTransaction } from '@/db/sms-store';
 import { formatAmount, formatMoney } from '@/transactions/money';
 
 import { CategoryIcon } from './category-icon';
+import { confirmDeleteTransaction } from './confirm-delete-transaction';
 
 /** `detail` replaces the usual source and time line. */
 export function TransactionRow({ transaction, detail }: { transaction: StoredTransaction; detail?: string }) {
@@ -19,16 +19,16 @@ export function TransactionRow({ transaction, detail }: { transaction: StoredTra
   const loanStatus = loan && (loan.owedMinor > 0 ? `${formatAmount(loan.owedMinor)} owed` : 'Repaid');
   const status = transaction.isSelfTransfer ? 'Self transfer' : loanStatus;
 
-  const remove = () =>
-    deleteTransaction(db, id).catch((error: unknown) => Alert.alert('Couldn’t delete it', describeError(error)));
-
   return (
     <ReanimatedSwipeable
       friction={2}
       rightThreshold={40}
       overshootRight={false}
-      renderRightActions={() => (
-        <Pressable onPress={remove} accessibilityRole="button" style={styles.deleteAction}>
+      renderRightActions={(_progress, _translation, swipeable) => (
+        <Pressable
+          onPress={() => confirmDeleteTransaction(db, transaction, { onCancel: swipeable.close })}
+          accessibilityRole="button"
+          style={styles.deleteAction}>
           <Text style={styles.deleteLabel}>Delete</Text>
         </Pressable>
       )}>
@@ -37,7 +37,9 @@ export function TransactionRow({ transaction, detail }: { transaction: StoredTra
         accessibilityRole="button"
         accessibilityLabel={[merchant, formatMoney(transaction), meta, status].filter(Boolean).join(', ')}
         accessibilityActions={[{ name: 'delete', label: 'Delete' }]}
-        onAccessibilityAction={(event) => event.nativeEvent.actionName === 'delete' && remove()}
+        onAccessibilityAction={(event) =>
+          event.nativeEvent.actionName === 'delete' && confirmDeleteTransaction(db, transaction)
+        }
         style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
         <CategoryIcon category={transaction.category} />
         <View style={styles.details}>
