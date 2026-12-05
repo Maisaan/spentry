@@ -4,7 +4,6 @@ import { formatMoney } from '@/transactions/money';
 import { writeTransaction, type Database } from './database';
 
 export type LoanReturn = { id: number; returnedAt: string; amountMinor: number };
-export type LoanReturnEntry = { amountMinor: number; returnedAt: Date };
 
 export async function markAsLoan(db: Database, transactionId: number): Promise<void> {
   await writeTransaction(db, async () => {
@@ -19,7 +18,11 @@ export async function unmarkLoan(db: Database, transactionId: number): Promise<v
   });
 }
 
-export async function addLoanReturn(db: Database, loanId: number, entry: LoanReturnEntry): Promise<void> {
+export async function addLoanReturn(
+  db: Database,
+  loanId: number,
+  entry: { amountMinor: number; returnedAt: Date },
+): Promise<void> {
   await writeTransaction(db, async () => {
     const loan = await db.getFirstAsync<{ currency: string; owedMinor: number }>(
       `SELECT t.currency,

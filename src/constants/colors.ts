@@ -20,7 +20,6 @@ export const colors = {
 
 /** For SVG icons, which take a plain hex string rather than a platform color. */
 export const iconHex = {
-  owed: { light: '#C93400', dark: '#FF9F0A' },
   repaid: { light: '#248A3D', dark: '#30D158' },
   tint: { light: '#007AFF', dark: '#0A84FF' },
 };

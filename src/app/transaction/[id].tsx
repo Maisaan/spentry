@@ -255,8 +255,6 @@ const styles = StyleSheet.create({
   message: { padding: 32, textAlign: 'center', fontSize: 15, color: colors.secondaryLabel },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 32 },
   topBarTitle: { fontSize: 17, fontWeight: '600', color: colors.label },
-  textButtonBold: { fontWeight: '600' },
-  textButtonDisabled: { opacity: 0.35 },
   hero: { alignItems: 'center', gap: 4, paddingTop: 2, paddingBottom: 22 },
   merchant: { fontSize: 20, fontWeight: '600', color: colors.label, marginTop: 8, textAlign: 'center' },
   amount: { fontSize: 34, fontWeight: '600', letterSpacing: -0.6, fontVariant: ['tabular-nums'], color: colors.label },

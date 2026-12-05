@@ -53,16 +53,10 @@ export function homeCurrencyTotal(
 
 export type ConvertedTotal = CurrencyTotal & { homeAmountMinor: number };
 
-export type HomeCurrencySummary = {
-  totalMinor: number;
-  convertedTotals: ConvertedTotal[];
-  unconvertedTotals: CurrencyTotal[];
-};
-
 export function summarizeInHomeCurrency(
   transactions: Pick<StoredTransaction, 'currency' | 'amountMinor'>[],
   rates: ConversionRates,
-): HomeCurrencySummary {
+): { totalMinor: number; convertedTotals: ConvertedTotal[]; unconvertedTotals: CurrencyTotal[] } {
   const convertedTotals: ConvertedTotal[] = [];
   const unconvertedTotals: CurrencyTotal[] = [];
   for (const total of totalsByCurrency(transactions)) {

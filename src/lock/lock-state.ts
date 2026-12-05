@@ -15,7 +15,7 @@ export type LockEvent =
   | { type: 'authenticationFinished'; didUnlock: boolean }
   | { type: 'requirementChanged'; isRequired: boolean };
 
-export type LockScreenMode = 'hidden' | 'privacyCover' | 'locked';
+type LockScreenMode = 'hidden' | 'privacyCover' | 'locked';
 
 export function initialLockState(isRequired: boolean, activity: AppActivity): LockState {
   return {

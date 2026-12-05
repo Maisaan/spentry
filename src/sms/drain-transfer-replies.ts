@@ -22,7 +22,7 @@ export async function drainTransferReplies(db: Database, replies: TransferReplie
 }
 
 // A reply that can't be read is dropped: its SMS stays in Review, where the transfer can be logged by hand.
-export async function applyTransferReply(db: Database, reply: TransferReplyEntry): Promise<void> {
+async function applyTransferReply(db: Database, reply: TransferReplyEntry): Promise<void> {
   const smsId = await findSmsIdByBody(db, reply.smsMessage);
   if (smsId === null) return;
 

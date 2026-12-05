@@ -1,5 +1,4 @@
 // Bulk-variant path data copied from iconsax-react-native 0.0.8 (MIT), drawn on a 24×24 grid.
-export type IconPath = { d: string; opacity?: number };
 
 export const ICONSAX_BULK = {
   cart: [
@@ -76,6 +75,6 @@ export const ICONSAX_BULK = {
       d: 'M16 11.25h-3.25V8c0-.41-.34-.75-.75-.75s-.75.34-.75.75v3.25H8c-.41 0-.75.34-.75.75s.34.75.75.75h3.25V16c0 .41.34.75.75.75s.75-.34.75-.75v-3.25H16c.41 0 .75-.34.75-.75s-.34-.75-.75-.75Z',
     },
   ],
-} satisfies Record<string, IconPath[]>;
+} satisfies Record<string, { d: string; opacity?: number }[]>;
 
 export type IconsaxIconName = keyof typeof ICONSAX_BULK;
