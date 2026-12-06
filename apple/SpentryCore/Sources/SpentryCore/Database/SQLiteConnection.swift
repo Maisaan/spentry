@@ -128,6 +128,7 @@ public final class SQLiteConnection {
   }
 
   /// `BEGIN IMMEDIATE` … `COMMIT`, rolled back if `body` throws. Writes never nest.
+  @discardableResult
   public func write<T>(_ body: () throws -> T) throws -> T {
     precondition(transactionDepth == 0, "Writes must not nest.")
     transactionDepth += 1

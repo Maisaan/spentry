@@ -1,0 +1,51 @@
+import Foundation
+import Testing
+@testable import SpentryCore
+
+@Suite struct DatabaseCopiesTests {
+  private func temporaryDirectory() throws -> URL {
+    let directory = FileManager.default.temporaryDirectory.appending(path: "DatabaseCopiesTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    return directory
+  }
+
+  @Test func namesCopiesLikeTheExpoBuild() {
+    #expect(migrationSnapshotName(appliedCount: 7) == "spentry-v7.db")
+    #expect(exportCopyName(now: parseInstant("2026-12-05T19:30:00Z")!) == "spentry-2026-12-06.db")
+  }
+
+  @Test func snapshotsWhatIsStillInTheWal() throws {
+    let directory = try temporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let db = try SQLiteConnection(path: directory.appending(path: "spentry.db").path(percentEncoded: false))
+    try migrateDatabase(db)
+    try ingestSms(db, "Your OTP is 123456", 0)
+
+    try snapshotDatabase(db, name: "spentry-v10.db", in: directory)
+
+    let snapshot = try SQLiteConnection(path: directory.appending(path: "spentry-v10.db").path(percentEncoded: false))
+    #expect(try snapshot.rows("SELECT body FROM sms_messages").map { $0.string("body") } == ["Your OTP is 123456"])
+    #expect(try snapshot.first("PRAGMA user_version")?.int("user_version") == migrations.count)
+  }
+
+  @Test func deletesACopyWithItsSidecarsAndRefusesAMissingOne() throws {
+    let directory = try temporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let db = try SQLiteConnection.inMemory()
+    try migrateDatabase(db)
+    let copy = try copyDatabaseForExport(db, in: directory, now: 0)
+    #expect(copy.lastPathComponent == "spentry-1970-01-01.db")
+    for suffix in ["-wal", "-shm", "-journal"] {
+      FileManager.default.createFile(atPath: copy.path(percentEncoded: false) + suffix, contents: Data())
+    }
+    let untouched = directory.appending(path: "spentry.db")
+    FileManager.default.createFile(atPath: untouched.path(percentEncoded: false), contents: Data())
+
+    try deleteDatabaseCopy(name: copy.lastPathComponent, in: directory)
+
+    let remaining = try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false))
+    #expect(remaining == ["spentry.db"])
+    let missingPath = copy.path(percentEncoded: false)
+    #expect(throws: SpentryError("Database \(missingPath) not found")) { try deleteDatabaseCopy(name: copy.lastPathComponent, in: directory) }
+  }
+}

@@ -80,7 +80,7 @@ private func splitFrom(_ value: Any) -> Split? {
 }
 
 // JS treats an array as an object keyed by index, so `isNumberRecord` accepts one too.
-private func integerRecord(_ value: Any) -> [String: Int]? {
+func integerRecord(_ value: Any) -> [String: Int]? {
   let entries: [(String, Any)]
   if let object = value as? [String: Any] {
     entries = Array(object)
