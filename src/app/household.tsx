@@ -1,13 +1,17 @@
 import { router } from 'expo-router';
-import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { Pressable, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
 
 import { CategoryIcon } from '@/components/category-icon';
 import { RowSeparator } from '@/components/day-section';
+import { GlassButton } from '@/components/glass-button';
+import { HOUSEHOLD_PITCH } from '@/components/household-settings';
 import { colors } from '@/constants/colors';
 import type { Database } from '@/db/database';
 import { getHousehold, listHouseholdEntries, type Household, type HouseholdEntry } from '@/db/household-store';
 import { useDatabaseQuery } from '@/db/use-database-query';
 import { outstandingBalances } from '@/household/balances';
+import { useHouseholdActions } from '@/household/household-provider';
 import { dayTitle, maldivesToday } from '@/transactions/calendar';
 import { isCategoryId } from '@/transactions/categories';
 import { formatAmount, formatMoney } from '@/transactions/money';
@@ -23,8 +27,14 @@ export default function HouseholdScreen() {
   const query = useDatabaseQuery(loadHousehold);
 
   if (query.status === 'loading') return null;
-  if (query.status === 'error') return <Text style={[styles.message, styles.error]}>{query.message}</Text>;
-  if (!query.data) return <Text style={styles.message}>You’re not in a household. Create one in Settings.</Text>;
+  if (query.status === 'error') {
+    return (
+      <MessageScreen>
+        <Text style={[styles.message, styles.error]}>{query.message}</Text>
+      </MessageScreen>
+    );
+  }
+  if (!query.data) return <NoHousehold />;
   const { household, entries } = query.data;
 
   const unsettled = entries.filter((entry) => unpaidShares(entry).length > 0);
@@ -57,6 +67,30 @@ export default function HouseholdScreen() {
         </Text>
       }
     />
+  );
+}
+
+function MessageScreen({ children }: { children: ReactNode }) {
+  return (
+    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.messageContent}>
+      {children}
+    </ScrollView>
+  );
+}
+
+function NoHousehold() {
+  const actions = useHouseholdActions();
+
+  return (
+    <MessageScreen>
+      <Text style={styles.emptyTitle}>You’re not in a household</Text>
+      <Text style={styles.message}>{HOUSEHOLD_PITCH}</Text>
+      {actions.isAvailable ? (
+        <GlassButton label="Create Household" onPress={() => router.push('/household-create')} prominent fullWidth />
+      ) : (
+        <Text style={styles.message}>Households need the iOS app build with iCloud sync.</Text>
+      )}
+    </MessageScreen>
   );
 }
 
@@ -162,5 +196,7 @@ const styles = StyleSheet.create({
   amountColumn: { alignItems: 'flex-end', gap: 1 },
   amount: { fontSize: 16, fontWeight: '500', fontVariant: ['tabular-nums'], color: colors.label },
   message: { padding: 32, textAlign: 'center', fontSize: 15, color: colors.secondaryLabel },
+  messageContent: { paddingHorizontal: 20, paddingTop: 24, gap: 12 },
+  emptyTitle: { fontSize: 20, fontWeight: '600', textAlign: 'center', color: colors.label },
   error: { color: colors.destructive },
 });

@@ -13,6 +13,9 @@ import { describeRatio } from '@/household/ratio-text';
 
 import { GlassButton } from './glass-button';
 
+export const HOUSEHOLD_PITCH =
+  'Share spending with a partner or housemates through iCloud. They see the transactions you log from then on, as yours; anything older stays private. You choose what to split.';
+
 export function HouseholdSettings() {
   const actions = useHouseholdActions();
   const household = useDatabaseQuery(getHousehold);
@@ -26,10 +29,7 @@ export function HouseholdSettings() {
       ) : (
         <>
           <GlassButton label="Create Household" onPress={() => router.push('/household-create')} fullWidth />
-          <Text style={styles.footnote}>
-            Share spending with a partner or housemates through iCloud. They see the transactions you log from then
-            on, as yours; anything older stays private. You choose what to split.
-          </Text>
+          <Text style={styles.footnote}>{HOUSEHOLD_PITCH}</Text>
         </>
       )}
       {actions.problem && <Text style={[styles.footnote, styles.error]}>Household sync: {actions.problem}</Text>}
