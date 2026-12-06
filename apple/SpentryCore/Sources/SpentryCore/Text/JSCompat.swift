@@ -22,9 +22,12 @@ extension String {
   public var jsLength: Int { utf16.count }
 }
 
-/// `Math.round`: halves round towards +∞.
+/// `Math.round`: halves round towards +∞, and a negative value that rounds to zero gives -0 (Intl prints it as "-0").
 public func jsRound(_ value: Double) -> Double {
-  (value + 0.5).rounded(.down)
+  guard value.isFinite else { return value }
+  let floor = value.rounded(.down)
+  let rounded = value - floor >= 0.5 ? floor + 1 : floor
+  return rounded == 0 && value < 0 ? -0.0 : rounded
 }
 
 /// `Number.MAX_SAFE_INTEGER`.

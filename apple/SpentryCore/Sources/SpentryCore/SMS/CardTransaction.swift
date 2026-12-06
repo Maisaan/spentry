@@ -55,14 +55,19 @@ private let maldivesUtcOffset = "+05:00"
 public let amountPattern = #"(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\.[0-9]{2}"#
 
 public func toMaldivesIsoTime(twoDigitYear: String, month: String, day: String, time: String) -> String? {
-  let year = 2000 + Int(jsNumber(twoDigitYear))
-  let monthIndex = Int(jsNumber(month)) - 1
+  let yearNumber = jsNumber(twoDigitYear)
+  let monthNumber = jsNumber(month)
   let dayNumber = jsNumber(day)
+  guard [yearNumber, monthNumber, dayNumber].allSatisfy({ $0.isFinite && $0 == $0.rounded(.towardZero) && abs($0) < 1e6 }) else { return nil }
+  let year = 2000 + Int(yearNumber)
+  let monthIndex = Int(monthNumber) - 1
   let calendarDate = utcParts(utcEpochMs(year: year, monthIndex: monthIndex, day: Int(dayNumber)))
   let isRealDate = calendarDate.year == year && calendarDate.month - 1 == monthIndex && Double(calendarDate.day) == dayNumber
 
+  // Like `const [hours, minutes, seconds] = time.split(':').map(Number)`: extra parts are ignored, missing ones are NaN.
   let parts = time.split(separator: ":", omittingEmptySubsequences: false).map { jsNumber(String($0)) }
-  let isRealTime = parts.count == 3 && parts[0] <= 23 && parts[1] <= 59 && parts[2] <= 59
+  let part = { (index: Int) in index < parts.count ? parts[index] : .nan }
+  let isRealTime = part(0) <= 23 && part(1) <= 59 && part(2) <= 59
 
   guard isRealDate, isRealTime else { return nil }
   return "20\(twoDigitYear)-\(month)-\(day)T\(time)\(maldivesUtcOffset)"
