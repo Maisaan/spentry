@@ -29,3 +29,11 @@ public func jsRound(_ value: Double) -> Double {
 
 /// `Number.MAX_SAFE_INTEGER`.
 public let maxSafeInteger: Int64 = 9_007_199_254_740_991
+
+/// `Number(string)` for decimal text: blank is 0, anything unparsable is NaN.
+public func jsNumber(_ text: String) -> Double {
+  let trimmed = text.jsTrimmed
+  if trimmed.isEmpty { return 0 }
+  guard trimmed.allSatisfy({ $0.isASCII && ($0.isNumber || $0 == "." || $0 == "-" || $0 == "+" || $0 == "e" || $0 == "E") }) else { return .nan }
+  return Double(trimmed) ?? .nan
+}
