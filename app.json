@@ -65,6 +65,7 @@
       ],
       "./plugins/with-nvm-node-binary",
       "./plugins/with-cloud-sharing-scene-delegate",
+      "./plugins/with-iconsax-symbols",
       "@bacons/apple-targets"
     ],
     "experiments": {

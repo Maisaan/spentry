@@ -1,4 +1,4 @@
-import { Button, DatePicker, HStack, Host, Image, Menu, Text as SwiftText } from '@expo/ui/swift-ui';
+import { Button, DatePicker, HStack, Host, Image, Label, Menu, Text as SwiftText } from '@expo/ui/swift-ui';
 import { buttonStyle, controlSize } from '@expo/ui/swift-ui/modifiers';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -7,6 +7,7 @@ import { Alert, InputAccessoryView, Keyboard, Pressable, StyleSheet, Text, TextI
 
 import { CategoryGrid } from '@/components/category-grid';
 import { GlassButton } from '@/components/glass-button';
+import { iconsaxAssetName } from '@/components/iconsax-symbol';
 import { NativeSwitch } from '@/components/native-switch';
 import { colors } from '@/constants/colors';
 import type { Database } from '@/db/database';
@@ -153,17 +154,18 @@ function CurrencyMenu({ currency, onChange }: { currency: string; onChange: (cur
         label={
           <HStack spacing={4}>
             <SwiftText>{currency}</SwiftText>
-            <Image systemName="chevron.down" size={11} />
+            <Image assetName={iconsaxAssetName('arrow-down')} size={11} />
           </HStack>
         }
         modifiers={[buttonStyle('glass'), controlSize('small')]}>
         {offered.map((option) => (
-          <Button
-            key={option}
-            label={option}
-            systemImage={option === currency ? 'checkmark' : undefined}
-            onPress={() => onChange(option)}
-          />
+          <Button key={option} onPress={() => onChange(option)}>
+            {option === currency ? (
+              <Label title={option} icon={<Image assetName={iconsaxAssetName('check')} />} />
+            ) : (
+              <SwiftText>{option}</SwiftText>
+            )}
+          </Button>
         ))}
       </Menu>
     </Host>

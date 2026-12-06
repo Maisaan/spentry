@@ -72,7 +72,7 @@ function Summary({ report }: { report: CaptureReport }) {
       <GlassButton
         fullWidth
         label="Copy log"
-        systemImage="doc.on.doc"
+        icon="document-copy"
         onPress={() => Clipboard.setStringAsync(JSON.stringify(report, null, 2))}
       />
       {missed.length > 0 && <Text style={styles.sectionTitle}>Missed purchases</Text>}

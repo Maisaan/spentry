@@ -1,8 +1,7 @@
 import { router } from 'expo-router';
 import Storage from 'expo-sqlite/kv-store';
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { PlatformColor, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/constants/colors';
 import type { Source } from '@/db/sms-store';
@@ -24,6 +23,7 @@ import {
 
 import { useCategoryColors } from './category-color';
 import { CategoryIcon } from './category-icon';
+import { Chevron } from './chevron';
 
 // Key predates the currency rows; renaming it would reset everyone's saved open state.
 const IS_OPEN_KEY = 'home.categoryBreakdownOpen';
@@ -69,7 +69,7 @@ export function SpendingBreakdown({ spending, rates, convertedTotals, month, sou
             <View key={total.group} style={{ flex: total.amountMinor, backgroundColor: colorOf(total.group) }} />
           ))}
         </View>
-        <SymbolView name={isOpen ? 'chevron.up' : 'chevron.down'} size={12} weight="semibold" tintColor="gray" />
+        <Chevron direction={isOpen ? 'up' : 'down'} size={13} />
       </Pressable>
       {isOpen && hasConvertedSpending && (
         <View style={styles.group}>
@@ -149,7 +149,7 @@ function GroupRow({
           <Text style={styles.label}>{label}</Text>
           <View style={styles.amountWithChevron}>
             <Text style={styles.amount}>{amount}</Text>
-            <SymbolView name="chevron.right" size={12} weight="semibold" tintColor={PlatformColor('tertiaryLabel')} />
+            <Chevron size={13} />
           </View>
         </View>
         <View style={styles.meter}>

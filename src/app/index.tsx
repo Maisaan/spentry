@@ -7,6 +7,7 @@ import { DaySectionHeader, RowSeparator } from '@/components/day-section';
 import { GlassButton } from '@/components/glass-button';
 import { HouseholdMonthBreakdown } from '@/components/household-month-breakdown';
 import { IconsaxIcon } from '@/components/iconsax-icon';
+import { ICONSAX_TOOLBAR_ICONS } from '@/components/iconsax-toolbar-icons';
 import { SourceFilter } from '@/components/source-filter';
 import { SpendingBreakdown } from '@/components/spending-breakdown';
 import { TransactionRow } from '@/components/transaction-row';
@@ -53,39 +54,42 @@ export default function TransactionsScreen() {
     <>
       <Stack.Title large>{monthTitle(shownMonth, today)}</Stack.Title>
       <Stack.Toolbar placement="left">
-        <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel="More">
-          <Stack.Toolbar.MenuAction icon="banknote" onPress={() => router.push('/lending')}>
+        <Stack.Toolbar.Menu icon={ICONSAX_TOOLBAR_ICONS.more} iconRenderingMode="template" accessibilityLabel="More">
+          <Stack.Toolbar.MenuAction icon={ICONSAX_TOOLBAR_ICONS.moneySend} iconRenderingMode="template" onPress={() => router.push('/lending')}>
             Lending
           </Stack.Toolbar.MenuAction>
           <Stack.Toolbar.MenuAction
-            icon="house"
+            icon={ICONSAX_TOOLBAR_ICONS.home}
+            iconRenderingMode="template"
             hidden={!household.isAvailable}
             onPress={() => router.push('/household')}>
             Household
           </Stack.Toolbar.MenuAction>
-          <Stack.Toolbar.MenuAction icon="gearshape" onPress={() => router.push('/settings')}>
+          <Stack.Toolbar.MenuAction icon={ICONSAX_TOOLBAR_ICONS.setting} iconRenderingMode="template" onPress={() => router.push('/settings')}>
             Settings
           </Stack.Toolbar.MenuAction>
         </Stack.Toolbar.Menu>
-        <Stack.Toolbar.Menu icon="plus" accessibilityLabel="Add">
-          <Stack.Toolbar.MenuAction icon="square.and.pencil" onPress={() => router.push('/add')}>
+        <Stack.Toolbar.Menu icon={ICONSAX_TOOLBAR_ICONS.add} iconRenderingMode="template" accessibilityLabel="Add">
+          <Stack.Toolbar.MenuAction icon={ICONSAX_TOOLBAR_ICONS.edit} iconRenderingMode="template" onPress={() => router.push('/add')}>
             Add cash spending
           </Stack.Toolbar.MenuAction>
-          <Stack.Toolbar.MenuAction icon="doc.on.clipboard" onPress={() => pasteBankRecord(db)}>
+          <Stack.Toolbar.MenuAction icon={ICONSAX_TOOLBAR_ICONS.clipboardImport} iconRenderingMode="template" onPress={() => pasteBankRecord(db)}>
             Paste SMS or slip
           </Stack.Toolbar.MenuAction>
         </Stack.Toolbar.Menu>
       </Stack.Toolbar>
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button
-          icon="chevron.left"
+          icon={ICONSAX_TOOLBAR_ICONS.arrowLeft}
+          iconRenderingMode="template"
           accessibilityLabel="Previous month"
           hidden={isSearching}
           disabled={overview.status === 'ready' && !overview.data.overview.hasEarlierTransactions}
           onPress={() => setMonth(shiftMonth(month, -1))}
         />
         <Stack.Toolbar.Button
-          icon="chevron.right"
+          icon={ICONSAX_TOOLBAR_ICONS.arrowRight}
+          iconRenderingMode="template"
           accessibilityLabel="Next month"
           hidden={isSearching}
           disabled={month >= currentMonth}

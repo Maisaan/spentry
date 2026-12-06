@@ -34,7 +34,7 @@ export default function SetupScreen() {
           prominent
           fullWidth
           label="Add the automation"
-          systemImage="plus.circle.fill"
+          icon="add-circle"
           onPress={() => Linking.openURL(AUTOMATION_SHARE_URL)}
         />
       )}
@@ -57,7 +57,7 @@ export default function SetupScreen() {
         prominent
         fullWidth
         label="Open Shortcuts"
-        systemImage="arrow.up.forward.app"
+        icon="export-square"
         onPress={() => Linking.openURL('shortcuts://')}
       />
       <Text style={styles.footnote}>

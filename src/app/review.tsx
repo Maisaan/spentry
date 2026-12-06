@@ -1,11 +1,11 @@
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { Alert, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAwareScrollView, KeyboardToolbar } from 'react-native-keyboard-controller';
 
+import { Chevron } from '@/components/chevron';
 import { GlassButton } from '@/components/glass-button';
 import { colors } from '@/constants/colors';
 import {
@@ -155,7 +155,7 @@ function NearbyCardPurchaseLink({ purchase }: { purchase: StoredCardTransaction 
           {description}
         </Text>
       </View>
-      <SymbolView name="chevron.right" size={12} weight="semibold" tintColor="gray" />
+      <Chevron />
     </Pressable>
   );
 }

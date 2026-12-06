@@ -78,7 +78,7 @@ function CurrencySection() {
       />
       {convertsUsd && (
         <SettingsRow
-          icon="convert"
+          icon="arrowSwapHorizontal"
           iconColor="teal"
           label="1 USD"
           control={

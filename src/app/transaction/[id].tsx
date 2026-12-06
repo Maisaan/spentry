@@ -1,10 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { SymbolView } from 'expo-symbols';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { CategoryIcon } from '@/components/category-icon';
+import { Chevron } from '@/components/chevron';
 import { confirmDeleteTransaction } from '@/components/confirm-delete-transaction';
 import { GlassButton } from '@/components/glass-button';
 import { HouseholdSection } from '@/components/household-section';
@@ -95,7 +95,7 @@ function Summary({ transaction, onEdit }: { transaction: TransactionDetail; onEd
           style={[styles.field, styles.divider]}>
           <Text style={styles.fieldLabel}>Category</Text>
           <Text style={[styles.fieldValue, styles.link]}>{category.label}</Text>
-          <SymbolView name="chevron.right" size={12} weight="semibold" tintColor="gray" />
+          <Chevron />
         </Pressable>
         {transaction.kind === 'transfer' && <SelfTransferSwitchRow transaction={transaction} />}
         {!transaction.isSelfTransfer && <LentSwitchRow transaction={transaction} />}
@@ -164,7 +164,7 @@ function OriginalText({ title, text }: { title: string; text: string }) {
         accessibilityState={{ expanded: isOpen }}
         style={styles.disclosure}>
         <Text style={styles.disclosureLabel}>{title}</Text>
-        <SymbolView name={isOpen ? 'chevron.up' : 'chevron.down'} size={13} weight="semibold" tintColor="gray" />
+        <Chevron direction={isOpen ? 'up' : 'down'} />
       </Pressable>
       {isOpen && (
         <Text style={[styles.sms, styles.divider]} selectable>

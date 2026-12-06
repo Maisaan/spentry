@@ -1,9 +1,9 @@
-import { SymbolView } from 'expo-symbols';
 import { Children, type ReactNode } from 'react';
 import { PlatformColor, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/constants/colors';
 
+import { Chevron } from './chevron';
 import { IconsaxIcon } from './iconsax-icon';
 import type { IconsaxIconName } from './iconsax-bulk-paths';
 
@@ -74,7 +74,6 @@ export function SettingsRow({
       <Text
         style={[
           styles.label,
-          control === undefined && styles.grow,
           role === 'action' && styles.actionLabel,
           role === 'destructive' && styles.error,
           isDisabled && styles.disabled,
@@ -88,7 +87,7 @@ export function SettingsRow({
           {value}
         </Text>
       )}
-      {isNavigation && <SymbolView name="chevron.right" size={13} weight="semibold" tintColor={colors.tertiaryLabel} />}
+      {isNavigation && <Chevron />}
     </>
   );
 
@@ -139,8 +138,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  label: { fontSize: 17, color: colors.label },
-  grow: { flex: 1 },
+  label: { flex: 1, fontSize: 17, color: colors.label },
   actionLabel: { color: colors.tint },
   value: { fontSize: 17, color: colors.secondaryLabel, flexShrink: 1 },
   disabled: { opacity: 0.4 },

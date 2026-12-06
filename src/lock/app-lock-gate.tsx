@@ -1,9 +1,9 @@
-import { SymbolView } from 'expo-symbols';
 import { useEffect } from 'react';
 import { Keyboard, StyleSheet, Text, View } from 'react-native';
 import { FullWindowOverlay } from 'react-native-screens';
 
 import { GlassButton } from '@/components/glass-button';
+import { IconsaxIcon } from '@/components/iconsax-icon';
 import { colors } from '@/constants/colors';
 
 import { unlock, useLockState, watchAppActivity } from './app-lock';
@@ -26,13 +26,13 @@ export function AppLockGate() {
   return (
     <FullWindowOverlay>
       <View style={styles.screen}>
-        <SymbolView name="lock.fill" size={44} tintColor={colors.secondaryLabel} />
+        <IconsaxIcon name="lock" size={48} color={colors.secondaryLabel} />
         {mode === 'locked' && (
           <>
             <Text style={styles.title}>Spentry is locked</Text>
             <GlassButton
               label="Unlock"
-              systemImage="faceid"
+              icon="scan"
               prominent
               size="large"
               isDisabled={lockState.isAuthenticating}

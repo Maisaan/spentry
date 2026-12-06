@@ -7,6 +7,8 @@ import { describeError } from '@/describe-error';
 import { useHouseholdActions } from '@/household/household-provider';
 import { describeRatio } from '@/household/ratio-text';
 
+import { ICONSAX_TOOLBAR_ICONS } from './iconsax-toolbar-icons';
+
 export function HouseholdMenu({ household }: { household: Household }) {
   const db = useSQLiteContext();
   const actions = useHouseholdActions();
@@ -43,24 +45,34 @@ export function HouseholdMenu({ household }: { household: Household }) {
 
   return (
     <Stack.Toolbar placement="right">
-      <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel="Manage household">
-        <Stack.Toolbar.MenuAction icon="person.crop.circle" subtitle={myName} onPress={renameMe}>
+      <Stack.Toolbar.Menu
+        icon={ICONSAX_TOOLBAR_ICONS.more}
+        iconRenderingMode="template"
+        accessibilityLabel="Manage household">
+        <Stack.Toolbar.MenuAction
+          icon={ICONSAX_TOOLBAR_ICONS.profileCircle}
+          iconRenderingMode="template"
+          subtitle={myName}
+          onPress={renameMe}>
           Your Name
         </Stack.Toolbar.MenuAction>
         <Stack.Toolbar.MenuAction
-          icon="chart.pie"
+          icon={ICONSAX_TOOLBAR_ICONS.percentageCircle}
+          iconRenderingMode="template"
           subtitle={describeRatio(household)}
           onPress={() => router.push('/household-ratio')}>
           Split
         </Stack.Toolbar.MenuAction>
         <Stack.Toolbar.MenuAction
-          icon="person.badge.plus"
+          icon={ICONSAX_TOOLBAR_ICONS.userAdd}
+          iconRenderingMode="template"
           hidden={!household.isHead}
           onPress={() => actions.manageMembers().catch(fail('Couldn’t open sharing'))}>
           Invite or Manage People
         </Stack.Toolbar.MenuAction>
         <Stack.Toolbar.MenuAction
-          icon={household.isHead ? 'trash' : 'rectangle.portrait.and.arrow.right'}
+          icon={household.isHead ? ICONSAX_TOOLBAR_ICONS.trash : ICONSAX_TOOLBAR_ICONS.logout}
+          iconRenderingMode="template"
           destructive
           onPress={confirmLeave}>
           {household.isHead ? 'Delete Household' : 'Leave Household'}

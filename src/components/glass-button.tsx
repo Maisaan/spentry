@@ -1,6 +1,8 @@
-import { Button, Host, Label, Text, type ButtonProps } from '@expo/ui/swift-ui';
+import { Button, Host, Image, Label, Text } from '@expo/ui/swift-ui';
 import { buttonStyle, controlSize, disabled, frame, tint } from '@expo/ui/swift-ui/modifiers';
 import { StyleSheet } from 'react-native';
+
+import { iconsaxAssetName, type IconsaxSymbol } from './iconsax-symbol';
 
 type GlassButtonProps = {
   label: string;
@@ -10,7 +12,7 @@ type GlassButtonProps = {
   fullWidth?: boolean;
   size?: 'small' | 'regular' | 'large';
   isDisabled?: boolean;
-  systemImage?: ButtonProps['systemImage'];
+  icon?: IconsaxSymbol;
 };
 
 export function GlassButton({
@@ -21,7 +23,7 @@ export function GlassButton({
   fullWidth = false,
   size = fullWidth ? 'large' : 'regular',
   isDisabled = false,
-  systemImage,
+  icon,
 }: GlassButtonProps) {
   const labelModifiers = fullWidth ? [frame({ maxWidth: Infinity })] : [];
 
@@ -36,8 +38,8 @@ export function GlassButton({
           disabled(isDisabled),
           ...(role === 'destructive' ? [tint('red')] : []),
         ]}>
-        {systemImage ? (
-          <Label title={label} systemImage={systemImage} modifiers={labelModifiers} />
+        {icon ? (
+          <Label title={label} icon={<Image assetName={iconsaxAssetName(icon)} />} modifiers={labelModifiers} />
         ) : (
           <Text modifiers={labelModifiers}>{label}</Text>
         )}
