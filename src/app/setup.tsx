@@ -7,28 +7,14 @@ import { colors } from '@/constants/colors';
 const AUTOMATION_SHARE_URL: string | null = null;
 
 const STEPS = [
-  {
-    title: 'Start a shortcut',
-    detail: 'In Shortcuts, create a new shortcut and add the “When I receive a message” trigger.',
-  },
-  {
-    title: 'Pick your banks',
-    detail: 'Set Sender is to 455 for BML and IslamicBank for MIB. Keep Automation on and turn Confirm Before Run off.',
-  },
-  {
-    title: 'Add “Log Bank SMS”',
-    detail: 'Search for Spentry, add Log Bank SMS, and set Message to Shortcut Input.',
-  },
+  { title: 'New automation', detail: 'In Shortcuts, add a “When I receive a message” automation.' },
+  { title: 'Pick your banks', detail: 'Sender: 455 (BML), IslamicBank (MIB). Turn off Confirm Before Run.' },
+  { title: 'Add “Log Bank SMS”', detail: 'Set Message to Shortcut Input.' },
 ];
 
 export default function SetupScreen() {
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
-      <Text style={styles.intro}>
-        iOS doesn&apos;t let apps read your texts. A Shortcuts automation hands each bank SMS to Spentry instead,
-        and only the texts from the senders you pick.
-      </Text>
-
       {AUTOMATION_SHARE_URL && (
         <GlassButton
           prominent
@@ -60,17 +46,13 @@ export default function SetupScreen() {
         icon="export-square"
         onPress={() => Linking.openURL('shortcuts://')}
       />
-      <Text style={styles.footnote}>
-        Purchases appear here the next time you open Spentry. Card purchases and MIB transfers are read
-        automatically; a BML one-time password shows up as a possible transfer for you to confirm.
-      </Text>
+      <Text style={styles.footnote}>New purchases appear the next time you open Spentry.</Text>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 40, gap: 20 },
-  intro: { fontSize: 16, lineHeight: 22, color: colors.secondaryLabel },
   steps: { gap: 16 },
   step: { flexDirection: 'row', gap: 14 },
   stepNumber: {

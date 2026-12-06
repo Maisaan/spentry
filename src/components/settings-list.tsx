@@ -4,8 +4,8 @@ import { PlatformColor, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '@/constants/colors';
 
 import { Chevron } from './chevron';
-import { IconsaxIcon } from './iconsax-icon';
-import type { IconsaxIconName } from './iconsax-bulk-paths';
+import { IconsaxTileIcon } from './iconsax-icon';
+import type { IconsaxTileIconName } from './iconsax-tile-paths';
 
 const TILE_COLORS = {
   green: PlatformColor('systemGreen'),
@@ -44,7 +44,7 @@ export function SettingsSection({ title, footer, isFooterError = false, children
 
 type SettingsRowProps = {
   label: string;
-  icon?: IconsaxIconName;
+  icon?: IconsaxTileIconName;
   iconColor?: keyof typeof TILE_COLORS;
   value?: string;
   onPress?: () => void;
@@ -68,13 +68,12 @@ export function SettingsRow({
     <>
       {icon && (
         <View style={[styles.tile, { backgroundColor: TILE_COLORS[iconColor] }]}>
-          <IconsaxIcon name={icon} size={19} color="white" />
+          <IconsaxTileIcon name={icon} size={19} color="white" />
         </View>
       )}
       <Text
         style={[
           styles.label,
-          role === 'action' && styles.actionLabel,
           role === 'destructive' && styles.error,
           isDisabled && styles.disabled,
         ]}
@@ -139,7 +138,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   label: { flex: 1, fontSize: 17, color: colors.label },
-  actionLabel: { color: colors.tint },
   value: { fontSize: 17, color: colors.secondaryLabel, flexShrink: 1 },
   disabled: { opacity: 0.4 },
   footer: {
