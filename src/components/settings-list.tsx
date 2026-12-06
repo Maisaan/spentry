@@ -4,8 +4,8 @@ import { PlatformColor, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '@/constants/colors';
 
 import { Chevron } from './chevron';
-import { IconsaxTileIcon } from './iconsax-icon';
-import type { IconsaxTileIconName } from './iconsax-tile-paths';
+import { IconsaxIcon } from './iconsax-icon';
+import type { IconsaxIconName } from './iconsax-bulk-paths';
 
 const TILE_COLORS = {
   green: PlatformColor('systemGreen'),
@@ -44,7 +44,7 @@ export function SettingsSection({ title, footer, isFooterError = false, children
 
 type SettingsRowProps = {
   label: string;
-  icon?: IconsaxTileIconName;
+  icon?: IconsaxIconName;
   iconColor?: keyof typeof TILE_COLORS;
   value?: string;
   onPress?: () => void;
@@ -67,8 +67,9 @@ export function SettingsRow({
   const content = (
     <>
       {icon && (
-        <View style={[styles.tile, { backgroundColor: TILE_COLORS[iconColor] }]}>
-          <IconsaxTileIcon name={icon} size={19} color="white" />
+        <View style={styles.tile}>
+          <View style={[StyleSheet.absoluteFill, styles.tileTint, { backgroundColor: TILE_COLORS[iconColor] }]} />
+          <IconsaxIcon name={icon} size={20} color={TILE_COLORS[iconColor]} />
         </View>
       )}
       <Text
@@ -134,9 +135,11 @@ const styles = StyleSheet.create({
     height: TILE_SIZE,
     borderRadius: 7,
     borderCurve: 'continuous',
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  tileTint: { opacity: 0.16 },
   label: { flex: 1, fontSize: 17, color: colors.label },
   value: { fontSize: 17, color: colors.secondaryLabel, flexShrink: 1 },
   disabled: { opacity: 0.4 },

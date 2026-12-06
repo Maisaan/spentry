@@ -16,13 +16,15 @@ export default function SetupScreen() {
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
       {AUTOMATION_SHARE_URL && (
-        <GlassButton
-          prominent
-          fullWidth
-          label="Add the automation"
-          icon="add-circle"
-          onPress={() => Linking.openURL(AUTOMATION_SHARE_URL)}
-        />
+        <View style={styles.addAutomation}>
+          <GlassButton
+            prominent
+            fullWidth
+            label="Add the automation"
+            icon="add-circle"
+            onPress={() => Linking.openURL(AUTOMATION_SHARE_URL)}
+          />
+        </View>
       )}
 
       <View style={styles.steps}>
@@ -52,8 +54,9 @@ export default function SetupScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 40, gap: 20 },
-  steps: { gap: 16 },
+  content: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40 },
+  addAutomation: { marginBottom: 28 },
+  steps: { gap: 22, marginBottom: 32 },
   step: { flexDirection: 'row', gap: 14 },
   stepNumber: {
     width: 28,
@@ -64,8 +67,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
   },
   stepNumberLabel: { fontSize: 15, fontWeight: '700', color: 'white' },
-  stepText: { flex: 1, gap: 2 },
-  stepTitle: { fontSize: 17, fontWeight: '600', color: colors.label },
+  stepText: { flex: 1 },
+  stepTitle: { fontSize: 17, lineHeight: 28, fontWeight: '600', color: colors.label },
   stepDetail: { fontSize: 15, lineHeight: 21, color: colors.secondaryLabel },
-  footnote: { fontSize: 13, lineHeight: 18, color: colors.secondaryLabel },
+  footnote: { fontSize: 13, lineHeight: 18, color: colors.secondaryLabel, textAlign: 'center', marginTop: 12 },
 });
