@@ -3,7 +3,7 @@ import SwiftUI
 
 struct HouseholdCreateScreen: View {
   @Environment(HouseholdController.self) private var controller
-  @Environment(Router.self) private var router
+  @Environment(\.dismiss) private var dismiss
   @State private var name = "Home"
   @State private var myName = ""
   @State private var isCreating = false
@@ -13,7 +13,7 @@ struct HouseholdCreateScreen: View {
   var body: some View {
     VStack(spacing: 0) {
       SheetTopBar(title: "New Household") {
-        GlassButton("Cancel") { router.back() }
+        GlassButton("Cancel") { dismiss() }
       } trailing: {
         GlassButton("Create", prominent: true, isDisabled: !canCreate, action: create)
       }
@@ -48,7 +48,7 @@ struct HouseholdCreateScreen: View {
       defer { isCreating = false }
       do {
         try await controller.create(name: name, myDisplayName: myName)
-        router.back()
+        dismiss()
       } catch {
         showAlert("Couldn’t create the household", describeError(error))
       }

@@ -4,7 +4,7 @@ import SpentryCore
 /// Writes a schema-v11 database holding every kind of data the app stores, made only through the Swift stores,
 /// then copies it out with the backup API like the app's export does.
 func makeFixture(at path: String, workDir: URL?) throws {
-  guard !FileManager.default.fileExists(atPath: path) else { throw VerifyError("\(path) already exists.") }
+  guard !FileManager.default.fileExists(atPath: path) else { throw SpentryError("\(path) already exists.") }
   let work = try WorkFolder(parent: workDir)
   defer { work.remove() }
   let db = try SQLiteConnection(path: try work.folder("fixture").appendingPathComponent(databaseFileName).path)
@@ -15,24 +15,24 @@ func makeFixture(at path: String, workDir: URL?) throws {
 }
 
 private func at(_ text: String) throws -> EpochMs {
-  guard let instant = parseInstant(text) else { throw VerifyError("Bad fixture time \(text).") }
+  guard let instant = parseInstant(text) else { throw SpentryError("Bad fixture time \(text).") }
   return instant
 }
 
 private func transactionId(_ db: SQLiteConnection, merchant: String) throws -> Int {
   guard let row = try db.first("SELECT id FROM transactions WHERE merchant = ? ORDER BY id DESC LIMIT 1", merchant) else {
-    throw VerifyError("The fixture has no transaction for \(merchant).")
+    throw SpentryError("The fixture has no transaction for \(merchant).")
   }
   return row.int("id")
 }
 
 private func smsId(_ db: SQLiteConnection, _ body: String) throws -> Int {
-  guard let id = try findSmsIdByBody(db, body) else { throw VerifyError("The fixture lost the SMS “\(body)”.") }
+  guard let id = try findSmsIdByBody(db, body) else { throw SpentryError("The fixture lost the SMS “\(body)”.") }
   return id
 }
 
 private func expect(_ condition: Bool, _ message: String) throws {
-  if !condition { throw VerifyError("Fixture step failed: \(message)") }
+  if !condition { throw SpentryError("Fixture step failed: \(message)") }
 }
 
 private func card(_ day: String, _ time: String, _ amount: String, _ merchant: String, _ reference: String) -> String {
@@ -212,7 +212,7 @@ func populateFixture(_ db: SQLiteConnection) throws {
   let stoMart = try transactionId(db, merchant: "STO MART")
   try setShared(db, stoMart, true)
   guard let stoMartRecord = try db.first("SELECT household_record_name AS name FROM transactions WHERE id = ?", stoMart)?.optionalString("name")
-  else { throw VerifyError("Fixture step failed: STO MART has no household entry.") }
+  else { throw SpentryError("Fixture step failed: STO MART has no household entry.") }
   try setSharePaid(db, stoMartRecord, "b", true)
   let stelco = try transactionId(db, merchant: "STELCO")
   try markAsLent(db, stelco)

@@ -8,7 +8,7 @@ private let bmlCardPurchasePattern = JSRegex.compile(
     + #"*Approval Code:(?<approval>[^."# + JSRegex.spaceCharacters + #"]+)\.\z"#
 )
 
-public func parseBmlCardTransactionSms(_ text: String) -> CardTransaction? {
+func parseBmlCardTransactionSms(_ text: String) -> CardTransaction? {
   guard let groups = bmlCardPurchasePattern.firstMatch(in: text) else { return nil }
 
   let occurredAt = toMaldivesIsoTime(twoDigitYear: groups["year"]!, month: groups["month"]!, day: groups["day"]!, time: groups["time"]!)

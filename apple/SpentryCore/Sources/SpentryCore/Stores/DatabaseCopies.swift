@@ -1,10 +1,10 @@
 import Foundation
 
-public func migrationSnapshotName(appliedCount: Int) -> String {
+func migrationSnapshotName(appliedCount: Int) -> String {
   "spentry-v\(appliedCount).db"
 }
 
-public func exportCopyName(now: EpochMs) -> String {
+func exportCopyName(now: EpochMs) -> String {
   "spentry-\(maldivesToday(now)).db"
 }
 
@@ -29,6 +29,8 @@ private func copyDatabase(_ db: SQLiteConnection, name: String, in directory: UR
   try removeDatabaseFiles(at: inProgress)
   do {
     try db.backup(to: inProgress.path(percentEncoded: false))
+    // A journal or WAL left beside an older copy would be replayed onto the new one when it's opened.
+    try removeFiles(sidecarPaths(of: copy))
     try replaceFile(at: copy, with: inProgress)
   } catch {
     try? removeDatabaseFiles(at: inProgress)
@@ -37,10 +39,19 @@ private func copyDatabase(_ db: SQLiteConnection, name: String, in directory: UR
   return copy
 }
 
+private let sidecarSuffixes = ["-journal", "-wal", "-shm"]
+
 private func removeDatabaseFiles(at url: URL) throws {
-  let path = url.path(percentEncoded: false)
-  for file in [path, path + "-journal", path + "-wal", path + "-shm"] where FileManager.default.fileExists(atPath: file) {
-    try FileManager.default.removeItem(atPath: file)
+  try removeFiles([url.path(percentEncoded: false)] + sidecarPaths(of: url))
+}
+
+private func sidecarPaths(of url: URL) -> [String] {
+  sidecarSuffixes.map { url.path(percentEncoded: false) + $0 }
+}
+
+private func removeFiles(_ paths: [String]) throws {
+  for path in paths where FileManager.default.fileExists(atPath: path) {
+    try FileManager.default.removeItem(atPath: path)
   }
 }
 
@@ -60,7 +71,7 @@ public func deleteDatabaseCopy(name: String, in directory: URL) throws {
   } catch {
     throw SpentryError("Unable to delete the database file for \(path) database")
   }
-  for suffix in ["-journal", "-wal", "-shm"] where fileManager.fileExists(atPath: path + suffix) {
+  for suffix in sidecarSuffixes where fileManager.fileExists(atPath: path + suffix) {
     // expo-sqlite ignores a sidecar it can't remove too.
     try? fileManager.removeItem(atPath: path + suffix)
   }

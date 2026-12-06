@@ -4,7 +4,7 @@ import os
 
 struct HouseholdJoinScreen: View {
   @Environment(HouseholdController.self) private var controller
-  @Environment(Router.self) private var router
+  @Environment(\.dismiss) private var dismiss
   @State private var myName = ""
   @State private var isJoining = false
 
@@ -14,7 +14,7 @@ struct HouseholdJoinScreen: View {
     if let invite = controller.invite {
       form(invite)
     } else {
-      SheetMessage("That invite is no longer waiting.")
+      ScreenMessage("That invite is no longer waiting.")
     }
   }
 
@@ -49,7 +49,7 @@ struct HouseholdJoinScreen: View {
       defer { isJoining = false }
       do {
         try await controller.join(myDisplayName: myName)
-        router.back()
+        dismiss()
       } catch {
         showAlert("Couldn’t join", describeError(error))
       }
@@ -65,7 +65,7 @@ struct HouseholdJoinScreen: View {
         Logger(subsystem: "com.maisaan.spentry", category: "Household")
           .error("Couldn't discard the invite: \(error, privacy: .public)")
       }
-      router.back()
+      dismiss()
     }
   }
 }

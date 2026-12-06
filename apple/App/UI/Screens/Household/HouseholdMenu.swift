@@ -54,13 +54,7 @@ struct HouseholdMenu: View {
     let database = session.database
     showTextPrompt("Your Name", "How others in the household see you.", defaultValue: myName) { name in
       guard name.jsTrimmed != myName else { return }
-      Task {
-        do {
-          try await database.run { try setMyDisplayName($0, name) }
-        } catch {
-          showAlert("Couldn’t save your name", describeError(error))
-        }
-      }
+      startWrite(database, failureTitle: "Couldn’t save your name") { try setMyDisplayName($0, name) }
     }
   }
 

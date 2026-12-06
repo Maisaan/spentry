@@ -41,4 +41,22 @@ private func json(_ object: [String: Any]) -> String {
     #expect(decodeSlipParam("not json") == nil)
     #expect(decodeSlipParam(nil) == nil)
   }
+
+  @Test("accepts every occurredAt that Date.parse reads, and nothing it gives NaN for", arguments: [
+    ("2026-12-04T18:08:00+05:00", true),
+    ("2026-12-04t18:08:00z", true),
+    ("2026-12-04T18:08", true),
+    ("2026-12-04", true),
+    ("+002026-12-04T18:08:00Z", true),
+    ("2026-02-31T18:08:00Z", true),
+    ("-000000-01-01T00:00:00Z", false),
+    ("+275761-01-01T00:00:00Z", false),
+    ("2026-12-04T18:60", false),
+    ("2026-12-04T18:08:00+24:00", false),
+  ])
+  func acceptsWhatDateParseReads(occurredAt: String, isAccepted: Bool) throws {
+    var draft = try #require(JSONSerialization.jsonObject(with: Data(encodeSlipParam(slip).utf8)) as? [String: Any])
+    draft["occurredAt"] = occurredAt
+    #expect((decodeSlipParam(json(draft)) != nil) == isAccepted)
+  }
 }

@@ -1,6 +1,6 @@
 import Foundation
 
-public let requireFaceIdKey = "settings.requireFaceId"
+let requireFaceIdKey = "settings.requireFaceId"
 private let requiredValue = "true"
 
 public func isFaceIdRequired(in store: KeyValueStore) throws -> Bool {

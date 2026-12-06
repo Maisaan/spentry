@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// The app's SwiftUI root: start-up states, then the navigation stack with every model in the environment.
 struct RootView: View {
   let services: AppServices
   @Bindable var router: Router
@@ -16,12 +15,12 @@ struct RootView: View {
   private var content: some View {
     switch services.startup {
     case .opening:
-      Color(uiColor: .systemBackground).ignoresSafeArea()
+      Colors.background.ignoresSafeArea()
     case .failed(let message):
       StartFailureView(message: message) { services.openDatabase() }
     case .ready(let session):
       NavigationStack(path: $router.path) {
-        HomeScreen()
+        HomeScreen(keyValueStore: services.keyValueStore)
           .navigationDestination(for: Route.self) { $0.screen }
       }
       .sheetStack(router)
@@ -40,16 +39,16 @@ struct StartFailureView: View {
     VStack(alignment: .leading, spacing: 12) {
       Text("Spentry couldn't start")
         .font(.system(size: 20, weight: .semibold))
-        .foregroundStyle(Color(uiColor: .label))
+        .foregroundStyle(Colors.label)
       Text(message)
         .font(.system(size: 15))
-        .foregroundStyle(Color(uiColor: .secondaryLabel))
+        .foregroundStyle(Colors.secondaryLabel)
       Button("Try again", action: retry)
         .font(.system(size: 17))
-        .foregroundStyle(Color(uiColor: .link))
+        .foregroundStyle(Colors.tint)
     }
     .padding(32)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-    .background(Color(uiColor: .systemBackground))
+    .background(Colors.background)
   }
 }

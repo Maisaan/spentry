@@ -53,7 +53,7 @@ private func storeSms(_ db: SQLiteConnection, body: String, receivedAt: EpochMs,
 
 private func deleteScanToPayPasswords(_ db: SQLiteConnection, _ bank: Bank, _ purchaseReceivedAt: EpochMs) throws {
   let recentUnrecognized = try db.rows(
-    "SELECT s.id, s.body \(UNRECOGNIZED_SMS) AND s.received_at BETWEEN ? AND ?",
+    "SELECT s.id, s.body \(unrecognizedSms) AND s.received_at BETWEEN ? AND ?",
     try jsToISOString(purchaseReceivedAt - scanToPayWindowMs),
     try jsToISOString(purchaseReceivedAt)
   )
@@ -73,7 +73,7 @@ private func deleteCardPasswordsWithPurchase(_ db: SQLiteConnection) throws {
 }
 
 // MIB states purchase times to the minute, so a purchase can read up to 59 seconds before the password.
-let PURCHASE_TIME_ROUNDING_MS: EpochMs = 60_000
+let purchaseTimeRoundingMs: EpochMs = 60_000
 
 private func hasPurchaseForCardPassword(_ db: SQLiteConnection, _ password: CardPassword, _ validity: StoredPasswordValidity) throws -> Bool {
   let row = try db.first(
@@ -86,15 +86,15 @@ private func hasPurchaseForCardPassword(_ db: SQLiteConnection, _ password: Card
     """,
     password.currency,
     password.amountMinor,
-    try jsToISOString(validity.issuedAt.map { $0 - PURCHASE_TIME_ROUNDING_MS }),
+    try jsToISOString(validity.issuedAt.map { $0 - purchaseTimeRoundingMs }),
     try jsToISOString(validity.expiresAt)
   )
   return row?.bool("found") ?? false
 }
 
-public func reparseUnrecognizedSms(_ db: SQLiteConnection, _ parse: SmsParser = parseCardTransactionSms) throws {
+func reparseUnrecognizedSms(_ db: SQLiteConnection, _ parse: SmsParser = parseCardTransactionSms) throws {
   try db.write {
-    let unrecognized = try db.rows("SELECT s.id, s.body \(UNRECOGNIZED_SMS)")
+    let unrecognized = try db.rows("SELECT s.id, s.body \(unrecognizedSms)")
     for sms in unrecognized {
       let body = sms.string("body")
       if let transaction = try parse(body) {
@@ -165,7 +165,7 @@ private func findPurchaseLoggedFromPassword(_ db: SQLiteConnection, _ purchase: 
     if parseCardPasswordSms(body) == nil { return false }
     let validity = passwordValidity(body, receivedAtText: candidate.string("receivedAt"))
     guard let purchasedAt, let issuedAt = validity.issuedAt, let expiresAt = validity.expiresAt else { return false }
-    return purchasedAt >= issuedAt - PURCHASE_TIME_ROUNDING_MS && purchasedAt <= expiresAt
+    return purchasedAt >= issuedAt - purchaseTimeRoundingMs && purchasedAt <= expiresAt
   }
   return match.map { (id: $0.int("id"), passwordSmsId: $0.int("passwordSmsId")) }
 }

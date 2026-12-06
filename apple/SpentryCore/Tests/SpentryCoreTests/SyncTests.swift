@@ -73,12 +73,7 @@ private func makeDatabase() throws -> Database {
     }
 
     await cloud.failNextEnqueue()
-    do {
-      try await pushHousehold(db, cloud)
-      Issue.record("Expected pushing to fail")
-    } catch {
-      #expect(describeError(error).contains("disk full"))
-    }
+    await expectError(containing: "disk full") { try await pushHousehold(db, cloud) }
     try await pushHousehold(db, cloud)
     try await pushHousehold(db, cloud)
 

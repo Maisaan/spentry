@@ -3,7 +3,6 @@ import SpentryCore
 import UIKit
 import os
 
-/// Locks Spentry behind Face ID or the passcode when the setting is on, driven by the app's activity.
 @Observable
 @MainActor
 final class AppLock {
@@ -11,7 +10,7 @@ final class AppLock {
 
   /// Called right after every change of what the lock window shows.
   @ObservationIgnored var onModeChange: ((LockScreenMode) -> Void)?
-  @ObservationIgnored private let keyValueStore: KeyValueStore
+  private let keyValueStore: KeyValueStore
   @ObservationIgnored private var isRequirementUnread: Bool
   @ObservationIgnored private var reportedActivity: AppActivity?
   @ObservationIgnored private var activityObservers: [any NSObjectProtocol] = []
@@ -112,8 +111,9 @@ func currentAppActivity() -> AppActivity {
   appActivity(UIApplication.shared.applicationState)
 }
 
-/// What React Native's AppState reported for each notification (RCTAppState.mm): the two "will" notifications arrive
-/// before `applicationState` changes, so they name the state the app is entering.
+/// What React Native's AppState reported for each notification (RCTAppState.mm). The two "will" notifications arrive
+/// before `applicationState` changes: willResignActive reports the state being entered, willEnterForeground the
+/// state being left.
 func appActivity(after notification: Notification.Name, applicationState: UIApplication.State) -> AppActivity {
   switch notification {
   case UIApplication.willResignActiveNotification: .inactive

@@ -25,21 +25,6 @@ public struct Row: Sendable, Equatable {
     }
   }
 
-  public func double(_ column: String) -> Double {
-    guard let value = optionalDouble(column) else { preconditionFailure("\(column) is NULL") }
-    return value
-  }
-
-  public func optionalDouble(_ column: String) -> Double? {
-    switch self[column] {
-    case .integer(let value): Double(value)
-    case .real(let value): value
-    case .null: nil
-    case .text(let value): preconditionFailure("\(column) is text: \(value)")
-    case .blob: preconditionFailure("\(column) is a blob")
-    }
-  }
-
   public func string(_ column: String) -> String {
     guard let value = optionalString(column) else { preconditionFailure("\(column) is NULL") }
     return value

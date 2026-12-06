@@ -70,10 +70,3 @@ private struct TotalDivider: View {
     Colors.separator.frame(width: 2 / displayScale, height: 26)
   }
 }
-
-/// A plain `Pressable`: no press feedback, and no dimming when disabled.
-struct UnstyledButtonStyle: ButtonStyle {
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-  }
-}

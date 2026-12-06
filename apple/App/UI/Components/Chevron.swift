@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// The secondary-label arrow at the end of navigation rows and on expandable sections.
 struct Chevron: View {
   enum Direction {
     case right, up, down

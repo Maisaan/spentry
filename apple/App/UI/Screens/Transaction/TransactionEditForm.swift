@@ -41,8 +41,8 @@ struct TransactionEditForm: View {
         GlassButton("Save", prominent: true, isDisabled: !canSave, action: save)
       }
 
-      DetailGroup {
-        DetailField {
+      SheetGroup {
+        SheetField {
           Text(merchantInSms == nil ? "Paid to" : "Merchant").sheetLabelStyle()
           TextField(
             "",
@@ -57,7 +57,7 @@ struct TransactionEditForm: View {
             ClearTextButton { merchant = "" }
           }
         }
-        DetailField(hasDivider: true) {
+        SheetField {
           Text("Amount (\(amount?.currency ?? transaction.currency))").sheetLabelStyle()
           TextField("", text: $amountText)
             .sheetInputStyle()
@@ -67,7 +67,6 @@ struct TransactionEditForm: View {
             .onSubmit { if canSave { save() } }
         }
       }
-      .padding(.top, 16)
 
       SheetFootnote(footnote)
     }

@@ -2,7 +2,7 @@ import SpentryCore
 import UIKit
 
 /// The confirmation's wording, which depends on what the delete takes with it.
-struct DeleteTransactionConfirmation: Equatable {
+struct DeleteTransactionConfirmation {
   let noun: String
   let title: String
   let message: String

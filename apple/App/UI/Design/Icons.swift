@@ -5,7 +5,7 @@ import SwiftUI
 
 /// The icons `IconsaxIcon` drew with react-native-svg: bulk two-tone (`iconsax-bulk-paths.ts`) and outline
 /// (`iconsax-outline-paths.ts`). Raw values are the TS names, which Core's categories and spending groups carry.
-enum IconsaxIconName: String, CaseIterable, Sendable {
+enum IconsaxIconName: String, Sendable {
   case cart, reserve, bag, health, car, receipt, videoPlay, swap, happyEmoji, brush, category
   case moneySend, moneyReceive, addCircle, sms, clipboardText, dollarCircle, arrowSwapHorizontal, lock, export
   case arrowRight, arrowDown, arrowUp
@@ -25,7 +25,7 @@ enum IconsaxIconName: String, CaseIterable, Sendable {
 }
 
 /// `ICONSAX_TOOLBAR_ICONS`: template PNGs for toolbars and menus.
-enum ToolbarIcon: String, CaseIterable, Sendable {
+enum ToolbarIcon: String, Sendable {
   case add, arrowLeft, arrowRight, clipboardImport, edit, home, logout, moneySend, more, percentageCircle, profileCircle
   case setting, trash, userAdd
 
@@ -33,7 +33,7 @@ enum ToolbarIcon: String, CaseIterable, Sendable {
 }
 
 /// `IconsaxSymbol` (`iconsax-symbol.ts`): custom SF Symbols, for buttons and labels next to text.
-enum IconsaxSymbol: String, CaseIterable, Sendable {
+enum IconsaxSymbol: String, Sendable {
   case addCircle = "add-circle"
   case arrowDown = "arrow-down"
   case check

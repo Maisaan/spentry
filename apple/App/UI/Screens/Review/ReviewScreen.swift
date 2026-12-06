@@ -23,7 +23,7 @@ struct ReviewScreen: View {
     case .loading:
       Color.clear
     case .error(let message):
-      ReviewEmptyText(text: "Couldn't load messages: \(message)", isError: true)
+      ScreenMessage("Couldn't load messages: \(message)", isError: true)
     case .ready(let messages):
       list(reviewSections(messages))
     }
@@ -32,7 +32,7 @@ struct ReviewScreen: View {
   private func list(_ sections: [ReviewSection]) -> some View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 0) {
-        if sections.isEmpty { ReviewEmptyText(text: "Nothing to review.") }
+        if sections.isEmpty { ScreenMessage("Nothing to review.") }
         ForEach(sections) { section in
           ReviewSectionHeader(section: section)
           ForEach(Array(section.messages.enumerated()), id: \.element.id) { index, sms in
@@ -124,20 +124,6 @@ private struct ReviewSectionHeader: View {
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(.top, 12)
     .padding(.bottom, 10)
-  }
-}
-
-private struct ReviewEmptyText: View {
-  let text: String
-  var isError = false
-
-  var body: some View {
-    Text(text)
-      .appFont(size: 15)
-      .foregroundStyle(isError ? Colors.destructive : Colors.secondaryLabel)
-      .multilineTextAlignment(.center)
-      .frame(maxWidth: .infinity)
-      .padding(32)
   }
 }
 

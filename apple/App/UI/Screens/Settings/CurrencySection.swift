@@ -4,8 +4,6 @@ import SwiftUI
 struct CurrencySection: View {
   @State private var rateText: String
 
-  private var conversion: ConversionSettings { .shared }
-
   init() {
     _rateText = State(initialValue: ConversionSettings.shared.usdRate.map(jsNumberString) ?? "")
   }
@@ -17,11 +15,11 @@ struct CurrencySection: View {
   var body: some View {
     SettingsSection(title: "Currency", footer: isInvalid ? "Enter a number like 15.42." : nil, isFooterError: true) {
       SettingsRow("Convert USD to \(homeCurrency)", icon: .dollarCircle, iconColor: .green) {
-        NativeSwitch(label: "Convert USD to \(homeCurrency)", value: conversion.convertsUsd) { converts in
-          saveSetting { try conversion.setConvertsUsd(converts) }
+        NativeSwitch(label: "Convert USD to \(homeCurrency)", value: ConversionSettings.shared.convertsUsd) { converts in
+          saveSetting { try ConversionSettings.shared.setConvertsUsd(converts) }
         }
       }
-      if conversion.convertsUsd {
+      if ConversionSettings.shared.convertsUsd {
         SettingsRow("1 USD", icon: .arrowSwapHorizontal, iconColor: .teal, value: homeCurrency) {
           FormTextField(text: Binding(get: { rateText }, set: changeRate), placeholder: "Not set")
             .keyboardType(.decimalPad)
@@ -39,9 +37,9 @@ struct CurrencySection: View {
   private func changeRate(_ text: String) {
     rateText = text
     if text.jsTrimmed == "" {
-      saveSetting { try conversion.setUsdRate(nil) }
+      saveSetting { try ConversionSettings.shared.setUsdRate(nil) }
     } else if let rate = parseConversionRate(text) {
-      saveSetting { try conversion.setUsdRate(rate) }
+      saveSetting { try ConversionSettings.shared.setUsdRate(rate) }
     }
   }
 }

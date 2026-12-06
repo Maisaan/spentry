@@ -15,7 +15,7 @@ private let mibTransferPattern = JSRegex.compile(
     + JSRegex.space + #"+Ref\. no\."# + JSRegex.space + #"*(?<reference>"# + JSRegex.nonSpace + #"+?)\.?\z"#
 )
 
-public func parseMibTransferSms(_ text: String) -> SmsTransfer? {
+func parseMibTransferSms(_ text: String) -> SmsTransfer? {
   guard let groups = mibTransferPattern.firstMatch(in: text) else { return nil }
 
   let occurredAt = toMaldivesIsoTime(twoDigitYear: groups["year"]!, month: groups["month"]!, day: groups["day"]!, time: groups["time"]!)
@@ -24,7 +24,7 @@ public func parseMibTransferSms(_ text: String) -> SmsTransfer? {
   return SmsTransfer(bank: .MIB, occurredAt: occurredAt, currency: groups["currency"]!, amountMinor: amountMinor, referenceNo: groups["reference"])
 }
 
-public func parseMibCardTransactionSms(_ text: String) -> CardTransaction? {
+func parseMibCardTransactionSms(_ text: String) -> CardTransaction? {
   guard let groups = mibPosPurchasePattern.firstMatch(in: text) else { return nil }
 
   let occurredAt = toMaldivesIsoTime(twoDigitYear: groups["year"]!, month: groups["month"]!, day: groups["day"]!, time: "\(groups["time"]!):00")

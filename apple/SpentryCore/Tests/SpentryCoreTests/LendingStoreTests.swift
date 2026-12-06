@@ -6,11 +6,6 @@ private let LENT_AT = parseInstant("2026-12-01T05:00:00Z")!
 private let MIB_TRANSFER_SMS =
   "Fund Transfer from your account 90103***91000 for MVR 1.00 was processed on 01/12/2026 10:00:00. Ref. no. 123-456"
 
-private func expectError(_ substring: String, sourceLocation: SourceLocation = #_sourceLocation, _ body: () throws -> Void) {
-  let error = #expect(throws: (any Error).self, sourceLocation: sourceLocation) { try body() }
-  #expect(error.map { describeError($0).contains(substring) } == true, "\(String(describing: error))", sourceLocation: sourceLocation)
-}
-
 @Suite struct LendingStoreTests {
   let db: SQLiteConnection
   let lendingId: Int
@@ -47,14 +42,14 @@ private func expectError(_ substring: String, sourceLocation: SourceLocation = #
   }
 
   @Test("refuses a repayment without a lending") func refusesWithoutLending() throws {
-    expectError("no longer exists") { try addRepayment(db, lendingId, RepaymentEntry(amountMinor: 100, repaidAt: LENT_AT)) }
+    expectError(containing: "no longer exists") { try addRepayment(db, lendingId, RepaymentEntry(amountMinor: 100, repaidAt: LENT_AT)) }
   }
 
   @Test("refuses a repayment larger than what is owed") func refusesOverpayment() throws {
     try markAsLent(db, lendingId)
     try addRepayment(db, lendingId, RepaymentEntry(amountMinor: 40000, repaidAt: LENT_AT))
 
-    expectError("more than the 100.00 still owed") {
+    expectError(containing: "more than the 100.00 still owed") {
       try addRepayment(db, lendingId, RepaymentEntry(amountMinor: 10001, repaidAt: LENT_AT))
     }
   }
@@ -64,7 +59,7 @@ private func expectError(_ substring: String, sourceLocation: SourceLocation = #
     let transfer = try #require(try listTransactions(db).first { if case .transfer = $0.kind { true } else { false } })
     try setSelfTransfer(db, transfer.id, true)
 
-    expectError("can’t be marked as lent") { try markAsLent(db, transfer.id) }
+    expectError(containing: "can’t be marked as lent") { try markAsLent(db, transfer.id) }
     #expect(!(try listTransactions(db, TransactionFilter(onlyLending: true)).map(\.id).contains(transfer.id)))
   }
 

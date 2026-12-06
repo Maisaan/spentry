@@ -7,7 +7,6 @@ struct HomeScreen: View {
   @Environment(Router.self) private var router
   @Environment(AppLock.self) private var appLock
   @Environment(HouseholdController.self) private var household
-  @Environment(AppServices.self) private var services
 
   @State private var month: Month
   @State private var source: Source?
@@ -15,12 +14,13 @@ struct HomeScreen: View {
   @State private var overview: DatabaseQuery<LoadedOverview>
   // Held here, outside the lazy list, which can drop the state of a header scrolled far out of view.
   @State private var isHouseholdBreakdownOpen = false
-  @State private var savedSpendingBreakdownOpen: Bool?
+  @State private var isSpendingBreakdownOpen: Bool
 
-  init() {
+  init(keyValueStore: KeyValueStore) {
     let request = OverviewRequest(month: monthOf(maldivesToday(nowMs())), source: nil, search: nil)
     _month = State(initialValue: request.month)
     _overview = State(initialValue: DatabaseQuery { try loadOverview($0, request) })
+    _isSpendingBreakdownOpen = State(initialValue: isSpendingBreakdownSavedOpen(keyValueStore))
   }
 
   private var isSearching: Bool { !search.jsTrimmed.isEmpty }
@@ -28,10 +28,6 @@ struct HomeScreen: View {
   // Expo remounted the summary whenever it came back, closing the household breakdown.
   private var isMonthSummaryShown: Bool {
     if case .ready(let loaded) = overview.state { loaded.search == nil } else { false }
-  }
-
-  private var isSpendingBreakdownOpen: Binding<Bool> {
-    Binding(get: { savedSpendingBreakdownOpen ?? false }, set: { savedSpendingBreakdownOpen = $0 })
   }
 
   // The filter travels with its rows, so labels never describe a month or search the rows aren't from yet.
@@ -68,11 +64,6 @@ struct HomeScreen: View {
       .onChange(of: isMonthSummaryShown) { _, isShown in
         if !isShown { isHouseholdBreakdownOpen = false }
       }
-      .onAppear {
-        if savedSpendingBreakdownOpen == nil {
-          savedSpendingBreakdownOpen = isSpendingBreakdownSavedOpen(services.keyValueStore)
-        }
-      }
   }
 
   @ViewBuilder
@@ -82,14 +73,14 @@ struct HomeScreen: View {
       Color.clear
     case .error(let message):
       ScrollView {
-        ListMessage(text: "Couldn't load transactions: \(message)", color: Colors.destructive)
+        ScreenMessage("Couldn't load transactions: \(message)", isError: true)
       }
     case .ready(let loaded):
       HomeTransactionList(
         loaded: loaded,
         today: today,
         isHouseholdBreakdownOpen: $isHouseholdBreakdownOpen,
-        isSpendingBreakdownOpen: isSpendingBreakdownOpen
+        isSpendingBreakdownOpen: $isSpendingBreakdownOpen
       ) { source = $0 }
     }
   }

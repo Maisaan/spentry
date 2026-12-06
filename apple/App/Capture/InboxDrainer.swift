@@ -2,19 +2,17 @@ import Observation
 import SpentryCore
 import UIKit
 
-/// Moves bank SMS the intent saved, then notification replies, into the database. Runs at launch, after each
-/// intent run and whenever the app becomes active, one drain at a time.
 @Observable
 @MainActor
 final class InboxDrainer {
   /// Shown in red above the home list until a drain works.
   private(set) var problem: String?
 
-  @ObservationIgnored private let database: Database
-  @ObservationIgnored private let inbox: BankSmsInboxStore
-  @ObservationIgnored private let replies: TransferReplyStore
+  private let database: Database
+  private let inbox: BankSmsInboxStore
+  private let replies: TransferReplyStore
   @ObservationIgnored private var queue: Task<Void, Never>?
-  @ObservationIgnored private var activeObserver: (any NSObjectProtocol)?
+  @ObservationIgnored private var activeObserver: NotificationCenter.ObservationToken?
 
   init(database: Database, inbox: BankSmsInboxStore, replies: TransferReplyStore) {
     self.database = database
@@ -24,10 +22,8 @@ final class InboxDrainer {
 
   func start() {
     drain()
-    activeObserver = NotificationCenter.default.addObserver(
-      forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
-    ) { [weak self] _ in
-      MainActor.assumeIsolated { _ = self?.drain() }
+    activeObserver = NotificationCenter.default.addObserver(of: UIApplication.self, for: .didBecomeActive) { [weak self] _ in
+      self?.drain()
     }
   }
 

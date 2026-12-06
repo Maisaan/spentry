@@ -34,10 +34,6 @@ func categoryColor(_ group: SpendingGroupId) -> Color {
   return dynamicColor(light: spendingGroup.lightColor, dark: spendingGroup.darkColor)
 }
 
-func categoryColor(_ category: CategoryId) -> Color {
-  categoryColor(.category(category))
-}
-
 /// `withAlpha(hex, alpha)`: the alpha goes through a two-digit hex byte, so it is rounded to 1/255.
 func withAlpha(_ color: Color, _ alpha: Double) -> Color {
   color.opacity(jsRound(alpha * 255) / 255)

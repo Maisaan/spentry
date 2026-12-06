@@ -7,6 +7,7 @@ struct TransactionSummary: View {
 
   @Environment(AppSession.self) private var session
   @Environment(Router.self) private var router
+  @Environment(\.dismiss) private var dismiss
 
   private var isTransfer: Bool {
     if case .transfer = transaction.kind { true } else { false }
@@ -47,7 +48,7 @@ struct TransactionSummary: View {
       if let smsBody = transaction.smsBody { OriginalText(title: "Original SMS", text: smsBody) }
 
       GlassButton("Delete \(isTransfer ? "Transfer" : "Purchase")", role: .destructive, fullWidth: true) {
-        confirmDeleteTransaction(session.database, transaction.transaction, onDeleted: { router.back() })
+        confirmDeleteTransaction(session.database, transaction.transaction, onDeleted: { dismiss() })
       }
       .padding(.top, 20)
     }
@@ -127,15 +128,8 @@ private struct SelfTransferSwitchRow: View {
   }
 
   private func setSelfTransfer(_ isOn: Bool) {
-    let database = session.database
     let id = transaction.id
-    Task {
-      do {
-        try await database.run { try SpentryCore.setSelfTransfer($0, id, isOn) }
-      } catch {
-        showAlert("Couldn’t change it", describeError(error))
-      }
-    }
+    startWrite(session.database, failureTitle: "Couldn’t change it") { try SpentryCore.setSelfTransfer($0, id, isOn) }
   }
 }
 

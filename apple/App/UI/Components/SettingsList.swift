@@ -3,7 +3,6 @@ import SwiftUI
 private let tileSize: CGFloat = 29
 private let rowInset: CGFloat = 14
 
-/// `SettingsSection`: an uppercase title, a rounded group of rows with dividers between them, and an optional footer.
 struct SettingsSection<Rows: View>: View {
   var title: String?
   var footer: String?

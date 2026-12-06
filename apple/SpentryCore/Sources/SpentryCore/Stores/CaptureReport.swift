@@ -1,9 +1,9 @@
 import Foundation
 
 // A run this soon after the app's process began means iOS launched Spentry to handle the SMS.
-private let APP_JUST_LAUNCHED_SECONDS: Double = 10
+private let appJustLaunchedSeconds: Double = 10
 // MIB states purchase times to the minute, so a purchase can read up to a minute before its SMS.
-private let CAPTURE_PURCHASE_TIME_ROUNDING_MS: EpochMs = 60_000
+private let capturePurchaseTimeRoundingMs: EpochMs = 60_000
 
 /// Second counts are JS numbers: NaN when a purchase time can't be read, as in the TS report.
 public struct ReportedRun: Equatable, Sendable, Identifiable {
@@ -81,7 +81,7 @@ public struct CaptureReport: Equatable, Sendable {
 }
 
 public func captureLogStart(_ runs: [CaptureRun]) -> EpochMs? {
-  runs.map(\.startedAt).min().map { $0 - CAPTURE_PURCHASE_TIME_ROUNDING_MS }
+  runs.map(\.startedAt).min().map { $0 - capturePurchaseTimeRoundingMs }
 }
 
 public func buildCaptureReport(_ runs: [CaptureRun], _ purchases: [SmsPurchase]) -> CaptureReport {
@@ -130,7 +130,7 @@ private func reportRun(_ run: CaptureRun, _ purchaseByReceivedAt: [String: SmsPu
     startedAt: run.startedAt,
     problem: problemWith(run),
     deviceWasLocked: run.deviceWasLocked,
-    wokeApp: run.processAgeSeconds.map { $0 < APP_JUST_LAUNCHED_SECONDS } ?? false,
+    wokeApp: run.processAgeSeconds.map { $0 < appJustLaunchedSeconds } ?? false,
     purchase: purchase.flatMap { purchase in
       guard purchase.loggedBy == .automation else { return nil }
       return ReportedRun.SavedPurchase(

@@ -1,7 +1,6 @@
 import Foundation
 import Synchronization
 
-/// Hands every value sent to each stream made so far, so any number of listeners hear the same events.
 final class Broadcast<Element: Sendable>: Sendable {
   private let continuations = Mutex<[UUID: AsyncStream<Element>.Continuation]>([:])
 

@@ -36,11 +36,11 @@ final class AppServices {
 
   private(set) var startup: Startup = .opening
 
-  @ObservationIgnored let directories: AppDirectories
-  @ObservationIgnored let keyValueStore: KeyValueStore
-  @ObservationIgnored let appLock: AppLock
-  @ObservationIgnored let notificationResponder: TransferNotificationResponder
-  @ObservationIgnored let householdCloud: any HouseholdCloud
+  let directories: AppDirectories
+  let keyValueStore: KeyValueStore
+  let appLock: AppLock
+  let notificationResponder: TransferNotificationResponder
+  let householdCloud: any HouseholdCloud
   @ObservationIgnored private(set) lazy var capture = BankSmsCapture(
     applicationSupportDirectory: directories.applicationSupport
   ) { [weak self] in
@@ -49,7 +49,7 @@ final class AppServices {
   /// The app's main window, for presenting system sheets like iCloud sharing.
   @ObservationIgnored weak var appWindow: UIWindow?
   @ObservationIgnored private var opening: Task<Void, Never>?
-  @ObservationIgnored private var reopenObservers: [any NSObjectProtocol] = []
+  @ObservationIgnored private var reopenObservers: [NotificationCenter.ObservationToken] = []
 
   init(directories: AppDirectories, householdCloud: any HouseholdCloud) {
     self.directories = directories
@@ -67,12 +67,14 @@ final class AppServices {
     notificationResponder.install()
     appLock.watchAppActivity()
     // A database that couldn't open before the first unlock, or while the app was away, opens once it can.
-    let reopenEvents = [UIApplication.didBecomeActiveNotification, UIApplication.protectedDataDidBecomeAvailableNotification]
-    reopenObservers = reopenEvents.map { name in
-      NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-        MainActor.assumeIsolated { self?.reopenDatabaseIfFailed() }
-      }
-    }
+    reopenObservers = [
+      NotificationCenter.default.addObserver(of: UIApplication.self, for: .didBecomeActive) { [weak self] _ in
+        self?.reopenDatabaseIfFailed()
+      },
+      NotificationCenter.default.addObserver(of: UIApplication.self, for: .protectedDataDidBecomeAvailable) { [weak self] _ in
+        self?.reopenDatabaseIfFailed()
+      },
+    ]
     openDatabase()
   }
 
@@ -124,9 +126,9 @@ final class AppServices {
 @Observable
 @MainActor
 final class AppSession {
-  @ObservationIgnored let database: Database
-  @ObservationIgnored let inboxDrainer: InboxDrainer
-  @ObservationIgnored let household: HouseholdController
+  let database: Database
+  let inboxDrainer: InboxDrainer
+  let household: HouseholdController
 
   init(database: Database, directories: AppDirectories, householdCloud: any HouseholdCloud) {
     self.database = database

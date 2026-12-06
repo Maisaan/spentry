@@ -128,16 +128,16 @@ public struct HouseholdCandidate: Equatable, Sendable {
 
 public typealias SmsParser = (String) throws -> CardTransaction?
 
-let UNRECOGNIZED_SMS = """
+let unrecognizedSms = """
 
   FROM sms_messages s
   LEFT JOIN transactions t ON t.sms_id = s.id
   WHERE t.id IS NULL
 """
 
-let SOURCE = "COALESCE(t.bank, 'Cash')"
+let sourceExpression = "COALESCE(t.bank, 'Cash')"
 
-let LENDING_JOINS = """
+let lendingJoins = """
 LEFT JOIN lendings l ON l.transaction_id = t.id
   LEFT JOIN (
     SELECT lending_id, SUM(amount_minor) AS repaid_minor, MAX(repaid_at) AS last_repaid_at
@@ -146,15 +146,15 @@ LEFT JOIN lendings l ON l.transaction_id = t.id
     ON r.lending_id = t.id
 """
 
-let OWED = "t.amount_minor - COALESCE(r.repaid_minor, 0)"
+let owedExpression = "t.amount_minor - COALESCE(r.repaid_minor, 0)"
 
-let TRANSACTIONS_WITH_NAMES = """
+let transactionsWithNames = """
 transactions t
   LEFT JOIN merchant_profiles p ON t.kind = 'card' AND p.merchant_in_sms = t.merchant
-  \(LENDING_JOINS)
+  \(lendingJoins)
 """
 
-let TRANSACTION_COLUMNS = """
+let transactionColumns = """
 t.id, t.kind, t.bank, t.card_last4, t.occurred_at, t.currency, t.amount_minor,
   COALESCE(p.display_name, t.merchant) AS merchant, t.merchant AS merchant_in_sms,
   t.merchant_country, t.reference_no, t.approval_code, COALESCE(t.category, p.category) AS category,
@@ -172,7 +172,7 @@ public func listTransactions(_ db: SQLiteConnection, _ filter: TransactionFilter
     params.append(shiftMonth(month, 1))
   }
   if let source = filter.source {
-    conditions.append("\(SOURCE) = ?")
+    conditions.append("\(sourceExpression) = ?")
     params.append(source.rawValue)
   }
   if let searchText = filter.search?.jsTrimmed, !searchText.isEmpty {
@@ -185,8 +185,8 @@ public func listTransactions(_ db: SQLiteConnection, _ filter: TransactionFilter
 
   let rows = try db.rows(
     """
-    SELECT \(TRANSACTION_COLUMNS)
-         FROM \(TRANSACTIONS_WITH_NAMES)
+    SELECT \(transactionColumns)
+         FROM \(transactionsWithNames)
          \(conditions.isEmpty ? "" : "WHERE \(conditions.joined(separator: " AND "))")
          ORDER BY t.occurred_at DESC, t.id DESC
     """,
@@ -208,8 +208,8 @@ private func escapeLikePattern(_ text: String) -> String {
 public func listHouseholdCandidates(_ db: SQLiteConnection) throws -> [HouseholdCandidate] {
   let rows = try db.rows(
     """
-    SELECT \(TRANSACTION_COLUMNS), s.received_at AS sms_received_at
-         FROM \(TRANSACTIONS_WITH_NAMES) LEFT JOIN sms_messages s ON s.id = t.sms_id
+    SELECT \(transactionColumns), s.received_at AS sms_received_at
+         FROM \(transactionsWithNames) LEFT JOIN sms_messages s ON s.id = t.sms_id
          WHERE t.household_visibility IS NOT 'hidden' OR t.household_record_name IS NOT NULL
          ORDER BY t.occurred_at, t.id
     """
@@ -222,8 +222,8 @@ public func listHouseholdCandidates(_ db: SQLiteConnection) throws -> [Household
 public func getTransactionDetail(_ db: SQLiteConnection, _ transactionId: Int) throws -> TransactionDetail? {
   let row = try db.first(
     """
-    SELECT \(TRANSACTION_COLUMNS), s.body AS sms_body, t.slip_text
-         FROM \(TRANSACTIONS_WITH_NAMES) LEFT JOIN sms_messages s ON s.id = t.sms_id
+    SELECT \(transactionColumns), s.body AS sms_body, t.slip_text
+         FROM \(transactionsWithNames) LEFT JOIN sms_messages s ON s.id = t.sms_id
          WHERE t.id = ?
     """,
     transactionId
@@ -236,7 +236,7 @@ public func getTransactionDetail(_ db: SQLiteConnection, _ transactionId: Int) t
 
 public func loadTransactionsOverview(_ db: SQLiteConnection, _ filter: TransactionFilter = TransactionFilter()) throws -> TransactionsOverview {
   let transactions = try listTransactions(db, filter)
-  let sources = try db.rows("SELECT DISTINCT \(SOURCE) AS source FROM transactions t ORDER BY t.bank IS NULL, source")
+  let sources = try db.rows("SELECT DISTINCT \(sourceExpression) AS source FROM transactions t ORDER BY t.bank IS NULL, source")
   let flags = try db.first(
     """
     SELECT EXISTS (SELECT 1 FROM transactions) AS hasAny,
@@ -247,8 +247,8 @@ public func loadTransactionsOverview(_ db: SQLiteConnection, _ filter: Transacti
   let unrecognized = try listUnrecognizedSms(db)
   let owedByCurrency = try db.rows(
     """
-    SELECT t.currency, COUNT(*) AS count, SUM(\(OWED)) AS amountMinor
-           FROM transactions t \(LENDING_JOINS) WHERE l.transaction_id IS NOT NULL AND \(OWED) > 0
+    SELECT t.currency, COUNT(*) AS count, SUM(\(owedExpression)) AS amountMinor
+           FROM transactions t \(lendingJoins) WHERE l.transaction_id IS NOT NULL AND \(owedExpression) > 0
            GROUP BY t.currency
     """
   )
@@ -274,7 +274,7 @@ public func loadTransactionsOverview(_ db: SQLiteConnection, _ filter: Transacti
 }
 
 public func listUnrecognizedSms(_ db: SQLiteConnection) throws -> [UnrecognizedSms] {
-  let rows = try db.rows("SELECT s.id, s.body, s.received_at AS receivedAt \(UNRECOGNIZED_SMS) ORDER BY s.received_at DESC, s.id DESC")
+  let rows = try db.rows("SELECT s.id, s.body, s.received_at AS receivedAt \(unrecognizedSms) ORDER BY s.received_at DESC, s.id DESC")
   return rows.map { row in
     let body = row.string("body")
     return UnrecognizedSms(
@@ -301,8 +301,8 @@ public func listSmsToReview(_ db: SQLiteConnection) throws -> [SmsToReview] {
 private func findCardPurchaseWhileValid(_ db: SQLiteConnection, _ bank: Bank, _ validity: StoredPasswordValidity) throws -> StoredTransaction? {
   let row = try db.first(
     """
-    SELECT \(TRANSACTION_COLUMNS)
-         FROM \(TRANSACTIONS_WITH_NAMES)
+    SELECT \(transactionColumns)
+         FROM \(transactionsWithNames)
          WHERE t.kind = 'card' AND t.bank = ? AND julianday(t.occurred_at) BETWEEN julianday(?) AND julianday(?)
          ORDER BY julianday(t.occurred_at), t.id
          LIMIT 1

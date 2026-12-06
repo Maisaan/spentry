@@ -45,14 +45,7 @@ struct PossibleTransferCard: View {
     guard let amount else { return }
     let details = TransferDetails(recipient: recipient.jsTrimmed, currency: amount.currency, amountMinor: amount.amountMinor)
     let id = sms.id
-    let database = session.database
-    Task {
-      do {
-        try await database.run { try logTransfer($0, id, details) }
-      } catch {
-        showAlert("Couldn’t log the transfer", describeError(error))
-      }
-    }
+    startWrite(session.database, failureTitle: "Couldn’t log the transfer") { try logTransfer($0, id, details) }
   }
 }
 
@@ -108,14 +101,7 @@ struct MissedPurchaseCard: View {
 
   private func logPurchase() {
     let id = sms.id
-    let database = session.database
-    Task {
-      do {
-        try await database.run { try logMissedPurchase($0, id) }
-      } catch {
-        showAlert("Couldn’t log the purchase", describeError(error))
-      }
-    }
+    startWrite(session.database, failureTitle: "Couldn’t log the purchase") { try logMissedPurchase($0, id) }
   }
 }
 
@@ -137,13 +123,7 @@ struct UnreadableSmsCard: View {
 
 @MainActor
 private func dismissSms(_ database: Database, _ smsId: Int) {
-  Task {
-    do {
-      try await database.run { try deleteUnrecognizedSms($0, smsId) }
-    } catch {
-      showAlert("Couldn’t dismiss the SMS", describeError(error))
-    }
-  }
+  startWrite(database, failureTitle: "Couldn’t dismiss the SMS") { try deleteUnrecognizedSms($0, smsId) }
 }
 
 private struct ReviewCard<Content: View>: View {
@@ -187,7 +167,6 @@ private struct ReviewInput: View {
   }
 }
 
-/// `styles.actions`: equal-width buttons side by side.
 private struct ReviewActions<Buttons: View>: View {
   @ViewBuilder let buttons: Buttons
 

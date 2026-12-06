@@ -1,7 +1,6 @@
 import SpentryCore
 import UserNotifications
 
-/// Shows possible-transfer notifications while Spentry is open and saves the replies sent from them.
 @MainActor
 final class TransferNotificationResponder: NSObject, UNUserNotificationCenterDelegate {
   private let replies: TransferReplyStore
@@ -21,19 +20,19 @@ final class TransferNotificationResponder: NSObject, UNUserNotificationCenterDel
   func userNotificationCenter(
     _ center: UNUserNotificationCenter, willPresent notification: UNNotification
   ) async -> UNNotificationPresentationOptions {
-    let isOurs = notification.request.content.categoryIdentifier == PossibleTransferNotifications.categoryIdentifier
+    let isOurs = notification.request.content.categoryIdentifier == PossibleTransferNotificationIds.category
     return isOurs ? [.banner, .list, .sound] : []
   }
 
   func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
     let userInfo = response.notification.request.content.userInfo
-    guard let smsMessage = userInfo[PossibleTransferNotifications.smsMessageKey] as? String else { return }
+    guard let smsMessage = userInfo[PossibleTransferNotificationIds.smsMessageUserInfoKey] as? String else { return }
 
     switch response.actionIdentifier {
-    case PossibleTransferNotifications.logActionIdentifier:
+    case PossibleTransferNotificationIds.logAction:
       guard let reply = (response as? UNTextInputNotificationResponse)?.userText else { return }
       await save(TransferReplyEntry(smsMessage: smsMessage, action: .log, text: reply))
-    case PossibleTransferNotifications.dismissActionIdentifier:
+    case PossibleTransferNotificationIds.dismissAction:
       await save(TransferReplyEntry(smsMessage: smsMessage, action: .dismiss, text: nil))
     default:
       break

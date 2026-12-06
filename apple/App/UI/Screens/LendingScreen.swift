@@ -29,14 +29,12 @@ struct LendingScreen: View {
 private struct LendingList: View {
   let transactions: [StoredTransaction]
 
-  private var conversion: ConversionSettings { .shared }
-
   var body: some View {
     let owed = transactions.filter { ($0.lending?.owedMinor ?? 0) > 0 }
     let repaid = transactions.filter { $0.lending?.owedMinor == 0 }
     let homeOwed = homeCurrencyTotal(
       owed.map { CurrencyTotal(currency: $0.currency, amountMinor: $0.lending?.owedMinor ?? 0) },
-      rates: conversion.rates
+      rates: ConversionSettings.shared.rates
     )
     let today = maldivesToday(nowMs())
     let sections = [("Owed", owed), ("Repaid", repaid)].filter { !$0.1.isEmpty }

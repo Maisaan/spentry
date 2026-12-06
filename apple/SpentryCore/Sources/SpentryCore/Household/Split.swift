@@ -19,22 +19,22 @@ public struct Split: Equatable, Sendable, Codable {
   }
 }
 
-public func isCompleteRatio(_ ratio: Ratio, memberIds: [String]) -> Bool {
+func isCompleteRatio(_ ratio: Ratio, memberIds: [String]) -> Bool {
   ratio.count == memberIds.count
     && memberIds.allSatisfy { id in ratio[id].map { $0 >= 0 } ?? false }
     && ratio.values.reduce(0.0) { $0 + Double($1) } == Double(fullRatio)
 }
 
-public func equalRatio(_ memberIds: [String]) -> Ratio {
+func equalRatio(_ memberIds: [String]) -> Ratio {
   distribute(fullRatio, Dictionary(memberIds.map { ($0, 1) }, uniquingKeysWith: { _, last in last }))
 }
 
 /// The head's ratio while it covers exactly today's members, otherwise an equal split.
-public func effectiveRatio(_ savedRatio: Ratio, activeMemberIds: [String]) -> Ratio {
+func effectiveRatio(_ savedRatio: Ratio, activeMemberIds: [String]) -> Ratio {
   isCompleteRatio(savedRatio, memberIds: activeMemberIds) ? savedRatio : equalRatio(activeMemberIds)
 }
 
-public func splitAmount(_ amountMinor: Int, _ ratio: Ratio) -> Shares {
+func splitAmount(_ amountMinor: Int, _ ratio: Ratio) -> Shares {
   distribute(amountMinor, ratio)
 }
 
@@ -61,9 +61,12 @@ private func distribute(_ total: Int, _ weights: [String: Int]) -> [String: Int]
   return result
 }
 
-public func parseSplit(_ json: String?) throws -> Split? {
+func parseSplit(_ json: String?) throws -> Split? {
   guard let json else { return nil }
-  let value = try JSONSerialization.jsonObject(with: Data(json.utf8), options: .fragmentsAllowed)
+  return try splitFromJSONValue(try JSONSerialization.jsonObject(with: Data(json.utf8), options: .fragmentsAllowed))
+}
+
+func splitFromJSONValue(_ value: Any) throws -> Split {
   guard let split = splitFrom(value) else { throw SpentryError("A shared expense has a split this version can’t read.") }
   return split
 }
@@ -91,35 +94,8 @@ func integerRecord(_ value: Any) -> [String: Int]? {
   }
   var record: [String: Int] = [:]
   for (key, element) in entries {
-    guard let number = jsonNumber(element), number == number.rounded(.towardZero), let integer = Int(exactly: number) else { return nil }
+    guard let integer = jsonInteger(element) else { return nil }
     record[key] = integer
   }
   return record
-}
-
-func jsonNumber(_ value: Any) -> Double? {
-  guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
-  return number.doubleValue
-}
-
-/// JS's default `sort()` order: UTF-16 code units, not Swift's Unicode-aware `<`.
-func jsStringPrecedes(_ a: String, _ b: String) -> Bool {
-  a.utf16.lexicographicallyPrecedes(b.utf16)
-}
-
-/// The order JS enumerates an object's keys in when they were inserted sorted, as every split's are:
-/// array-index keys numerically first, then the rest.
-public func jsObjectKeyOrder(_ keys: some Sequence<String>) -> [String] {
-  let arrayIndex = { (key: String) -> UInt32? in
-    guard let index = UInt32(key), index != .max, String(index) == key else { return nil }
-    return index
-  }
-  return keys.sorted { a, b in
-    switch (arrayIndex(a), arrayIndex(b)) {
-    case let (indexA?, indexB?): indexA < indexB
-    case (.some, nil): true
-    case (nil, .some): false
-    case (nil, nil): jsStringPrecedes(a, b)
-    }
-  }
 }

@@ -255,13 +255,9 @@ private func readTime(_ transactionDate: String, _ description: String) -> Strin
   let numeric = numericDate.firstMatch(in: transactionDate)
   guard let parts = numeric ?? namedMonthDate.firstMatch(in: transactionDate) else { return nil }
   let (day, monthText, year) = (parts[1]!, parts[2]!, parts[3]!)
-  let month = numeric != nil ? monthText : leftPadded(String((months.firstIndex(of: monthText.lowercased()) ?? -1) + 1))
+  let month = numeric != nil ? monthText : String((months.firstIndex(of: monthText.lowercased()) ?? -1) + 1).jsPadStart(2, "0")
   let time = parts[4].map { hours in [hours, parts[5]!, parts[6] ?? "00"] } ?? unknownTime
-  return toMaldivesIsoTime(twoDigitYear: String(year.dropFirst(2)), month: month, day: leftPadded(day), time: time.joined(separator: ":"))
-}
-
-private func leftPadded(_ digits: String) -> String {
-  String(repeating: "0", count: max(0, 2 - digits.count)) + digits
+  return toMaldivesIsoTime(twoDigitYear: String(year.dropFirst(2)), month: month, day: day.jsPadStart(2, "0"), time: time.joined(separator: ":"))
 }
 
 private let accountNumber = JSRegex.compile("^[0-9\(JSRegex.spaceCharacters)•*.→\\-]+\\z")

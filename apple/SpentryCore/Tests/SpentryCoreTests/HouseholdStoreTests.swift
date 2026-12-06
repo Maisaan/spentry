@@ -42,17 +42,6 @@ private final class Fixture {
   }
 }
 
-private func expectError(
-  containing text: String, sourceLocation: SourceLocation = #_sourceLocation, _ body: () throws -> Void
-) {
-  do {
-    try body()
-    Issue.record("Expected an error containing “\(text)”", sourceLocation: sourceLocation)
-  } catch {
-    #expect(describeError(error).contains(text), sourceLocation: sourceLocation)
-  }
-}
-
 @Suite("household store") struct HouseholdStoreTests {
   @Test("keeps everything private until a second person joins, and older history private after")
   func keepsPrivateUntilSecondPersonJoins() throws {
@@ -92,6 +81,20 @@ private func expectError(
     try reconcileHousehold(f.db, newRecordName: f.nextName)
 
     #expect(try listHouseholdEntries(f.db).map(\.occurredAt) == ["2026-11-21T19:05:00+05:00"])
+  }
+
+  @Test("lists every entry for an empty month, as the TS store's falsy check does")
+  func emptyMonthListsEverything() throws {
+    let f = try Fixture()
+    try f.startAsHead()
+    try applyInbound(f.db, [bothJoined], now: activatedAt)
+    try ingestSms(
+      f.db, bmlSms.replacingOccurrences(of: "21/11/26", with: "03/12/26"), utcEpochMs(year: 2026, monthIndex: 11, day: 3, hour: 14)
+    )
+    try reconcileHousehold(f.db, newRecordName: f.nextName)
+
+    #expect(try listHouseholdEntries(f.db, month: "").map(\.occurredAt) == ["2026-12-03T19:00:21+05:00"])
+    #expect(try listHouseholdEntries(f.db, month: "2026-11") == [])
   }
 
   @Test("never shows self transfers, and takes an entry back when it is hidden or deleted")

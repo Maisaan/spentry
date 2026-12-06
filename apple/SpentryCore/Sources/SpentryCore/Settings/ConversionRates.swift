@@ -3,7 +3,7 @@ import Foundation
 public let usdRateKey = "settings.usdToMvrRate"
 public let convertsUsdKey = "settings.convertsUsd"
 
-public func getUsdRate(in store: KeyValueStore) throws -> Double? {
+func getUsdRate(in store: KeyValueStore) throws -> Double? {
   try store.getItem(usdRateKey).flatMap(parseConversionRate)
 }
 

@@ -11,7 +11,7 @@ final class ConversionSettings {
 
   private var storedUsdRate: String?
   private var storedConvertsUsd: String?
-  @ObservationIgnored private let keyValueStore: KeyValueStore
+  private let keyValueStore: KeyValueStore
 
   init(keyValueStore: KeyValueStore) {
     self.keyValueStore = keyValueStore

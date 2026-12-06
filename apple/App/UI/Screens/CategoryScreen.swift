@@ -32,7 +32,7 @@ struct CategoryScreen: View {
       Color.clear
     case .error(let message):
       ScrollView {
-        ListMessage(text: "Couldn't load transactions: \(message)", color: Colors.destructive)
+        ScreenMessage("Couldn't load transactions: \(message)", isError: true)
       }
     case .ready(let transactions):
       let today = maldivesToday(nowMs())
@@ -85,7 +85,7 @@ private struct CategoryTransactions: View {
           SourceFilter(sources: sources, selected: source, onChange: onSourceChange)
         }
         if sections.isEmpty {
-          ListMessage(text: "Nothing here in \(monthName).")
+          ScreenMessage("Nothing here in \(monthName).")
         }
         TransactionDaySections(sections: sections, today: today)
       }

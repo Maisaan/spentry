@@ -27,7 +27,7 @@ private let amountWithCurrency = "(?:([A-Za-z]{3})\(JSRegex.space)*)?(\(amount))
 private let amountOnly = JSRegex.compile(#"^"# + amountWithCurrency + #"\z"#)
 
 /// Reads replies like `Ali, 500`, `Ali Mohamed, 1,250.50` or `Netflix, USD 17.99`.
-public func parseTransferReply(_ reply: String) -> TransferDetails? {
+func parseTransferReply(_ reply: String) -> TransferDetails? {
   // Amounts can contain commas too, so try each comma as the name/amount split, leftmost first.
   for comma in reply.unicodeScalars.indices where reply.unicodeScalars[comma] == "," {
     let recipient = String(reply.unicodeScalars[..<comma]).jsTrimmed

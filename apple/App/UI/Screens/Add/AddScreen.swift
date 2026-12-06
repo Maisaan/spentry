@@ -8,7 +8,7 @@ struct AddScreen: View {
   let slip: SlipDraft?
 
   @Environment(AppSession.self) private var session
-  @Environment(Router.self) private var router
+  @Environment(\.dismiss) private var dismiss
   @State private var amountText: String
   @State private var currency: String
   @State private var merchant: String
@@ -28,7 +28,7 @@ struct AddScreen: View {
     _amountText = State(initialValue: slip.map { amountFixed2($0.amountMinor) } ?? "")
     _currency = State(initialValue: slip?.currency ?? homeCurrency)
     _merchant = State(initialValue: slip?.recipient ?? "")
-    _occurredAt = State(initialValue: slip.flatMap { parseInstant($0.occurredAt) }.map(dateOf) ?? Date())
+    _occurredAt = State(initialValue: slip.flatMap { parseInstant($0.occurredAt) }.map { date(fromEpochMs: $0) } ?? Date())
     _isSelfTransfer = State(initialValue: slip?.isSelfTransfer ?? false)
   }
 
@@ -52,7 +52,7 @@ struct AddScreen: View {
   private var form: some View {
     VStack(spacing: 0) {
       SheetTopBar(title: slip.map { "\($0.bank.rawValue) transfer" } ?? "Cash spending") {
-        GlassButton("Cancel") { router.back() }
+        GlassButton("Cancel") { dismiss() }
       } trailing: {
         GlassButton("Add", prominent: true, isDisabled: !canSave, action: save)
       }
@@ -74,7 +74,7 @@ struct AddScreen: View {
     .toolbar {
       ToolbarItemGroup(placement: .keyboard) {
         Spacer()
-        GlassButton("Done") { focusedField = nil }
+        Button("Done") { focusedField = nil }
       }
     }
     .task(id: slip == nil ? merchant.jsTrimmed : "") {
@@ -125,7 +125,7 @@ struct AddScreen: View {
       defer { isSaving = false }
       do {
         try await session.database.run(write)
-        router.back()
+        dismiss()
       } catch {
         showAlert("Couldn’t add it", describeError(error))
       }
@@ -286,13 +286,4 @@ private func amountFixed2(_ amountMinor: Int) -> String {
   let magnitude = amountMinor.magnitude
   let cents = magnitude % 100
   return "\(sign)\(magnitude / 100).\(cents < 10 ? "0" : "")\(cents)"
-}
-
-private func dateOf(_ instant: EpochMs) -> Date {
-  Date(timeIntervalSince1970: Double(instant) / 1000)
-}
-
-/// `date.getTime()`: whole milliseconds.
-private func epochMs(_ date: Date) -> EpochMs {
-  EpochMs((date.timeIntervalSince1970 * 1000).rounded(.down))
 }

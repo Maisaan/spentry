@@ -69,14 +69,7 @@ struct HouseholdSection: View {
   }
 
   private func change(_ write: @escaping @Sendable (SQLiteConnection) throws -> Void) {
-    let database = session.database
-    Task {
-      do {
-        try await database.run(write)
-      } catch {
-        showAlert("Couldn’t change it", describeError(error))
-      }
-    }
+    startWrite(session.database, failureTitle: "Couldn’t change it", write)
   }
 }
 
@@ -86,9 +79,9 @@ private struct ShareRows: View {
   let household: Household
   let change: (@escaping @Sendable (SQLiteConnection) throws -> Void) -> Void
 
-  // The JSON keeps shares in member id order (splits are computed over sorted ids), which is the order JS showed.
+  // The order the Expo screen listed the shares in.
   private var memberIds: [String] {
-    split.shares.keys.sorted { $0.utf16.lexicographicallyPrecedes($1.utf16) }
+    jsObjectKeyOrder(split.shares.keys)
   }
 
   var body: some View {

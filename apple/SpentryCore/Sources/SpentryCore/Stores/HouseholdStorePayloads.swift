@@ -88,7 +88,7 @@ func splitJSON(_ split: Split) -> String {
   jsonObject([
     ("ratio", integerRecordJSON(split.ratio)),
     ("shares", integerRecordJSON(split.shares)),
-    ("paid", "[\(split.paid.map(jsonStringLiteral).joined(separator: ","))]"),
+    ("paid", jsonStringArray(split.paid)),
   ])
 }
 
@@ -123,10 +123,6 @@ func settingsPayloadJSON(name: String, ratio: Ratio) -> String {
   ])
 }
 
-private func jsonObject(_ fields: [(String, String)]) -> String {
-  "{\(fields.map { "\(jsonStringLiteral($0.0)):\($0.1)" }.joined(separator: ","))}"
-}
-
 private func integerRecordJSON(_ record: [String: Int]) -> String {
   jsonObject(jsObjectKeyOrder(record.keys).map { ($0, String(record[$0]!)) })
 }
@@ -147,7 +143,7 @@ func parseEntryPayload(_ payload: String) throws -> EntryPayload {
   else { throw SpentryError(unreadableRecordMessage) }
   var split: Split?
   if let splitValue = value["split"], !(splitValue is NSNull) {
-    split = try parseSplit(String(decoding: try JSONSerialization.data(withJSONObject: splitValue, options: .fragmentsAllowed), as: UTF8.self))
+    split = try splitFromJSONValue(splitValue)
   }
   return EntryPayload(
     memberId: memberId,
@@ -185,10 +181,4 @@ private func parsePayload(_ payload: String) throws -> [String: Any] {
     throw SpentryError(newerVersionMessage)
   }
   return record
-}
-
-/// `Number.isInteger` for a parsed JSON value, as an `Int`.
-private func jsonInteger(_ value: Any) -> Int? {
-  guard let number = jsonNumber(value), number == number.rounded(.towardZero) else { return nil }
-  return Int(exactly: number)
 }

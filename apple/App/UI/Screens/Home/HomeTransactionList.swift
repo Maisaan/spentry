@@ -79,7 +79,7 @@ private struct HomeEmptyState: View {
 
   var body: some View {
     VStack(spacing: 4) {
-      ListMessage(text: message)
+      ScreenMessage(message)
       if !hasAnyTransactions {
         Button("Set up SMS logging") { router.push(.setup) }
           .buttonStyle(PressDimButtonStyle())

@@ -52,9 +52,9 @@ public struct SmsTransfer: Equatable, Sendable {
 // Bank SMS timestamps are Maldives local time, which has no DST.
 private let maldivesUtcOffset = "+05:00"
 
-public let amountPattern = #"(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\.[0-9]{2}"#
+let amountPattern = #"(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\.[0-9]{2}"#
 
-public func toMaldivesIsoTime(twoDigitYear: String, month: String, day: String, time: String) -> String? {
+func toMaldivesIsoTime(twoDigitYear: String, month: String, day: String, time: String) -> String? {
   let yearNumber = jsNumber(twoDigitYear)
   let monthNumber = jsNumber(month)
   let dayNumber = jsNumber(day)
@@ -73,11 +73,10 @@ public func toMaldivesIsoTime(twoDigitYear: String, month: String, day: String, 
   return "20\(twoDigitYear)-\(month)-\(day)T\(time)\(maldivesUtcOffset)"
 }
 
-public func toMinorUnits(_ amount: String) -> Int? {
+func toMinorUnits(_ amount: String) -> Int? {
   let pieces = amount.replacingOccurrences(of: ",", with: "").split(separator: ".", omittingEmptySubsequences: false)
   let whole = jsNumber(String(pieces[0]))
   let fraction = pieces.count > 1 ? jsNumber(String(pieces[1])) : .nan
   let minorUnits = whole * 100 + fraction
-  guard minorUnits.isFinite, minorUnits == minorUnits.rounded(.towardZero), abs(minorUnits) <= Double(maxSafeInteger) else { return nil }
-  return Int(minorUnits)
+  return jsSafeInteger(minorUnits)
 }

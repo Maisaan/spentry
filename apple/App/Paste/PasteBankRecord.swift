@@ -37,7 +37,7 @@ private struct PasteBankRecord {
 
   func reviewPastedSlip() async throws {
     guard let image = UIPasteboard.general.image else { return }
-    guard let jpeg = image.jpegData(compressionQuality: 1) else { throw UnreadableImageError() }
+    guard let jpeg = await fullQualityJpeg(image) else { throw UnreadableImageError() }
 
     let slip = parseTransferSlip(try await recognizeText(in: jpeg))
     if appLock.isLocked { return }
@@ -94,4 +94,9 @@ private struct PasteBankRecord {
       )
     }
   }
+}
+
+@concurrent
+private func fullQualityJpeg(_ image: UIImage) async -> Data? {
+  image.jpegData(compressionQuality: 1)
 }

@@ -3,13 +3,6 @@ import SpentryCore
 import UserNotifications
 
 enum PossibleTransferNotifications {
-  // The category, action ids and userInfo key are what iOS keeps for notifications the Expo build delivered,
-  // and what the TransferReply extension reads.
-  static let categoryIdentifier = "POSSIBLE_TRANSFER"
-  static let logActionIdentifier = "LOG_TRANSFER"
-  static let dismissActionIdentifier = "NOT_A_TRANSFER"
-  static let smsMessageKey = "smsMessage"
-
   // The pattern is a constant, so a failure here is a programming error.
   private static let bmlCardPurchaseSms = try! NSRegularExpression(pattern: #"^Transaction from [0-9]{4} on "#)
 
@@ -21,8 +14,8 @@ enum PossibleTransferNotifications {
     let content = UNMutableNotificationContent()
     content.title = "Possible BML transfer"
     content.body = "Pull down to log it"
-    content.categoryIdentifier = categoryIdentifier
-    content.userInfo = [smsMessageKey: message]
+    content.categoryIdentifier = PossibleTransferNotificationIds.category
+    content.userInfo = [PossibleTransferNotificationIds.smsMessageUserInfoKey: message]
     let trigger = UNTimeIntervalNotificationTrigger(timeInterval: TimeInterval(scanToPayWindowMs) / 1000, repeats: false)
     let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: trigger)
     try? await UNUserNotificationCenter.current().add(request)
@@ -32,26 +25,26 @@ enum PossibleTransferNotifications {
     guard bmlCardPurchaseSms.matches(smsMessage.trimmingCharacters(in: .whitespacesAndNewlines)) else { return }
     let center = UNUserNotificationCenter.current()
     let waitingTransferIds = await center.pendingNotificationRequests()
-      .filter { $0.content.categoryIdentifier == categoryIdentifier }
+      .filter { $0.content.categoryIdentifier == PossibleTransferNotificationIds.category }
       .map(\.identifier)
     center.removePendingNotificationRequests(withIdentifiers: waitingTransferIds)
   }
 
   static func registerCategory() {
     let log = UNTextInputNotificationAction(
-      identifier: logActionIdentifier,
+      identifier: PossibleTransferNotificationIds.logAction,
       title: "Log transfer",
       options: [],
       textInputButtonTitle: "Save",
       textInputPlaceholder: "Name, amount"
     )
     let dismiss = UNNotificationAction(
-      identifier: dismissActionIdentifier,
+      identifier: PossibleTransferNotificationIds.dismissAction,
       title: "Not a transfer",
       options: [.destructive]
     )
     let category = UNNotificationCategory(
-      identifier: categoryIdentifier,
+      identifier: PossibleTransferNotificationIds.category,
       actions: [log, dismiss],
       intentIdentifiers: []
     )

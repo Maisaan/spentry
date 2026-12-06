@@ -24,12 +24,12 @@ struct AddRepaymentScreen: View {
     case .loading:
       EmptyView()
     case .error(let message):
-      SheetMessage(message)
+      ScreenMessage(message)
     case .ready(let detail):
       if let transaction = detail?.transaction, let lending = transaction.lending {
         RepaymentForm(transaction: transaction, lending: lending)
       } else {
-        SheetMessage("This is no longer marked as lent.")
+        ScreenMessage("This is no longer marked as lent.")
       }
     }
   }
@@ -40,7 +40,7 @@ private struct RepaymentForm: View {
   let lending: Lending
 
   @Environment(AppSession.self) private var session
-  @Environment(Router.self) private var router
+  @Environment(\.dismiss) private var dismiss
   @State private var amountText: String
   @State private var repaidAt = Date()
   @State private var isSaving = false
@@ -58,7 +58,7 @@ private struct RepaymentForm: View {
   var body: some View {
     VStack(spacing: 0) {
       SheetTopBar(title: "Repayment") {
-        GlassButton("Cancel") { router.back() }
+        GlassButton("Cancel") { dismiss() }
       } trailing: {
         GlassButton("Add", prominent: true, isDisabled: !canSave, action: save)
       }
@@ -104,7 +104,7 @@ private struct RepaymentForm: View {
       defer { isSaving = false }
       do {
         try await session.database.run { try addRepayment($0, lendingId, entry) }
-        router.back()
+        dismiss()
       } catch {
         showAlert("Couldn’t add the repayment", describeError(error))
       }

@@ -2,7 +2,6 @@ import Foundation
 import SpentryCore
 import UIKit
 
-/// What the Log Bank SMS intent does: record the run, save the SMS to the inbox, then let the app take it from there.
 @MainActor
 final class BankSmsCapture {
   /// Lets a test run the intent against its own folders.

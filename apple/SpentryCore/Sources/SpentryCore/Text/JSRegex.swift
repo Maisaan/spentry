@@ -13,13 +13,51 @@ enum JSRegex {
   static func caseInsensitive(_ phrase: String) -> String {
     phrase.map { character in
       guard character.isASCII, character.isLetter else { return NSRegularExpression.escapedPattern(for: String(character)) }
-      return "[\(character.uppercased())\(character.lowercased())]"
+      return asciiEitherCase(character)
     }.joined()
   }
 
-  static func compile(_ pattern: String) -> NSRegularExpression {
+  /// `caseInsensitive` is JS's `/i` for an ASCII pattern: ICU's flag would also match ſ for s and the Kelvin sign
+  /// for k, which JS (without `u`) never does, so each literal letter becomes a two-case class instead.
+  /// Letters inside a character class are left as written.
+  static func compile(_ pattern: String, caseInsensitive: Bool = false) -> NSRegularExpression {
     // The patterns are constants, so a failure here is a programming error caught by the tests.
-    try! NSRegularExpression(pattern: pattern)
+    try! NSRegularExpression(pattern: caseInsensitive ? foldingLiteralLetters(pattern) : pattern)
+  }
+
+  private static func asciiEitherCase(_ letter: Character) -> String {
+    "[\(letter.uppercased())\(letter.lowercased())]"
+  }
+
+  private static func foldingLiteralLetters(_ pattern: String) -> String {
+    let characters = Array(pattern)
+    var folded = ""
+    var index = 0
+    var isInClass = false
+    func copy(_ count: Int) {
+      let end = min(index + count, characters.count)
+      folded += String(characters[index..<end])
+      index = end
+    }
+    while index < characters.count {
+      let character = characters[index]
+      let rest = characters[index...]
+      if character == "\\" {
+        let escaped = rest.dropFirst().first
+        copy(escaped == "u" ? 6 : escaped == "x" ? 4 : 2)
+      } else if !isInClass, rest.starts(with: "(?<"), rest.dropFirst(3).first?.isLetter == true, let nameEnd = rest.firstIndex(of: ">") {
+        copy(nameEnd - index + 1)
+      } else if character == "[" && !isInClass || character == "]" && isInClass {
+        isInClass.toggle()
+        copy(1)
+      } else if !isInClass && character.isASCII && character.isLetter {
+        folded += asciiEitherCase(character)
+        index += 1
+      } else {
+        copy(1)
+      }
+    }
+    return folded
   }
 }
 
@@ -37,6 +75,11 @@ struct RegexMatch {
 }
 
 extension NSRegularExpression {
+  /// `RegExp.prototype.test`.
+  public func matches(_ text: String) -> Bool {
+    firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+  }
+
   func firstMatch(in text: String) -> RegexMatch? {
     firstMatch(in: text, range: NSRange(text.startIndex..., in: text)).map { RegexMatch(text: text, result: $0) }
   }

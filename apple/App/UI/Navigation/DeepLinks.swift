@@ -7,7 +7,7 @@ enum DeepLinkDestination: Equatable, Sendable {
   case sheet(Sheet)
 }
 
-let deepLinkSchemes: Set<String> = ["spentry", "com.maisaan.spentry"]
+private let deepLinkSchemes: Set<String> = ["spentry", "com.maisaan.spentry"]
 
 /// The Expo Router paths: `spentry://review`, `spentry://category/food?month=2026-11&source=BML`,
 /// `spentry://transaction/12`, `spentry://add?slip=…`, `spentry://choose-category?transactionId=12`, ….

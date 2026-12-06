@@ -4,16 +4,16 @@ import Foundation
 /// matching `Date.UTC` and `toISOString`, without Foundation's calendar or formatters.
 public typealias EpochMs = Int64
 
-public struct UTCParts: Equatable, Sendable {
-  public var year: Int
-  public var month: Int
-  public var day: Int
-  public var hour: Int
-  public var minute: Int
-  public var second: Int
-  public var millisecond: Int
+struct UTCParts: Equatable, Sendable {
+  var year: Int
+  var month: Int
+  var day: Int
+  var hour: Int
+  var minute: Int
+  var second: Int
+  var millisecond: Int
   /// 0 = Sunday, like `getUTCDay`.
-  public var weekday: Int
+  var weekday: Int
 }
 
 public func nowMs() -> EpochMs {
@@ -29,14 +29,14 @@ public func date(fromEpochMs ms: EpochMs) -> Date {
 }
 
 /// `Date.UTC(year, monthIndex, day, …)`: out-of-range months, days and times roll over.
-public func utcEpochMs(year: Int, monthIndex: Int, day: Int, hour: Int = 0, minute: Int = 0, second: Int = 0, millisecond: Int = 0) -> EpochMs {
+func utcEpochMs(year: Int, monthIndex: Int, day: Int, hour: Int = 0, minute: Int = 0, second: Int = 0, millisecond: Int = 0) -> EpochMs {
   let normalizedYear = year + floorDiv(monthIndex, 12)
   let normalizedMonth = floorMod(monthIndex, 12) + 1
   let days = daysFromCivil(year: normalizedYear, month: normalizedMonth, day: 1) + Int64(day - 1)
   return days * 86_400_000 + Int64(hour) * 3_600_000 + Int64(minute) * 60_000 + Int64(second) * 1000 + Int64(millisecond)
 }
 
-public func utcParts(_ ms: EpochMs) -> UTCParts {
+func utcParts(_ ms: EpochMs) -> UTCParts {
   let days = floorDiv(ms, 86_400_000)
   let msOfDay = Int(ms - days * 86_400_000)
   let (year, month, day) = civilFromDays(days)
@@ -53,9 +53,8 @@ public func isoString(_ ms: EpochMs) -> String {
   return "\(pad(p.year, 4))-\(pad(p.month))-\(pad(p.day))T\(pad(p.hour)):\(pad(p.minute)):\(pad(p.second)).\(pad(p.millisecond, 3))Z"
 }
 
-public func pad(_ value: Int, _ width: Int = 2) -> String {
-  let digits = String(abs(value))
-  return (value < 0 ? "-" : "") + String(repeating: "0", count: max(0, width - digits.count)) + digits
+func pad(_ value: Int, _ width: Int = 2) -> String {
+  (value < 0 ? "-" : "") + String(abs(value)).jsPadStart(width, "0")
 }
 
 func floorDiv<T: BinaryInteger>(_ a: T, _ b: T) -> T {

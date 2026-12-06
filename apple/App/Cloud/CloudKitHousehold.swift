@@ -2,8 +2,9 @@ import CloudKit
 import SpentryCore
 import UIKit
 
-/// The household's CloudKit side for HouseholdController and Core's sync, as the Expo build's HouseholdSync module offered it.
 final class CloudKitHousehold: HouseholdCloud {
+  static let eventBroadcast = Broadcast<HouseholdCloudEvent>()
+
   private let presenter: @MainActor @Sendable () -> UIViewController?
   private let sharingDelegate = HouseholdSharingDelegate()
 
@@ -88,15 +89,7 @@ final class CloudKitHousehold: HouseholdCloud {
   }
 
   func events() -> AsyncStream<HouseholdCloudEvent> {
-    let (events, continuation) = AsyncStream<HouseholdCloudEvent>.makeStream()
-    let inboxChanges = HouseholdSyncEngine.inboxChanges.stream()
-    let invites = HouseholdInvites.received.stream()
-    let forwarders = [
-      Task { for await _ in inboxChanges { continuation.yield(.onInboxChange) } },
-      Task { for await _ in invites { continuation.yield(.onInvite) } },
-    ]
-    continuation.onTermination = { _ in forwarders.forEach { $0.cancel() } }
-    return events
+    Self.eventBroadcast.stream()
   }
 }
 

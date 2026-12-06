@@ -3,11 +3,10 @@ import SpentryCore
 import UIKit
 import os
 
-/// Keeps this phone's household in step with CloudKit and offers the household actions the screens use.
 @Observable
 @MainActor
 final class HouseholdController {
-  static let pushDelay = Duration.milliseconds(500)
+  private static let pushDelay = Duration.milliseconds(500)
 
   /// The last sync problem, cleared by the next sync that works.
   private(set) var problem: String?
@@ -15,12 +14,12 @@ final class HouseholdController {
   /// Counts each time an invite is read as waiting, even the same one again, so home offers it every time.
   private(set) var inviteArrivals = 0
 
-  @ObservationIgnored private let database: Database
-  @ObservationIgnored private let cloud: any HouseholdCloud
+  private let database: Database
+  private let cloud: any HouseholdCloud
   @ObservationIgnored private var queue: Task<Void, Never>?
   @ObservationIgnored private var pushTimer: Task<Void, Never>?
   @ObservationIgnored private var listeners: [Task<Void, Never>] = []
-  @ObservationIgnored private var activeObserver: (any NSObjectProtocol)?
+  @ObservationIgnored private var activeObserver: NotificationCenter.ObservationToken?
 
   init(database: Database, cloud: any HouseholdCloud) {
     self.database = database
@@ -51,10 +50,8 @@ final class HouseholdController {
         }
       },
     ]
-    activeObserver = NotificationCenter.default.addObserver(
-      forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
-    ) { [weak self] _ in
-      MainActor.assumeIsolated { _ = self?.syncNow() }
+    activeObserver = NotificationCenter.default.addObserver(of: UIApplication.self, for: .didBecomeActive) { [weak self] _ in
+      self?.syncNow()
     }
   }
 

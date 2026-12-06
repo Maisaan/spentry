@@ -41,11 +41,6 @@ private func transactionRows(_ db: SQLiteConnection) throws -> [Row] {
 
 private func merchants(_ transactions: [StoredTransaction]) -> [String] { transactions.map(\.merchant) }
 
-private func expectError(_ substring: String, sourceLocation: SourceLocation = #_sourceLocation, _ body: () throws -> Void) {
-  let error = #expect(throws: (any Error).self, sourceLocation: sourceLocation) { try body() }
-  #expect(error.map { describeError($0).contains(substring) } == true, "\(String(describing: error))", sourceLocation: sourceLocation)
-}
-
 extension StoredTransaction {
   fileprivate var card: Card? {
     if case .card(let card) = kind { card } else { nil }
@@ -106,7 +101,7 @@ private struct ParserCrashed: Error, LocalizedError {
   @Test("rolls back the raw SMS when storing its transaction fails") func rollsBackOnParserFailure() throws {
     let db = try migratedDatabase()
     let failingParse: SmsParser = { _ in throw ParserCrashed() }
-    expectError("parser crashed") { try ingestSms(db, BML_SMS, RECEIVED_AT, failingParse) }
+    expectError(containing: "parser crashed") { try ingestSms(db, BML_SMS, RECEIVED_AT, failingParse) }
 
     let overview = try loadTransactionsOverview(db)
     #expect(overview.transactions.isEmpty)
@@ -165,7 +160,7 @@ private struct ParserCrashed: Error, LocalizedError {
     var notified = 0
     db.onWriteFinished = { notified += 1 }
 
-    expectError("boom") {
+    expectError(containing: "boom") {
       try db.write { () throws -> Void in
         try db.run("INSERT INTO sms_messages (body, received_at) VALUES ('x', '2026-01-01T00:00:00Z')")
         throw SpentryError("boom")
@@ -206,7 +201,7 @@ private struct ParserCrashed: Error, LocalizedError {
 
   @Test("keeps writing after an earlier write fails") func writesAfterFailure() throws {
     let db = try migratedDatabase()
-    expectError("boom") { try db.write { () throws -> Void in throw SpentryError("boom") } }
+    expectError(containing: "boom") { try db.write { () throws -> Void in throw SpentryError("boom") } }
 
     try ingestSms(db, BML_SMS, RECEIVED_AT)
     #expect(try listTransactions(db).count == 1)
@@ -655,7 +650,7 @@ private struct ParserCrashed: Error, LocalizedError {
     try ingestSms(db, "Your OTP is 123456", Self.PASSWORD_LOGGED_AT)
     let sms = try listUnrecognizedSms(db)[0]
 
-    expectError("no longer waiting") { try logMissedPurchase(db, sms.id) }
+    expectError(containing: "no longer waiting") { try logMissedPurchase(db, sms.id) }
   }
 
   @Test("matches an MIB purchase stated to the minute") func matchesMibToTheMinute() throws {
@@ -709,7 +704,7 @@ private struct ParserCrashed: Error, LocalizedError {
     try ingestSms(db, "Your OTP is 123456", RECEIVED_AT)
     let sms = try listUnrecognizedSms(db)[0]
 
-    expectError("no longer waiting") { try logTransfer(db, sms.id, TransferDetails(recipient: "Ali", currency: "MVR", amountMinor: 100)) }
+    expectError(containing: "no longer waiting") { try logTransfer(db, sms.id, TransferDetails(recipient: "Ali", currency: "MVR", amountMinor: 100)) }
   }
 
   // MARK: transfer slips
@@ -944,7 +939,7 @@ private struct ParserCrashed: Error, LocalizedError {
     let db = try migratedDatabase()
     try ingestSms(db, BML_SMS, RECEIVED_AT)
     let purchase = try listTransactions(db)[0]
-    expectError("Only transfers") { try setSelfTransfer(db, purchase.id, true) }
+    expectError(containing: "Only transfers") { try setSelfTransfer(db, purchase.id, true) }
   }
 
   @Test("logs a pasted transfer SMS") func logsPastedTransfer() throws {
@@ -1156,6 +1151,6 @@ private struct ParserCrashed: Error, LocalizedError {
   @Test("refuses to open a database from a newer build") func refusesNewerSchema() throws {
     let db = try migratedDatabase()
     try db.execute("PRAGMA user_version = 99")
-    expectError("newer than this build supports") { try migrateDatabase(db) }
+    expectError(containing: "newer than this build supports") { try migrateDatabase(db) }
   }
 }

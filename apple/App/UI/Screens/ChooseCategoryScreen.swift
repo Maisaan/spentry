@@ -20,8 +20,8 @@ struct ChooseCategoryScreen: View {
   private var content: some View {
     switch transaction.state {
     case .loading: EmptyView()
-    case .error(let message): SheetMessage(message)
-    case .ready(nil): SheetMessage("This was deleted.")
+    case .error(let message): ScreenMessage(message)
+    case .ready(nil): ScreenMessage("This was deleted.")
     case .ready(let detail?): CategoryPicker(transaction: detail)
     }
   }
@@ -31,7 +31,7 @@ private struct CategoryPicker: View {
   let transaction: TransactionDetail
 
   @Environment(AppSession.self) private var session
-  @Environment(Router.self) private var router
+  @Environment(\.dismiss) private var dismiss
   @State private var isSaving = false
 
   var body: some View {
@@ -63,7 +63,7 @@ private struct CategoryPicker: View {
       defer { isSaving = false }
       do {
         try await session.database.run { try setTransactionCategory($0, id, category) }
-        router.back()
+        dismiss()
       } catch {
         showAlert("Couldn’t change the category", describeError(error))
       }

@@ -1,4 +1,5 @@
 import UIKit
+import os
 
 /// React Native's `Alert.prompt(title, message, onSubmit, 'plain-text', defaultValue)`: Cancel and OK, with OK
 /// handing over the typed text.
@@ -13,5 +14,10 @@ func showTextPrompt(
     let text = alert?.textFields?.first?.text ?? ""
     MainActor.assumeIsolated { onSubmit(text) }
   })
-  AppServices.shared.topViewController()?.present(alert, animated: true)
+  guard let presenter = AppServices.shared.topViewController() else {
+    Logger(subsystem: "com.maisaan.spentry", category: "Alerts")
+      .error("No screen to show the prompt on: \(title, privacy: .public)")
+    return
+  }
+  presenter.present(alert, animated: true)
 }

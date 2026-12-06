@@ -1,24 +1,11 @@
 import SwiftUI
 
-/// `GlassButton`: a Liquid Glass button, prominent (tinted) or plain, optionally full width with an icon.
 struct GlassButton: View {
-  enum Size {
-    case small, regular, large
-
-    var controlSize: ControlSize {
-      switch self {
-      case .small: .small
-      case .regular: .regular
-      case .large: .large
-      }
-    }
-  }
-
   let label: String
   var role: ButtonRole?
   var prominent = false
   var fullWidth = false
-  var size: Size
+  var size: ControlSize
   var isDisabled = false
   var icon: IconsaxSymbol?
   let action: () -> Void
@@ -28,7 +15,7 @@ struct GlassButton: View {
     role: ButtonRole? = nil,
     prominent: Bool = false,
     fullWidth: Bool = false,
-    size: Size? = nil,
+    size: ControlSize? = nil,
     isDisabled: Bool = false,
     icon: IconsaxSymbol? = nil,
     action: @escaping () -> Void
@@ -56,7 +43,7 @@ struct GlassButton: View {
       .frame(maxWidth: fullWidth ? .infinity : nil)
     }
     .glassStyle(prominent: prominent)
-    .controlSize(size.controlSize)
+    .controlSize(size)
     .disabled(isDisabled)
     .destructiveTint(role == .destructive)
   }

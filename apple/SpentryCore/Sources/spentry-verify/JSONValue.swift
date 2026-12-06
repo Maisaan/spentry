@@ -1,4 +1,5 @@
 import Foundation
+import SpentryCore
 
 /// A JSON value printed the same way `src/db/golden-dump.verify.ts` prints it, so the two dumps diff cleanly.
 /// Only integers: a double in a dump would need JS number formatting to match.
@@ -25,7 +26,7 @@ indirect enum JSONValue: Equatable {
     case .null: output += "null"
     case .bool(let value): output += value ? "true" : "false"
     case .int(let value): output += String(value)
-    case .string(let value): output += jsonQuoted(value)
+    case .string(let value): output += jsonStringLiteral(value)
     case .array(let items):
       if items.isEmpty {
         output += "[]"
@@ -48,34 +49,13 @@ indirect enum JSONValue: Equatable {
       let keys = fields.keys.sorted { $0.utf16.lexicographicallyPrecedes($1.utf16) }
       output += "{\n"
       for (index, key) in keys.enumerated() {
-        output += inner + jsonQuoted(key) + ": "
+        output += inner + jsonStringLiteral(key) + ": "
         fields[key]!.write(to: &output, indent: inner)
         output += index == keys.count - 1 ? "\n" : ",\n"
       }
       output += indent + "}"
     }
   }
-}
-
-/// `JSON.stringify` of a string. Swift strings hold no lone surrogates, so those never need escaping here.
-func jsonQuoted(_ text: String) -> String {
-  var quoted = "\""
-  for scalar in text.unicodeScalars {
-    switch scalar {
-    case "\"": quoted += "\\\""
-    case "\\": quoted += "\\\\"
-    case "\u{08}": quoted += "\\b"
-    case "\u{0C}": quoted += "\\f"
-    case "\n": quoted += "\\n"
-    case "\r": quoted += "\\r"
-    case "\t": quoted += "\\t"
-    case _ where scalar.value < 0x20:
-      let hex = String(scalar.value, radix: 16)
-      quoted += "\\u" + String(repeating: "0", count: 4 - hex.count) + hex
-    default: quoted.unicodeScalars.append(scalar)
-    }
-  }
-  return quoted + "\""
 }
 
 /// Builds a JSON object; `omitIfNil` mirrors a TS property that is `undefined`, which `JSON.stringify` leaves out.

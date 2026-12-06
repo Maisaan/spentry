@@ -56,6 +56,24 @@ import Testing
     #expect(try snapshot.rows("SELECT body FROM sms_messages").map { $0.string("body") } == ["Your OTP is 123456"])
   }
 
+  @Test func aSnapshotDropsTheSidecarsOfTheCopyItReplaces() throws {
+    let directory = try temporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let olderCopy = directory.appending(path: preNativeSnapshotName).path(percentEncoded: false)
+    for path in [olderCopy, olderCopy + "-journal", olderCopy + "-wal", olderCopy + "-shm"] {
+      FileManager.default.createFile(atPath: path, contents: Data("from an older copy".utf8))
+    }
+    let db = try SQLiteConnection.inMemory()
+    try migrateDatabase(db)
+    try ingestSms(db, "Your OTP is 123456", 0)
+
+    try snapshotDatabase(db, name: preNativeSnapshotName, in: directory)
+
+    #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false)) == [preNativeSnapshotName])
+    let snapshot = try SQLiteConnection(path: olderCopy)
+    #expect(try snapshot.rows("SELECT body FROM sms_messages").map { $0.string("body") } == ["Your OTP is 123456"])
+  }
+
   @Test func deletesACopyWithItsSidecarsAndRefusesAMissingOne() throws {
     let directory = try temporaryDirectory()
     defer { try? FileManager.default.removeItem(at: directory) }

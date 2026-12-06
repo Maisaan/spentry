@@ -1,14 +1,8 @@
 import Observation
 import SpentryCore
 
-/// A read that reloads after every finished write, for a screen to show.
-///
-///     @State private var review = DatabaseQuery { try listSmsToReview($0) }
-///     …
-///     .task { await review.observe(session.database) }
-///
-/// Creating one does no work, so it is safe as a `@State` initial value; `observe` loads and keeps it current until
-/// its task is cancelled. When the read depends on screen state, pass it in `.task(id:)` with `observe(_:query:)`.
+/// Creating one does no work, so it is safe as a `@State` initial value. `observe` loads it, then reloads after every
+/// finished write until its task is cancelled.
 @Observable
 @MainActor
 final class DatabaseQuery<Value: Sendable> {

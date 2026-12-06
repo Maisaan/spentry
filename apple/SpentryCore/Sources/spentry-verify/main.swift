@@ -27,7 +27,7 @@ func parseOptions(_ arguments: [String]) throws -> Options {
   var index = 0
   func value(after flag: String) throws -> String {
     index += 1
-    guard index < arguments.count else { throw VerifyError("\(flag) needs a value.") }
+    guard index < arguments.count else { throw SpentryError("\(flag) needs a value.") }
     return arguments[index]
   }
   while index < arguments.count {
@@ -35,7 +35,7 @@ func parseOptions(_ arguments: [String]) throws -> Options {
     switch argument {
     case "--now":
       let text = try value(after: argument)
-      guard let now = parseInstant(text) else { throw VerifyError("--now must be an ISO instant, like 2026-12-07T06:00:00Z.") }
+      guard let now = parseInstant(text) else { throw SpentryError("--now must be an ISO instant, like 2026-12-07T06:00:00Z.") }
       options.now = now
     case "--out": options.out = try value(after: argument)
     case "--work-dir": options.workDir = URL(fileURLWithPath: try value(after: argument), isDirectory: true)
@@ -43,7 +43,7 @@ func parseOptions(_ arguments: [String]) throws -> Options {
     }
     index += 1
   }
-  guard positional.count == 2 else { throw VerifyError(usage) }
+  guard positional.count == 2 else { throw SpentryError(usage) }
   options.command = positional[0]
   options.path = (positional[1] as NSString).expandingTildeInPath
   return options
@@ -106,7 +106,7 @@ func run(_ options: Options) throws -> Bool {
       return (report.json, report.mismatchCount == 0)
     }
   case "dump":
-    guard let now = options.now else { throw VerifyError("dump needs --now <ISO instant> so its output is deterministic.") }
+    guard let now = options.now else { throw SpentryError("dump needs --now <ISO instant> so its output is deterministic.") }
     let filesBefore = try InputFiles(options.path)
     let work = try WorkFolder(parent: options.workDir)
     defer { work.remove() }
@@ -115,14 +115,14 @@ func run(_ options: Options) throws -> Bool {
     defer { db.close() }
     // The dump is only what the stores show, so the TS dump can print exactly the same text.
     try emit(try goldenDump(db, now: now), to: options.out)
-    guard try InputFiles(options.path) == filesBefore else { throw VerifyError("The input files changed during the dump.") }
+    guard try InputFiles(options.path) == filesBefore else { throw SpentryError("The input files changed during the dump.") }
     return true
   case "make-fixture":
     try makeFixture(at: options.path, workDir: options.workDir)
     FileHandle.standardError.write(Data("Wrote \(options.path)\n".utf8))
     return true
   default:
-    throw VerifyError(usage)
+    throw SpentryError(usage)
   }
 }
 

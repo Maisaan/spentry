@@ -24,14 +24,7 @@ struct LentSwitchRow: View {
   }
 
   private func change(_ write: @escaping @Sendable (SQLiteConnection) throws -> Void) {
-    let database = session.database
-    Task {
-      do {
-        try await database.run(write)
-      } catch {
-        showAlert("Couldn’t change Lent", describeError(error))
-      }
-    }
+    startWrite(session.database, failureTitle: "Couldn’t change Lent", write)
   }
 }
 
@@ -161,13 +154,7 @@ private struct RepaymentRow: View {
       buttons: [
         AlertButton(title: "Cancel", style: .cancel),
         AlertButton(title: "Delete", style: .destructive) {
-          Task {
-            do {
-              try await database.run { try deleteRepayment($0, id) }
-            } catch {
-              showAlert("Couldn’t delete the repayment", describeError(error))
-            }
-          }
+          startWrite(database, failureTitle: "Couldn’t delete the repayment") { try deleteRepayment($0, id) }
         },
       ]
     )

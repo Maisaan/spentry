@@ -14,7 +14,6 @@ enum Route: Hashable, Sendable {
   case household
 }
 
-/// Form sheets. They stack: a sheet can present another above itself, like choose category over a transaction.
 enum Sheet: Identifiable, Equatable, Sendable {
   case add(slip: SlipDraft?)
   case transaction(id: Int)
@@ -36,7 +35,7 @@ enum Sheet: Identifiable, Equatable, Sendable {
     }
   }
 
-  /// Add opens at full height; every other sheet fits its content. All show a grabber and no navigation bar.
+  /// Add opens at full height; every other sheet fits its content.
   var fitsContent: Bool {
     if case .add = self { false } else { true }
   }
@@ -46,7 +45,6 @@ enum Sheet: Identifiable, Equatable, Sendable {
 @MainActor
 final class Router {
   var path: [Route] = []
-  /// Bottom first; the last one is on top.
   var sheets: [Sheet] = []
 
   func push(_ route: Route) {
@@ -71,16 +69,14 @@ final class Router {
     path = []
   }
 
-  /// Follows a `spentry://` or `com.maisaan.spentry://` link; returns false when it names no screen.
-  @discardableResult
-  func open(_ url: URL) -> Bool {
-    guard let destination = deepLinkDestination(url) else { return false }
-    switch destination {
+  /// Follows a `spentry://` or `com.maisaan.spentry://` link; does nothing when it names no screen.
+  func open(_ url: URL) {
+    switch deepLinkDestination(url) {
     case .home: popToHome()
     case .route(let route): push(route)
     case .sheet(let sheet): present(sheet)
+    case nil: break
     }
-    return true
   }
 
   func sheetBinding(at level: Int) -> Binding<Sheet?> {

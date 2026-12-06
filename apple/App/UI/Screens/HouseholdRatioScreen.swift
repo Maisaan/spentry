@@ -17,9 +17,9 @@ struct HouseholdRatioScreen: View {
     case .loading:
       EmptyView()
     case .error(let message):
-      SheetMessage(message)
+      ScreenMessage(message)
     case .ready(nil):
-      SheetMessage("You’re not in a household.")
+      ScreenMessage("You’re not in a household.")
     case .ready(let household?):
       RatioForm(household: household)
     }
@@ -30,7 +30,7 @@ private struct RatioForm: View {
   let household: Household
 
   @Environment(AppSession.self) private var session
-  @Environment(Router.self) private var router
+  @Environment(\.dismiss) private var dismiss
   @State private var texts: [String: String]
   @State private var isSaving = false
 
@@ -56,7 +56,7 @@ private struct RatioForm: View {
   var body: some View {
     VStack(spacing: 0) {
       SheetTopBar(title: "Split") {
-        GlassButton(household.isHead ? "Cancel" : "Done") { router.back() }
+        GlassButton(household.isHead ? "Cancel" : "Done") { dismiss() }
       } trailing: {
         if household.isHead {
           GlassButton("Save", prominent: true, isDisabled: !canSave, action: save)
@@ -110,7 +110,7 @@ private struct RatioForm: View {
       defer { isSaving = false }
       do {
         try await session.database.run { try saveRatio($0, ratio) }
-        router.back()
+        dismiss()
       } catch {
         showAlert("Couldn’t save the split", describeError(error))
       }

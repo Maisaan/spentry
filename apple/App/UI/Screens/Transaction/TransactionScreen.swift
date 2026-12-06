@@ -23,9 +23,9 @@ struct TransactionScreen: View {
     case .loading:
       EmptyView()
     case .error(let message):
-      TransactionMessage(text: "Couldn't load this: \(message)", isError: true)
+      ScreenMessage("Couldn't load this: \(message)", isError: true)
     case .ready(nil):
-      TransactionMessage(text: "This was deleted.")
+      ScreenMessage("This was deleted.")
     case .ready(let transaction?):
       TransactionDetailView(transaction: transaction)
     }
@@ -45,28 +45,12 @@ private struct TransactionDetailView: View {
   }
 }
 
-private struct TransactionMessage: View {
-  let text: String
-  var isError = false
-
-  var body: some View {
-    Text(text)
-      .appFont(size: 15)
-      .foregroundStyle(isError ? Colors.destructive : Colors.secondaryLabel)
-      .multilineTextAlignment(.center)
-      .frame(maxWidth: .infinity)
-      .padding(32)
-  }
-}
-
 extension View {
-  /// `styles.sheet` of the transaction sheet.
   func transactionSheetPadding() -> some View {
     padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 12)
   }
 }
 
-/// `styles.group`: rounded rows; each row below the first draws its own divider.
 struct DetailGroup<Rows: View>: View {
   @ViewBuilder let rows: Rows
 
@@ -77,7 +61,6 @@ struct DetailGroup<Rows: View>: View {
   }
 }
 
-/// `styles.field`, with the divider above it when it isn't the group's first row.
 struct DetailField<Content: View>: View {
   var hasDivider = false
   var spacing: CGFloat = 12

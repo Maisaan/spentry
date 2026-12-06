@@ -24,7 +24,7 @@ public func logTransfer(_ db: SQLiteConnection, _ smsId: Int, _ transfer: Transf
 }
 
 // The payment password doesn't name its bank; only BML has been seen sending it.
-private let CARD_PASSWORD_BANK: Bank = .BML
+private let cardPasswordBank: Bank = .BML
 
 public func logMissedPurchase(_ db: SQLiteConnection, _ smsId: Int) throws {
   try db.write {
@@ -40,7 +40,7 @@ public func logMissedPurchase(_ db: SQLiteConnection, _ smsId: Int) throws {
              ON CONFLICT (sms_id) DO NOTHING
       """,
       smsId,
-      CARD_PASSWORD_BANK.rawValue,
+      cardPasswordBank.rawValue,
       try passwordIssuedTimestamp(sms),
       password.currency,
       password.amountMinor,
@@ -56,8 +56,8 @@ private func passwordIssuedTimestamp(_ sms: Row) throws -> String {
 }
 
 // Fresh slips state times to the minute, and a transfer logged from its password SMS is timed when the password was issued.
-private let SAME_TRANSFER_WINDOW_MS: EpochMs = 3 * 60_000
-private let SLIP_TIME_ROUNDING_MS: EpochMs = 60_000
+private let sameTransferWindowMs: EpochMs = 3 * 60_000
+private let slipTimeRoundingMs: EpochMs = 60_000
 
 /// What a slip is matched against logged transfers by.
 public struct TransferToMatch: Equatable, Sendable {
@@ -80,53 +80,28 @@ public struct TransferToMatch: Equatable, Sendable {
   }
 }
 
-private let SAME_TRANSFER = """
+private let sameTransfer = """
 t.kind = 'transfer' AND t.bank = ?
   AND (
     t.reference_no IN (SELECT value FROM json_each(?))
     OR (t.currency = ? AND t.amount_minor = ? AND abs(julianday(t.occurred_at) - julianday(?)) * 86400000 <= ?)
   )
 """
-private let NEAREST_FIRST = "ORDER BY abs(julianday(t.occurred_at) - julianday(?)) LIMIT 1"
+private let nearestFirst = "ORDER BY abs(julianday(t.occurred_at) - julianday(?)) LIMIT 1"
 
 private func sameTransferParams(_ transfer: TransferToMatch) -> [(any SQLParam)?] {
   [
-    transfer.bank.rawValue, jsonStringify(transfer.references), transfer.currency, transfer.amountMinor, transfer.occurredAt,
-    SAME_TRANSFER_WINDOW_MS, transfer.occurredAt,
+    transfer.bank.rawValue, jsonStringArray(transfer.references), transfer.currency, transfer.amountMinor, transfer.occurredAt,
+    sameTransferWindowMs, transfer.occurredAt,
   ]
-}
-
-/// `JSON.stringify` of an array of strings.
-private func jsonStringify(_ strings: [String]) -> String {
-  "[" + strings.map(jsonQuote).joined(separator: ",") + "]"
-}
-
-private func jsonQuote(_ text: String) -> String {
-  var quoted = "\""
-  for scalar in text.unicodeScalars {
-    switch scalar {
-    case "\"": quoted += "\\\""
-    case "\\": quoted += "\\\\"
-    case "\u{08}": quoted += "\\b"
-    case "\u{0C}": quoted += "\\f"
-    case "\n": quoted += "\\n"
-    case "\r": quoted += "\\r"
-    case "\t": quoted += "\\t"
-    case _ where scalar.value < 0x20:
-      let hex = String(scalar.value, radix: 16)
-      quoted += "\\u" + String(repeating: "0", count: 4 - hex.count) + hex
-    default: quoted.unicodeScalars.append(scalar)
-    }
-  }
-  return quoted + "\""
 }
 
 /// A named transfer already logged that is probably the one on this slip: same id, or same amount at about the same time.
 public func findTransferLikeSlip(_ db: SQLiteConnection, _ slip: TransferToMatch) throws -> StoredTransaction? {
   let row = try db.first(
     """
-    SELECT \(TRANSACTION_COLUMNS) FROM \(TRANSACTIONS_WITH_NAMES)
-         WHERE \(SAME_TRANSFER) AND t.merchant <> '' \(NEAREST_FIRST)
+    SELECT \(transactionColumns) FROM \(transactionsWithNames)
+         WHERE \(sameTransfer) AND t.merchant <> '' \(nearestFirst)
     """,
     sameTransferParams(slip)
   )
@@ -180,7 +155,7 @@ public func logSlipTransfer(_ db: SQLiteConnection, _ entry: SlipTransferEntry) 
   let references = entry.slip.references
   try db.write {
     let texted = try db.first(
-      "SELECT t.id FROM transactions t WHERE \(SAME_TRANSFER) AND t.merchant = '' \(NEAREST_FIRST)",
+      "SELECT t.id FROM transactions t WHERE \(sameTransfer) AND t.merchant = '' \(nearestFirst)",
       sameTransferParams(
         TransferToMatch(bank: entry.bank, occurredAt: slipOccurredAt, currency: entry.currency, amountMinor: entry.amountMinor, references: references)
       )
@@ -238,7 +213,7 @@ public func setSelfTransfer(_ db: SQLiteConnection, _ transactionId: Int, _ isSe
 func recordSmsTransfer(_ db: SQLiteConnection, _ smsId: Int, _ transfer: SmsTransfer) throws {
   let references = transfer.referenceNo.map { $0.isEmpty ? [] : [$0] } ?? []
   let fromSlip = try db.first(
-    "SELECT t.id FROM transactions t WHERE \(SAME_TRANSFER) AND t.sms_id IS NULL AND t.slip_text IS NOT NULL \(NEAREST_FIRST)",
+    "SELECT t.id FROM transactions t WHERE \(sameTransfer) AND t.sms_id IS NULL AND t.slip_text IS NOT NULL \(nearestFirst)",
     sameTransferParams(
       TransferToMatch(bank: transfer.bank, occurredAt: transfer.occurredAt, currency: transfer.currency, amountMinor: transfer.amountMinor, references: references)
     )
@@ -266,7 +241,7 @@ private func findPasswordSmsForTransfer(_ db: SQLiteConnection, _ bank: Bank, _ 
     if sms.possibleTransferBank != bank { return false }
     let validity = passwordValidity(sms.body, receivedAtText: sms.receivedAt)
     guard let time = occurredAt, let issuedAt = validity.issuedAt, let expiresAt = validity.expiresAt else { return false }
-    return time >= issuedAt - SLIP_TIME_ROUNDING_MS && time <= expiresAt
+    return time >= issuedAt - slipTimeRoundingMs && time <= expiresAt
   }
   return password?.id
 }

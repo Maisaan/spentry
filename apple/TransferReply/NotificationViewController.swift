@@ -4,9 +4,6 @@ import UserNotifications
 import UserNotificationsUI
 
 final class NotificationViewController: UIViewController, UNNotificationContentExtension, UITextFieldDelegate {
-  // Must match PossibleTransferNotifications.smsMessageKey in the app.
-  private static let smsMessageKey = "smsMessage"
-
   private let titleLabel = UILabel()
   private let detailLabel = UILabel()
   private let recipientField = FormField(label: "Paid to", placeholder: "Name")
@@ -75,7 +72,7 @@ final class NotificationViewController: UIViewController, UNNotificationContentE
   }
 
   func didReceive(_ notification: UNNotification) {
-    smsMessage = notification.request.content.userInfo[Self.smsMessageKey] as? String
+    smsMessage = notification.request.content.userInfo[PossibleTransferNotificationIds.smsMessageUserInfoKey] as? String
     notificationId = notification.request.identifier
     titleLabel.text = notification.request.content.title
     detailLabel.text = "One-time password at \(notification.date.formatted(date: .omitted, time: .shortened))"

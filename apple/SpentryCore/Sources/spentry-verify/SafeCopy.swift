@@ -36,7 +36,7 @@ struct InputFiles: Equatable {
       guard FileManager.default.fileExists(atPath: file) else { continue }
       digests[(file as NSString).lastPathComponent] = try sha256Hex(ofFile: file)
     }
-    guard digests[(path as NSString).lastPathComponent] != nil else { throw VerifyError("No database at \(path).") }
+    guard digests[(path as NSString).lastPathComponent] != nil else { throw SpentryError("No database at \(path).") }
     self.digests = digests
   }
 
@@ -67,16 +67,9 @@ func safeCopy(_ input: String, to destination: URL, name: String = databaseFileN
   return copy
 }
 
-struct VerifyError: LocalizedError, CustomStringConvertible {
-  let description: String
-  init(_ description: String) { self.description = description }
-
-  var errorDescription: String? { description }
-}
-
 /// The first 100 bytes of the file: bytes 18 and 19 are 2 for a WAL-mode database.
 func headerJournalMode(_ path: String) throws -> String {
-  guard let handle = FileHandle(forReadingAtPath: path) else { throw VerifyError("Can't read \(path).") }
+  guard let handle = FileHandle(forReadingAtPath: path) else { throw SpentryError("Can't read \(path).") }
   defer { try? handle.close() }
   let header = try handle.read(upToCount: 100) ?? Data()
   guard header.count == 100, header.starts(with: Array("SQLite format 3\u{0}".utf8)) else { return "not-a-database" }

@@ -27,9 +27,6 @@ actor HouseholdSyncEngine: CKSyncEngineDelegate {
   static let containerIdentifier = "iCloud.com.maisaan.spentry"
   static let payloadKey = "payload"
 
-  /// Sends whenever the inbox gains entries.
-  static let inboxChanges = Broadcast<Void>()
-
   let container = CKContainer(identifier: containerIdentifier)
   private var engine: CKSyncEngine?
   private var config: HouseholdConfig?
@@ -122,7 +119,7 @@ actor HouseholdSyncEngine: CKSyncEngineDelegate {
     do {
       try await leave()
       try HouseholdSyncStore.addToInbox { HouseholdInboxEntry(id: $0, kind: .ended) }
-      Self.inboxChanges.send(())
+      CloudKitHousehold.eventBroadcast.send(.onInboxChange)
     } catch {
       log.error("Couldn't end the household after sharing stopped: \(error, privacy: .public)")
     }
@@ -207,7 +204,7 @@ actor HouseholdSyncEngine: CKSyncEngineDelegate {
     try HouseholdSyncStore.clearHousehold()
     if notifyApp {
       try HouseholdSyncStore.addToInbox { HouseholdInboxEntry(id: $0, kind: .ended) }
-      Self.inboxChanges.send(())
+      CloudKitHousehold.eventBroadcast.send(.onInboxChange)
     }
   }
 
@@ -257,7 +254,7 @@ actor HouseholdSyncEngine: CKSyncEngineDelegate {
       }
       received = true
     }
-    if received { Self.inboxChanges.send(()) }
+    if received { CloudKitHousehold.eventBroadcast.send(.onInboxChange) }
   }
 
   private func handleSent(
@@ -339,7 +336,7 @@ actor HouseholdSyncEngine: CKSyncEngineDelegate {
     lastRoster = members
     do {
       try HouseholdSyncStore.addToInbox { HouseholdInboxEntry(id: $0, kind: .roster, members: members) }
-      Self.inboxChanges.send(())
+      CloudKitHousehold.eventBroadcast.send(.onInboxChange)
     } catch {
       log.error("Couldn't save the household members: \(error, privacy: .public)")
     }
