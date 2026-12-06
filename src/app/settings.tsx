@@ -1,30 +1,56 @@
+import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState, useTransition } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, TextInput } from 'react-native';
 
-import { GlassButton } from '@/components/glass-button';
-import { HouseholdSettings } from '@/components/household-settings';
 import { NativeSwitch } from '@/components/native-switch';
+import { SettingsRow, SettingsSection } from '@/components/settings-list';
 import { colors } from '@/constants/colors';
 import { exportDatabase } from '@/db/database-copies';
+import { useDatabaseQuery } from '@/db/use-database-query';
 import { describeError } from '@/describe-error';
 import { startRequiringFaceId, stopRequiringFaceId } from '@/lock/app-lock';
-import { getUsdRate, setUsdRate } from '@/settings/conversion-rates';
+import { getUsdRate, setConvertsUsd, setUsdRate, useConvertsUsd } from '@/settings/conversion-rates';
 import { useIsFaceIdRequired } from '@/settings/face-id-requirement';
+import { listCaptureRuns } from '@/sms/capture-run-log';
+import { dayTitle, maldivesIsoTimestamp, maldivesToday } from '@/transactions/calendar';
 import { HOME_CURRENCY, parseConversionRate } from '@/transactions/money';
 
-export default function SettingsScreen() {
-  const db = useSQLiteContext();
-  const [isExporting, startExporting] = useTransition();
-  const exportCopy = () =>
-    startExporting(async () => {
-      try {
-        await exportDatabase(db);
-      } catch (error) {
-        Alert.alert('Couldn’t export', describeError(error));
-      }
-    });
+async function loadLastCaptureTime(): Promise<string> {
+  const runs = await listCaptureRuns();
+  if (runs.length === 0) return 'None yet';
+  const lastRun = maldivesIsoTimestamp(new Date(Math.max(...runs.map((run) => run.startedAt))));
+  return `${dayTitle(lastRun.slice(0, 10), maldivesToday(new Date()))} ${lastRun.slice(11, 16)}`;
+}
 
+export default function SettingsScreen() {
+  const lastCapture = useDatabaseQuery(loadLastCaptureTime);
+
+  return (
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={styles.content}
+      keyboardDismissMode="interactive"
+      keyboardShouldPersistTaps="handled">
+      <SettingsSection title="SMS logging">
+        <SettingsRow icon="sms" iconColor="green" label="Shortcuts Automation" onPress={() => router.push('/setup')} />
+        <SettingsRow
+          icon="clipboardText"
+          iconColor="blue"
+          label="Capture Log"
+          value={lastCapture.status === 'ready' ? lastCapture.data : undefined}
+          onPress={() => router.push('/capture-log')}
+        />
+      </SettingsSection>
+      <CurrencySection />
+      <PrivacySection />
+      <DataSection />
+    </ScrollView>
+  );
+}
+
+function CurrencySection() {
+  const convertsUsd = useConvertsUsd();
   const [rateText, setRateText] = useState(() => {
     const rate = getUsdRate();
     return rate === null ? '' : String(rate);
@@ -40,6 +66,40 @@ export default function SettingsScreen() {
     }
   };
 
+  return (
+    <SettingsSection title="Currency" footer={isInvalid ? 'Enter a number like 15.42.' : undefined} isFooterError>
+      <SettingsRow
+        icon="dollarCircle"
+        iconColor="green"
+        label={`Convert USD to ${HOME_CURRENCY}`}
+        control={
+          <NativeSwitch label={`Convert USD to ${HOME_CURRENCY}`} value={convertsUsd} onValueChange={setConvertsUsd} />
+        }
+      />
+      {convertsUsd && (
+        <SettingsRow
+          icon="convert"
+          iconColor="teal"
+          label="1 USD"
+          control={
+            <TextInput
+              style={styles.rateInput}
+              value={rateText}
+              onChangeText={changeRate}
+              placeholder="Not set"
+              placeholderTextColor={colors.secondaryLabel}
+              keyboardType="decimal-pad"
+              accessibilityLabel={`${HOME_CURRENCY} per US dollar`}
+            />
+          }
+          value={HOME_CURRENCY}
+        />
+      )}
+    </SettingsSection>
+  );
+}
+
+function PrivacySection() {
   const isFaceIdRequired = useIsFaceIdRequired();
   const [isConfirmingFaceId, setIsConfirmingFaceId] = useState(false);
   const [hasNoPasscode, setHasNoPasscode] = useState(false);
@@ -59,74 +119,60 @@ export default function SettingsScreen() {
   };
 
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={styles.content}
-      keyboardDismissMode="interactive"
-      keyboardShouldPersistTaps="handled">
-      <Text style={styles.sectionTitle}>Currency conversion</Text>
-      <View style={styles.group}>
-        <View style={styles.field}>
-          <Text style={styles.label}>1 USD</Text>
-          <TextInput
-            style={styles.input}
-            value={rateText}
-            onChangeText={changeRate}
-            placeholder="Not set"
-            placeholderTextColor={colors.secondaryLabel}
-            keyboardType="decimal-pad"
-            accessibilityLabel={`${HOME_CURRENCY} per US dollar`}
-          />
-          <Text style={styles.unit}>{HOME_CURRENCY}</Text>
-        </View>
-      </View>
-      <Text style={[styles.footnote, isInvalid && styles.error]}>
-        {isInvalid
-          ? 'Enter a number like 15.42.'
-          : `USD spending is converted at this rate and added to your ${HOME_CURRENCY} totals. Leave it empty to keep USD separate.`}
-      </Text>
-
-      <Text style={[styles.sectionTitle, styles.followingSection]}>Privacy</Text>
-      <View style={styles.group}>
-        <View style={styles.field}>
-          <Text style={[styles.label, styles.switchLabel]}>Require Face ID</Text>
+    <SettingsSection
+      title="Privacy"
+      footer={hasNoPasscode ? 'This iPhone has no passcode. Set one in iOS Settings to lock Spentry.' : undefined}
+      isFooterError>
+      <SettingsRow
+        icon="lock"
+        iconColor="gray"
+        label="Require Face ID"
+        control={
           <NativeSwitch
             label="Require Face ID"
             value={isFaceIdRequired}
             onValueChange={changeFaceIdRequirement}
             isDisabled={isConfirmingFaceId}
           />
-        </View>
-      </View>
-      <Text style={[styles.footnote, hasNoPasscode && styles.error]}>
-        {hasNoPasscode
-          ? 'This iPhone has no passcode. Set one in iOS Settings to lock Spentry.'
-          : 'Spentry asks for Face ID or your passcode whenever you open it. Bank SMS are still logged while it is locked.'}
-      </Text>
+        }
+      />
+    </SettingsSection>
+  );
+}
 
-      <HouseholdSettings />
+function DataSection() {
+  const db = useSQLiteContext();
+  const [isExporting, startExporting] = useTransition();
+  const exportCopy = () =>
+    startExporting(async () => {
+      try {
+        await exportDatabase(db);
+      } catch (error) {
+        Alert.alert('Couldn’t export', describeError(error));
+      }
+    });
 
-      <Text style={[styles.sectionTitle, styles.followingSection]}>Data</Text>
-      <GlassButton label="Export Database" onPress={exportCopy} isDisabled={isExporting} fullWidth />
-      <Text style={styles.footnote}>
-        Your SMS and transactions stay on this iPhone, out of iCloud and computer backups; only what you make visible
-        to a household syncs, encrypted, through iCloud. Export a copy to keep it safe. The copy isn’t encrypted, so
-        store it somewhere private.
-      </Text>
-    </ScrollView>
+  return (
+    <SettingsSection title="Data">
+      <SettingsRow
+        icon="export"
+        iconColor="gray"
+        label="Export Database"
+        role="action"
+        onPress={exportCopy}
+        isDisabled={isExporting}
+      />
+    </SettingsSection>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 40 },
-  sectionTitle: { fontSize: 13, fontWeight: '600', color: colors.secondaryLabel, marginLeft: 4, marginBottom: 8 },
-  group: { borderRadius: 12, backgroundColor: colors.groupedFill, paddingHorizontal: 14 },
-  field: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 46 },
-  followingSection: { marginTop: 28 },
-  label: { fontSize: 16, color: colors.label },
-  switchLabel: { flex: 1 },
-  input: { flex: 1, fontSize: 16, color: colors.label, textAlign: 'right', paddingVertical: 12 },
-  unit: { fontSize: 16, color: colors.secondaryLabel },
-  footnote: { fontSize: 13, lineHeight: 18, color: colors.secondaryLabel, marginTop: 8, marginHorizontal: 4 },
-  error: { color: colors.destructive },
+  content: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 40 },
+  rateInput: {
+    flex: 1,
+    fontSize: 17,
+    color: colors.label,
+    textAlign: 'right',
+    paddingVertical: 12,
+  },
 });

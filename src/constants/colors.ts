@@ -3,6 +3,7 @@ import { DynamicColorIOS, PlatformColor } from 'react-native';
 export const colors = {
   label: PlatformColor('label'),
   secondaryLabel: PlatformColor('secondaryLabel'),
+  tertiaryLabel: PlatformColor('tertiaryLabel'),
   separator: PlatformColor('separator'),
   background: PlatformColor('systemBackground'),
   fill: PlatformColor('tertiarySystemFill'),

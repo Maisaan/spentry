@@ -63,12 +63,6 @@ export default function TransactionsScreen() {
             onPress={() => router.push('/household')}>
             Household
           </Stack.Toolbar.MenuAction>
-          <Stack.Toolbar.MenuAction icon="message.badge" onPress={() => router.push('/setup')}>
-            Set up SMS logging
-          </Stack.Toolbar.MenuAction>
-          <Stack.Toolbar.MenuAction icon="list.bullet.clipboard" onPress={() => router.push('/capture-log')}>
-            Capture log
-          </Stack.Toolbar.MenuAction>
           <Stack.Toolbar.MenuAction icon="gearshape" onPress={() => router.push('/settings')}>
             Settings
           </Stack.Toolbar.MenuAction>

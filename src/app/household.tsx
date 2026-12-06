@@ -5,7 +5,7 @@ import { Pressable, ScrollView, SectionList, StyleSheet, Text, View } from 'reac
 import { CategoryIcon } from '@/components/category-icon';
 import { RowSeparator } from '@/components/day-section';
 import { GlassButton } from '@/components/glass-button';
-import { HOUSEHOLD_PITCH } from '@/components/household-settings';
+import { HouseholdMenu } from '@/components/household-menu';
 import { colors } from '@/constants/colors';
 import type { Database } from '@/db/database';
 import { getHousehold, listHouseholdEntries, type Household, type HouseholdEntry } from '@/db/household-store';
@@ -17,6 +17,8 @@ import { isCategoryId } from '@/transactions/categories';
 import { formatAmount, formatMoney } from '@/transactions/money';
 
 const RECENT_COUNT = 50;
+const HOUSEHOLD_PITCH =
+  'Share spending with a partner or housemates through iCloud. They see the transactions you log from then on, as yours; anything older stays private. You choose what to split.';
 
 async function loadHousehold(db: Database) {
   const [household, entries] = await Promise.all([getHousehold(db), listHouseholdEntries(db)]);
@@ -47,26 +49,29 @@ export default function HouseholdScreen() {
   const today = maldivesToday(new Date());
 
   return (
-    <SectionList
-      sections={sections}
-      keyExtractor={(entry, index) => `${entry.recordName}-${index}`}
-      renderItem={({ item, section }) => (
-        <EntryRow entry={item} household={household} detail={entryDetail(item, section.title, household, today)} />
-      )}
-      renderSectionHeader={({ section }) => <Text style={styles.sectionTitle}>{section.title}</Text>}
-      ItemSeparatorComponent={RowSeparator}
-      stickySectionHeadersEnabled={false}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={styles.content}
-      ListHeaderComponent={<Balances household={household} entries={entries} />}
-      ListEmptyComponent={
-        <Text style={styles.message}>
-          {household.activatedAt
-            ? 'Nothing here yet. Transactions you and others log from now on show up here.'
-            : 'Waiting for someone to join. Invite people from Settings.'}
-        </Text>
-      }
-    />
+    <>
+      <HouseholdMenu household={household} />
+      <SectionList
+        sections={sections}
+        keyExtractor={(entry, index) => `${entry.recordName}-${index}`}
+        renderItem={({ item, section }) => (
+          <EntryRow entry={item} household={household} detail={entryDetail(item, section.title, household, today)} />
+        )}
+        renderSectionHeader={({ section }) => <Text style={styles.sectionTitle}>{section.title}</Text>}
+        ItemSeparatorComponent={RowSeparator}
+        stickySectionHeadersEnabled={false}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}
+        ListHeaderComponent={<Balances household={household} entries={entries} />}
+        ListEmptyComponent={
+          <Text style={styles.message}>
+            {household.activatedAt
+              ? 'Nothing here yet. Transactions you and others log from now on show up here.'
+              : 'Waiting for someone to join. Invite people from the menu above.'}
+          </Text>
+        }
+      />
+    </>
   );
 }
 
@@ -108,8 +113,11 @@ function Balances({ household, entries }: { household: Household; entries: House
     return result;
   });
 
+  const syncProblem = useHouseholdActions().problem;
+
   return (
     <View style={styles.summary}>
+      {syncProblem && <Text style={[styles.detail, styles.error]}>Household sync: {syncProblem}</Text>}
       <Text style={styles.title}>{household.name}</Text>
       {lines.length === 0 ? (
         <Text style={styles.detail}>All shared expenses are settled.</Text>
