@@ -1,0 +1,75 @@
+import SwiftUI
+
+extension View {
+  /// Presents `router.sheets`, each inside the one below, so sheets stack like Expo's form sheets.
+  func sheetStack(_ router: Router) -> some View {
+    modifier(SheetLevel(router: router, level: 0))
+  }
+}
+
+private struct SheetLevel: ViewModifier {
+  let router: Router
+  let level: Int
+
+  func body(content: Content) -> some View {
+    content.sheet(item: router.sheetBinding(at: level)) { sheet in
+      SheetContent(sheet: sheet)
+        .presentationDragIndicator(.visible)
+        .modifier(SheetLevel(router: router, level: level + 1))
+    }
+  }
+}
+
+private struct SheetContent: View {
+  let sheet: Sheet
+
+  var body: some View {
+    if sheet.fitsContent {
+      sheet.screen.modifier(FitContentDetent())
+    } else {
+      sheet.screen.presentationDetents([.large])
+    }
+  }
+}
+
+/// Expo's `sheetAllowedDetents: 'fitToContents'`: the sheet is as tall as what it shows.
+private struct FitContentDetent: ViewModifier {
+  @State private var height: CGFloat = 0
+
+  func body(content: Content) -> some View {
+    content
+      .fixedSize(horizontal: false, vertical: true)
+      .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+      .presentationDetents(height > 0 ? [.height(height)] : [.medium])
+  }
+}
+
+extension Sheet {
+  @ViewBuilder
+  var screen: some View {
+    switch self {
+    case .add(let slip): AddScreen(slip: slip)
+    case .transaction(let id): TransactionScreen(id: id)
+    case .chooseCategory(let transactionId): ChooseCategoryScreen(transactionId: transactionId)
+    case .addRepayment(let lendingId): AddRepaymentScreen(lendingId: lendingId)
+    case .householdCreate: HouseholdCreateScreen()
+    case .householdJoin: HouseholdJoinScreen()
+    case .householdRatio: HouseholdRatioScreen()
+    }
+  }
+}
+
+extension Route {
+  @ViewBuilder
+  var screen: some View {
+    switch self {
+    case .review: ReviewScreen()
+    case .setup: SetupScreen()
+    case .captureLog: CaptureLogScreen()
+    case .settings: SettingsScreen()
+    case .category(let id, let month, let source): CategoryScreen(id: id, month: month, source: source)
+    case .lending: LendingScreen()
+    case .household: HouseholdScreen()
+    }
+  }
+}

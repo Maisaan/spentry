@@ -33,6 +33,8 @@ targets:
         PRODUCT_MODULE_NAME: spentry
         PRODUCT_BUNDLE_IDENTIFIER: com.maisaan.spentry
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Trains Siri on the App Shortcut phrase (Metadata.appintents/nlu), as the Expo build did.
+        APP_SHORTCUTS_ENABLE_FLEXIBLE_MATCHING: YES
         INFOPLIST_FILE: App/Info.plist
         CODE_SIGN_ENTITLEMENTS: App/spentry.entitlements
     info:
