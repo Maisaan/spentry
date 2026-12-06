@@ -39,6 +39,7 @@ struct HouseholdCreateScreen: View {
       )
     }
     .sheetPadding()
+    .interactiveDismissDisabled(isCreating)
   }
 
   private func create() {

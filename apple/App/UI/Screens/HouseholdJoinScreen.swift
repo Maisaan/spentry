@@ -40,6 +40,7 @@ struct HouseholdJoinScreen: View {
       )
     }
     .sheetPadding()
+    .interactiveDismissDisabled(isJoining)
   }
 
   private func join() {

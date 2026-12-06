@@ -95,3 +95,17 @@ import Testing
     #expect(throws: SpentryError("Database \(missingPath) not found")) { try deleteDatabaseCopy(name: copy.lastPathComponent, in: directory) }
   }
 }
+
+@Suite struct CopyOverLiveDatabaseTests {
+  @Test func refusesToCopyOverTheDatabaseItCopies() throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: "copy-over-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let db = try SQLiteConnection(path: directory.appending(path: databaseFileName).path(percentEncoded: false))
+    try db.execute("CREATE TABLE t (x INTEGER)")
+    #expect(throws: SpentryError("A copy can't replace the database it copies.")) {
+      try snapshotDatabase(db, name: databaseFileName, in: directory)
+    }
+    db.close()
+  }
+}

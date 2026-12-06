@@ -55,15 +55,6 @@ final class Router {
     sheets.append(sheet)
   }
 
-  /// expo-router's `router.back()`: closes the top sheet, or pops a screen when no sheet is open.
-  func back() {
-    if !sheets.isEmpty {
-      sheets.removeLast()
-    } else if !path.isEmpty {
-      path.removeLast()
-    }
-  }
-
   func popToHome() {
     sheets = []
     path = []

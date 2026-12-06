@@ -25,6 +25,9 @@ func inProgressCopyName(_ name: String) -> String {
 // Backs up under a temporary name and renames it into place, so a copy that exists under its real name is always whole.
 private func copyDatabase(_ db: SQLiteConnection, name: String, in directory: URL) throws -> URL {
   let copy = directory.appending(path: name, directoryHint: .notDirectory)
+  guard copy.standardizedFileURL.path(percentEncoded: false) != URL(filePath: db.path).standardizedFileURL.path(percentEncoded: false) else {
+    throw SpentryError("A copy can't replace the database it copies.")
+  }
   let inProgress = directory.appending(path: inProgressCopyName(name), directoryHint: .notDirectory)
   try removeDatabaseFiles(at: inProgress)
   do {

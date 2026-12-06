@@ -31,10 +31,11 @@ final class BankSmsCapture {
       throw error
     }
     runLog.save(run)
+    // The drain doesn't depend on the notifications, so a slow notification centre mustn't delay saving the SMS.
+    afterStoring()
 
     await PossibleTransferNotifications.cancelIfScanToPay(smsMessage: message)
     await PossibleTransferNotifications.notifyIfPossibleTransfer(smsMessage: message)
-    afterStoring()
 
     run.outcome = .completed
     runLog.save(run)

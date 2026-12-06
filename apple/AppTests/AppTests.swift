@@ -323,21 +323,6 @@ struct HouseholdControllerTests {
     #expect(deepLinkDestination(try #require(URL(string: link))) == nil)
   }
 
-  @Test func backClosesTheTopSheetBeforePoppingAScreen() {
-    let router = Router()
-    router.push(.review)
-    router.present(.transaction(id: 1))
-    router.present(.chooseCategory(transactionId: 1))
-
-    router.back()
-    #expect(router.sheets == [.transaction(id: 1)])
-    router.back()
-    #expect(router.sheets.isEmpty)
-    #expect(router.path == [.review])
-    router.back()
-    #expect(router.path.isEmpty)
-  }
-
   @Test func dismissingASheetAlsoClosesTheOnesAboveIt() {
     let router = Router()
     router.present(.transaction(id: 1))
