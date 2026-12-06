@@ -1,0 +1,26 @@
+{
+  "images": [
+    {
+      "filename": "iconsax-percentage-circle.png",
+      "idiom": "universal",
+      "scale": "1x"
+    },
+    {
+      "filename": "iconsax-percentage-circle@2x.png",
+      "idiom": "universal",
+      "scale": "2x"
+    },
+    {
+      "filename": "iconsax-percentage-circle@3x.png",
+      "idiom": "universal",
+      "scale": "3x"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {
+    "template-rendering-intent": "template"
+  }
+}
