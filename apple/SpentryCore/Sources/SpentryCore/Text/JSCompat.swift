@@ -1,0 +1,31 @@
+import Foundation
+
+/// Characters JS `String.prototype.trim` removes: WhiteSpace (incl. U+FEFF and Zs) and LineTerminator. Not U+0085.
+private func isJSWhitespace(_ scalar: Unicode.Scalar) -> Bool {
+  switch scalar.value {
+  case 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x20, 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF: true
+  case 0x2000...0x200A: true
+  default: false
+  }
+}
+
+extension String {
+  /// `String.prototype.trim()`.
+  public var jsTrimmed: String {
+    let scalars = unicodeScalars
+    guard let start = scalars.firstIndex(where: { !isJSWhitespace($0) }) else { return "" }
+    let end = scalars.lastIndex(where: { !isJSWhitespace($0) })!
+    return String(scalars[start...end])
+  }
+
+  /// `String.prototype.length`: UTF-16 code units.
+  public var jsLength: Int { utf16.count }
+}
+
+/// `Math.round`: halves round towards +∞.
+public func jsRound(_ value: Double) -> Double {
+  (value + 0.5).rounded(.down)
+}
+
+/// `Number.MAX_SAFE_INTEGER`.
+public let maxSafeInteger: Int64 = 9_007_199_254_740_991

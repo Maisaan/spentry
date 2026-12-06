@@ -41,3 +41,12 @@ example
 # generated native folders
 /ios
 /android
+
+# native iOS app (apple/)
+apple/Spentry.xcodeproj
+apple/.derived/
+apple/SpentryCore/.build/
+apple/SpentryCore/.swiftpm/
+*.db
+*.db-wal
+*.db-shm
