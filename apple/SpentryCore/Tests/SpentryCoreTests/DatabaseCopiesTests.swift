@@ -28,6 +28,34 @@ import Testing
     #expect(try snapshot.first("PRAGMA user_version")?.int("user_version") == migrations.count)
   }
 
+  @Test func aFailedSnapshotLeavesNothingUnderItsName() throws {
+    let directory = try temporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let db = try SQLiteConnection.inMemory()
+    db.close()
+
+    #expect(throws: SQLiteError.self) { try snapshotDatabase(db, name: preNativeSnapshotName, in: directory) }
+
+    #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false)) == [])
+  }
+
+  @Test func aSnapshotReplacesACopyLeftHalfWrittenByAnEarlierAttempt() throws {
+    let directory = try temporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let leftover = directory.appending(path: inProgressCopyName(preNativeSnapshotName)).path(percentEncoded: false)
+    FileManager.default.createFile(atPath: leftover, contents: Data("half a database".utf8))
+    FileManager.default.createFile(atPath: leftover + "-journal", contents: Data("stale journal".utf8))
+    let db = try SQLiteConnection.inMemory()
+    try migrateDatabase(db)
+    try ingestSms(db, "Your OTP is 123456", 0)
+
+    try snapshotDatabase(db, name: preNativeSnapshotName, in: directory)
+
+    #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false)) == [preNativeSnapshotName])
+    let snapshot = try SQLiteConnection(path: directory.appending(path: preNativeSnapshotName).path(percentEncoded: false))
+    #expect(try snapshot.rows("SELECT body FROM sms_messages").map { $0.string("body") } == ["Your OTP is 123456"])
+  }
+
   @Test func deletesACopyWithItsSidecarsAndRefusesAMissingOne() throws {
     let directory = try temporaryDirectory()
     defer { try? FileManager.default.removeItem(at: directory) }

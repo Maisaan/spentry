@@ -4,12 +4,6 @@ public let databaseFileName = "spentry.db"
 /// Written once, before the native app's first write, so the Expo-era data survives anything the port gets wrong.
 public let preNativeSnapshotName = "spentry-before-native.db"
 
-/// `<app data>/Documents/SQLite`, where expo-sqlite kept `spentry.db` and the kv-store file.
-public func defaultDatabaseDirectory() throws -> URL {
-  try FileManager.default.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-    .appendingPathComponent("SQLite", isDirectory: true)
-}
-
 /// Opens the app's database the way the Expo app's `prepareDatabase` did, plus the one-time pre-native snapshot.
 /// Never deletes, moves or recreates the database: a failure is thrown for the caller to show and retry.
 public func openAppDatabase(in directory: URL) throws -> SQLiteConnection {
@@ -27,7 +21,7 @@ public func openAppDatabase(in directory: URL) throws -> SQLiteConnection {
       try snapshotDatabase(db, name: preNativeSnapshotName, in: directory)
     }
     try migrateDatabase(db) { appliedCount in
-      try snapshotDatabase(db, name: "spentry-v\(appliedCount).db", in: directory)
+      try snapshotDatabase(db, name: migrationSnapshotName(appliedCount: appliedCount), in: directory)
     }
     try reparseUnrecognizedSms(db)
     return db

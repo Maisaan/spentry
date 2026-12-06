@@ -36,7 +36,9 @@ final class AppLock {
     ]
     activityObservers = notifications.map { name in
       NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-        MainActor.assumeIsolated { self?.reportActivityIfChanged() }
+        MainActor.assumeIsolated {
+          self?.reportActivityIfChanged(appActivity(after: name, applicationState: UIApplication.shared.applicationState))
+        }
       }
     }
     reportActivity(currentAppActivity())
@@ -78,8 +80,7 @@ final class AppLock {
   }
 
   // React Native's AppState only reported a change when the app's state really changed.
-  private func reportActivityIfChanged() {
-    let activity = currentAppActivity()
+  private func reportActivityIfChanged(_ activity: AppActivity) {
     if activity != reportedActivity { reportActivity(activity) }
   }
 
@@ -108,7 +109,21 @@ final class AppLock {
 
 @MainActor
 func currentAppActivity() -> AppActivity {
-  switch UIApplication.shared.applicationState {
+  appActivity(UIApplication.shared.applicationState)
+}
+
+/// What React Native's AppState reported for each notification (RCTAppState.mm): the two "will" notifications arrive
+/// before `applicationState` changes, so they name the state the app is entering.
+func appActivity(after notification: Notification.Name, applicationState: UIApplication.State) -> AppActivity {
+  switch notification {
+  case UIApplication.willResignActiveNotification: .inactive
+  case UIApplication.willEnterForegroundNotification: .background
+  default: appActivity(applicationState)
+  }
+}
+
+private func appActivity(_ applicationState: UIApplication.State) -> AppActivity {
+  switch applicationState {
   case .active: .active
   case .background: .background
   case .inactive: .inactive

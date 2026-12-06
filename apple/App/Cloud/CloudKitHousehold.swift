@@ -18,7 +18,7 @@ final class CloudKitHousehold: HouseholdCloud {
   }
 
   func state() async throws -> HouseholdCloudState? {
-    guard let config = await engine.currentConfig() else { return nil }
+    guard let config = try await engine.currentConfig() else { return nil }
     let role: HouseholdRole =
       switch config.role {
       case .owner: .owner

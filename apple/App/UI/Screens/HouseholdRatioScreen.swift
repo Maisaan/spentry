@@ -5,8 +5,9 @@ struct HouseholdRatioScreen: View {
   @Environment(AppSession.self) private var session
   @State private var household = DatabaseQuery { try getHousehold($0) }
 
+  // The task sits on a stack that is always there: SwiftUI never starts one on the empty loading state.
   var body: some View {
-    content
+    VStack(spacing: 0) { content }
       .task { await household.observe(session.database) }
   }
 

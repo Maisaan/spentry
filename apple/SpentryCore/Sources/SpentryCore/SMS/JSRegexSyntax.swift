@@ -3,10 +3,10 @@ import Foundation
 // ICU's \s, \b, `.` and case-insensitive matching are Unicode-aware; JS's (without the u flag) are not.
 // These fragments spell out the JS meaning so ported patterns match exactly what the TS ones match.
 enum JSRegex {
-  static let spaceCharacters = #"\t\n\u000B\f\r    -     　﻿"#
+  static let spaceCharacters = #"\t\n\u000B\f\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF"#
   static let space = "[\(spaceCharacters)]"
   static let nonSpace = "[^\(spaceCharacters)]"
-  static let anyButLineTerminator = #"[^\n\r  ]"#
+  static let anyButLineTerminator = #"[^\n\r\u2028\u2029]"#
   static let wordBoundary = #"(?:(?<![A-Za-z0-9_])(?=[A-Za-z0-9_])|(?<=[A-Za-z0-9_])(?![A-Za-z0-9_]))"#
 
   /// A literal phrase matched like a JS `/phrase/i` regex: ASCII letters in either case, nothing else folded.

@@ -55,4 +55,27 @@ import Testing
     #expect(jsRound(-2.5) == -2)
     #expect(jsRound(2.5) == 3)
   }
+
+  @Test func readsEmptyTextAndBlobsWithoutCrashing() throws {
+    let db = try SQLiteConnection.inMemory()
+    let row = try #require(try db.first("SELECT '' AS text, x'' AS emptyBlob, x'00ff' AS blob, CAST(x'' AS TEXT) AS castText"))
+    #expect(row["text"] == .text(""))
+    #expect(row["emptyBlob"] == .blob(Data()))
+    #expect(row["blob"] == .blob(Data([0x00, 0xFF])))
+    #expect(row["castText"] == .text(""))
+  }
+
+  @Test func bindsBlobs() throws {
+    let db = try SQLiteConnection.inMemory()
+    let row = try #require(try db.first("SELECT ? AS value, typeof(?) AS type", SQLValue.blob(Data([1, 2])), SQLValue.blob(Data())))
+    #expect(row["value"] == .blob(Data([1, 2])))
+    #expect(row["type"] == .text("blob"))
+  }
+
+  @Test func describesSystemErrorsByTheirLocalizedDescription() {
+    let error = NSError(domain: "CKErrorDomain", code: 3, userInfo: [NSLocalizedDescriptionKey: "Network unavailable"])
+    #expect(describeError(error) == "Network unavailable")
+    #expect(describeError(CocoaError(.fileReadNoSuchFile)) == CocoaError(.fileReadNoSuchFile).localizedDescription)
+    #expect(describeError(SpentryError("Pick a category.")) == "Pick a category.")
+  }
 }

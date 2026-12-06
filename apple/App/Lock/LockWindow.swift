@@ -30,24 +30,17 @@ struct LockScreen: View {
 
   var body: some View {
     VStack(spacing: 20) {
-      Image(systemName: "lock")
-        .font(.system(size: 48))
-        .foregroundStyle(Color(uiColor: .secondaryLabel))
+      IconsaxIcon(name: .lock, size: 48, color: Colors.secondaryLabel)
       if appLock.mode == .locked {
         Text("Spentry is locked")
           .font(.system(size: 20, weight: .semibold))
-          .foregroundStyle(Color(uiColor: .label))
-        Button {
+          .foregroundStyle(Colors.label)
+        GlassButton("Unlock", prominent: true, size: .large, isDisabled: appLock.state.isAuthenticating, icon: .scan) {
           appLock.unlock()
-        } label: {
-          Label("Unlock", systemImage: "viewfinder")
         }
-        .buttonStyle(.glassProminent)
-        .controlSize(.large)
-        .disabled(appLock.state.isAuthenticating)
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Color(uiColor: .systemBackground))
+    .background(Colors.background)
   }
 }

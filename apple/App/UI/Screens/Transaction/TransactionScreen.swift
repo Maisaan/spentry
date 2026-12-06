@@ -8,8 +8,9 @@ struct TransactionScreen: View {
   @Environment(AppSession.self) private var session
   @State private var detail = DatabaseQuery<TransactionDetail?> { _ in nil }
 
+  // The task sits on a stack that is always there: SwiftUI never starts one on the empty loading state.
   var body: some View {
-    content
+    VStack(spacing: 0) { content }
       .task(id: id) {
         let id = id
         await detail.observe(session.database) { try getTransactionDetail($0, id) }

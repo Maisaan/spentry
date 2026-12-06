@@ -7,8 +7,9 @@ struct ChooseCategoryScreen: View {
   @Environment(AppSession.self) private var session
   @State private var transaction = DatabaseQuery<TransactionDetail?> { _ in nil }
 
+  // The task sits on a stack that is always there: SwiftUI never starts one on the empty loading state.
   var body: some View {
-    content
+    VStack(spacing: 0) { content }
       .task(id: transactionId) {
         let id = transactionId
         await transaction.observe(session.database) { try getTransactionDetail($0, id) }

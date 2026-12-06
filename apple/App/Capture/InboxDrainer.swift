@@ -34,10 +34,10 @@ final class InboxDrainer {
   @discardableResult
   func drain() -> Task<Void, Never> {
     let previous = queue
-    let next = Task {
+    // An intent run launches the app in the background; this keeps it awake until the SMS is in the database.
+    let next = startBackgroundTask(named: "Drain bank SMS inbox") { [self] in
       await previous?.value
-      // An intent run launches the app in the background; this keeps it awake until the SMS is in the database.
-      await withBackgroundTask(named: "Drain bank SMS inbox") { await drainOnce() }
+      await drainOnce()
     }
     queue = next
     return next
@@ -69,11 +69,16 @@ private func describeFirstError(_ result: InboxDrainResult) -> String {
   result.firstError.map(describeError) ?? "undefined"
 }
 
+/// Asks iOS for background time before returning, so the app can't be suspended between the call and the work starting.
 @MainActor
-func withBackgroundTask(named name: String, _ body: () async -> Void) async {
+func startBackgroundTask(
+  named name: String, _ operation: @escaping @MainActor () async -> Void
+) -> Task<Void, Never> {
   let assertion = BackgroundTaskAssertion(name: name)
-  await body()
-  assertion.end()
+  return Task {
+    await operation()
+    assertion.end()
+  }
 }
 
 @MainActor

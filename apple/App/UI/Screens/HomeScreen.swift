@@ -7,11 +7,15 @@ struct HomeScreen: View {
   @Environment(Router.self) private var router
   @Environment(AppLock.self) private var appLock
   @Environment(HouseholdController.self) private var household
+  @Environment(AppServices.self) private var services
 
   @State private var month: Month
   @State private var source: Source?
   @State private var search = ""
   @State private var overview: DatabaseQuery<LoadedOverview>
+  // Held here, outside the lazy list, which can drop the state of a header scrolled far out of view.
+  @State private var isHouseholdBreakdownOpen = false
+  @State private var savedSpendingBreakdownOpen: Bool?
 
   init() {
     let request = OverviewRequest(month: monthOf(maldivesToday(nowMs())), source: nil, search: nil)
@@ -20,6 +24,15 @@ struct HomeScreen: View {
   }
 
   private var isSearching: Bool { !search.jsTrimmed.isEmpty }
+
+  // Expo remounted the summary whenever it came back, closing the household breakdown.
+  private var isMonthSummaryShown: Bool {
+    if case .ready(let loaded) = overview.state { loaded.search == nil } else { false }
+  }
+
+  private var isSpendingBreakdownOpen: Binding<Bool> {
+    Binding(get: { savedSpendingBreakdownOpen ?? false }, set: { savedSpendingBreakdownOpen = $0 })
+  }
 
   // The filter travels with its rows, so labels never describe a month or search the rows aren't from yet.
   private var request: OverviewRequest {
@@ -47,8 +60,16 @@ struct HomeScreen: View {
       .task(id: request) { [request] in
         await overview.observe(session.database) { try loadOverview($0, request) }
       }
-      .onChange(of: household.invite, initial: true) { _, invite in
-        if invite != nil { router.present(.householdJoin) }
+      .onChange(of: household.inviteArrivals, initial: true) {
+        if household.invite != nil { router.present(.householdJoin) }
+      }
+      .onChange(of: isMonthSummaryShown) { _, isShown in
+        if !isShown { isHouseholdBreakdownOpen = false }
+      }
+      .onAppear {
+        if savedSpendingBreakdownOpen == nil {
+          savedSpendingBreakdownOpen = isSpendingBreakdownSavedOpen(services.keyValueStore)
+        }
       }
   }
 
@@ -62,16 +83,19 @@ struct HomeScreen: View {
         ListMessage(text: "Couldn't load transactions: \(message)", color: Colors.destructive)
       }
     case .ready(let loaded):
-      HomeTransactionList(loaded: loaded, today: today) { source = $0 }
+      HomeTransactionList(
+        loaded: loaded,
+        today: today,
+        isHouseholdBreakdownOpen: $isHouseholdBreakdownOpen,
+        isSpendingBreakdownOpen: isSpendingBreakdownOpen
+      ) { source = $0 }
     }
   }
 
   private var moreMenu: some View {
     Menu {
       Button { router.push(.lending) } label: { Label { Text("Lending") } icon: { Image(ToolbarIcon.moneySend) } }
-      if household.isAvailable {
-        Button { router.push(.household) } label: { Label { Text("Household") } icon: { Image(ToolbarIcon.home) } }
-      }
+      Button { router.push(.household) } label: { Label { Text("Household") } icon: { Image(ToolbarIcon.home) } }
       Button { router.push(.settings) } label: { Label { Text("Settings") } icon: { Image(ToolbarIcon.setting) } }
     } label: {
       Image(ToolbarIcon.more)

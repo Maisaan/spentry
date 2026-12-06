@@ -21,6 +21,7 @@ public struct Row: Sendable, Equatable {
     case .real(let value): Int(value)
     case .null: nil
     case .text(let value): preconditionFailure("\(column) is text: \(value)")
+    case .blob: preconditionFailure("\(column) is a blob")
     }
   }
 
@@ -35,6 +36,7 @@ public struct Row: Sendable, Equatable {
     case .real(let value): value
     case .null: nil
     case .text(let value): preconditionFailure("\(column) is text: \(value)")
+    case .blob: preconditionFailure("\(column) is a blob")
     }
   }
 
@@ -49,6 +51,7 @@ public struct Row: Sendable, Equatable {
     case .null: nil
     case .integer(let value): String(value)
     case .real(let value): String(value)
+    case .blob: preconditionFailure("\(column) is a blob")
     }
   }
 
@@ -134,7 +137,7 @@ private struct RowContainer<Key: CodingKey>: KeyedDecodingContainerProtocol {
     case .text(let value): rawValue = value
     case .integer(let value): rawValue = R.RawValue.self == Int.self ? Int(value) as Any : value as Any
     case .real(let value): rawValue = value
-    case .null: throw mismatch(type, key)
+    case .null, .blob: throw mismatch(type, key)
     }
     guard let raw = rawValue as? R.RawValue, let result = R(rawValue: raw) else { throw mismatch(type, key) }
     return result

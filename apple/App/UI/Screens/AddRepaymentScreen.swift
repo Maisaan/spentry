@@ -12,8 +12,9 @@ struct AddRepaymentScreen: View {
     _detail = State(initialValue: DatabaseQuery { try getTransactionDetail($0, lendingId) })
   }
 
+  // The task sits on a stack that is always there: SwiftUI never starts one on the empty loading state.
   var body: some View {
-    content
+    VStack(spacing: 0) { content }
       .task { await detail.observe(session.database) }
   }
 

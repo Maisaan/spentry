@@ -29,7 +29,10 @@ final class AppServices {
     case ready(AppSession)
   }
 
-  static let shared = AppServices(directories: .live)
+  static let shared: AppServices = AppServices(
+    directories: .live,
+    householdCloud: CloudKitHousehold { AppServices.shared.topViewController() }
+  )
 
   private(set) var startup: Startup = .opening
 
@@ -37,18 +40,20 @@ final class AppServices {
   @ObservationIgnored let keyValueStore: KeyValueStore
   @ObservationIgnored let appLock: AppLock
   @ObservationIgnored let notificationResponder: TransferNotificationResponder
+  @ObservationIgnored let householdCloud: any HouseholdCloud
   @ObservationIgnored private(set) lazy var capture = BankSmsCapture(
     applicationSupportDirectory: directories.applicationSupport
   ) { [weak self] in
-    // Before the database opens there is nothing to drain into; the drain at open picks the SMS up.
-    self?.session?.inboxDrainer.drain()
+    self?.drainInboxIntoDatabase()
   }
-  @ObservationIgnored private(set) lazy var householdCloud = CloudKitHousehold { [weak self] in self?.topViewController() }
   /// The app's main window, for presenting system sheets like iCloud sharing.
   @ObservationIgnored weak var appWindow: UIWindow?
+  @ObservationIgnored private var opening: Task<Void, Never>?
+  @ObservationIgnored private var reopenObservers: [any NSObjectProtocol] = []
 
-  init(directories: AppDirectories) {
+  init(directories: AppDirectories, householdCloud: any HouseholdCloud) {
     self.directories = directories
+    self.householdCloud = householdCloud
     keyValueStore = KeyValueStore(fileURL: directories.database.appendingPathComponent("ExpoSQLiteStorage"))
     appLock = AppLock(keyValueStore: keyValueStore, activity: currentAppActivity())
     notificationResponder = TransferNotificationResponder(replies: TransferReplyStore(appGroupContainer: directories.appGroupContainer))
@@ -61,33 +66,57 @@ final class AppServices {
   func start() {
     notificationResponder.install()
     appLock.watchAppActivity()
+    // A database that couldn't open before the first unlock, or while the app was away, opens once it can.
+    let reopenEvents = [UIApplication.didBecomeActiveNotification, UIApplication.protectedDataDidBecomeAvailableNotification]
+    reopenObservers = reopenEvents.map { name in
+      NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+        MainActor.assumeIsolated { self?.reopenDatabaseIfFailed() }
+      }
+    }
     openDatabase()
   }
 
-  /// Never deletes or recreates anything: a failure is shown with "Try again", which calls this again.
+  /// Never deletes or recreates anything: a failure is shown with "Try again", and retried whenever the app becomes
+  /// active, protected data becomes available or the intent saves an SMS. While an open is running, returns it.
   @discardableResult
   func openDatabase() -> Task<Void, Never> {
+    if let opening { return opening }
     startup = .opening
     let directory = directories.database
-    return Task {
-      // On a background launch for the intent, iOS could suspend the app before the inbox drain that follows.
-      await withBackgroundTask(named: "Open the database") {
-        do {
-          let database = try await Task.detached { Database(connection: try openAppDatabase(in: directory)) }.value
-          let session = AppSession(database: database, directories: directories, householdCloud: householdCloud)
-          startup = .ready(session)
-          session.start()
-        } catch {
-          startup = .failed(message: describeError(error))
-        }
+    // On a background launch for the intent, iOS could suspend the app before the inbox drain that follows.
+    let task = startBackgroundTask(named: "Open the database") { [self] in
+      do {
+        let database = try await Task.detached { Database(connection: try openAppDatabase(in: directory)) }.value
+        let session = AppSession(database: database, directories: directories, householdCloud: householdCloud)
+        startup = .ready(session)
+        session.start()
+      } catch {
+        startup = .failed(message: describeError(error))
       }
+      opening = nil
     }
+    opening = task
+    return task
   }
 
   func topViewController() -> UIViewController? {
     var top = appWindow?.rootViewController
-    while let presented = top?.presentedViewController { top = presented }
+    // A controller on its way out can't present, so stop below it.
+    while let presented = top?.presentedViewController, !presented.isBeingDismissed { top = presented }
     return top
+  }
+
+  private func reopenDatabaseIfFailed() {
+    if case .failed = startup { openDatabase() }
+  }
+
+  private func drainInboxIntoDatabase() {
+    switch startup {
+    case .ready(let session): session.inboxDrainer.drain()
+    case .failed: openDatabase()
+    // The drain that follows the open picks the SMS up.
+    case .opening: break
+    }
   }
 }
 

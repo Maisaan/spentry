@@ -1,6 +1,7 @@
 import CloudKit
 import SwiftUI
 import UIKit
+import os
 
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
   var window: UIWindow?
@@ -19,7 +20,15 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     for context in connectionOptions.urlContexts { router.open(context.url) }
     if let metadata = connectionOptions.cloudKitShareMetadata { HouseholdInvites.receive(metadata) }
-    Task { await HouseholdSyncEngine.shared.startIfConfigured() }
+    Task {
+      do {
+        try await HouseholdSyncEngine.shared.startIfConfigured()
+      } catch {
+        // HouseholdController reads it again when it aligns with the cloud, and shows the problem then.
+        Logger(subsystem: "com.maisaan.spentry", category: "HouseholdSync")
+          .error("Couldn't read the household settings: \(error, privacy: .public)")
+      }
+    }
     // CKSyncEngine fetches on its own when a push says the household changed.
     UIApplication.shared.registerForRemoteNotifications()
   }

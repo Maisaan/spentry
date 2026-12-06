@@ -13,8 +13,9 @@ struct HouseholdSection: View {
   @Environment(AppSession.self) private var session
   @State private var query = DatabaseQuery<HouseholdSectionData?> { _ in nil }
 
+  // The task sits on a stack that is always there: SwiftUI never starts one on a view with nothing in it.
   var body: some View {
-    Group {
+    VStack(alignment: .leading, spacing: 0) {
       if let data = query.value ?? nil, !transaction.isSelfTransfer {
         section(household: data.household, state: data.state)
       }

@@ -1,4 +1,5 @@
 import UIKit
+import os
 
 /// One button of `showAlert`, like a React Native `Alert.alert` button.
 struct AlertButton {
@@ -18,5 +19,10 @@ func showAlert(_ title: String, _ message: String? = nil, buttons: [AlertButton]
       MainActor.assumeIsolated { button.action?() }
     })
   }
-  AppServices.shared.topViewController()?.present(alert, animated: true)
+  guard let presenter = AppServices.shared.topViewController() else {
+    Logger(subsystem: "com.maisaan.spentry", category: "Alerts")
+      .error("No screen to show the alert on: \(title, privacy: .public)")
+    return
+  }
+  presenter.present(alert, animated: true)
 }

@@ -67,9 +67,11 @@ func safeCopy(_ input: String, to destination: URL, name: String = databaseFileN
   return copy
 }
 
-struct VerifyError: Error, CustomStringConvertible {
+struct VerifyError: LocalizedError, CustomStringConvertible {
   let description: String
   init(_ description: String) { self.description = description }
+
+  var errorDescription: String? { description }
 }
 
 /// The first 100 bytes of the file: bytes 18 and 19 are 2 for a WAL-mode database.

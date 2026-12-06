@@ -42,8 +42,9 @@ struct LendingRepayments: View {
   @Environment(Router.self) private var router
   @State private var repayments = DatabaseQuery<[Repayment]> { _ in [] }
 
+  // The task sits on a stack that is always there: SwiftUI never starts one on a view with nothing in it.
   var body: some View {
-    Group {
+    VStack(alignment: .leading, spacing: 0) {
       if let lending = transaction.lending { section(lending) }
     }
     .task(id: transaction.id) {

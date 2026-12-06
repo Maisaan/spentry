@@ -40,6 +40,13 @@ private actor FakeCloud: HouseholdSyncCloud {
   }
 }
 
+private struct UnreadableCloud: HouseholdSyncCloud {
+  func state() async throws -> HouseholdCloudState? { throw SpentryError("The household settings couldn't be read.") }
+  func enqueue(_ records: [OutgoingRecord]) async throws {}
+  func inbox() async throws -> [CloudInboxEntry] { [] }
+  func removeInboxEntries(_ ids: [String]) async throws {}
+}
+
 private let bothJoined = CloudInboxEntry.roster(id: "1", members: [
   RosterMember(memberId: "a", isHead: true, isActive: true),
   RosterMember(memberId: "b", isHead: false, isActive: true),
@@ -109,5 +116,14 @@ private func makeDatabase() throws -> Database {
     let household = try #require(try await db.run { try getHousehold($0) })
     #expect(household.myMemberId == "b")
     #expect(household.isHead == false)
+  }
+
+  @Test("keeps the household when the cloud's state can't be read")
+  func keepsTheHouseholdWhenTheCloudStateIsUnreadable() async throws {
+    let db = try makeDatabase()
+    await #expect(throws: SpentryError("The household settings couldn't be read.")) {
+      try await alignWithCloud(db, UnreadableCloud())
+    }
+    #expect(try await db.run { try getHousehold($0) }?.myMemberId == "a")
   }
 }

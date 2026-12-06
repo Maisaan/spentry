@@ -37,13 +37,14 @@ actor HouseholdSyncEngine: CKSyncEngineDelegate {
   private var lastRoster: [HouseholdRosterMember]?
   private let log = Logger(subsystem: "com.maisaan.spentry", category: "HouseholdSync")
 
-  func startIfConfigured() {
-    guard engine == nil, let saved = try? HouseholdSyncStore.config() else { return }
+  /// Throws when the saved household can't be read, so that's never mistaken for having no household.
+  func startIfConfigured() throws {
+    guard engine == nil, let saved = try HouseholdSyncStore.config() else { return }
     start(with: saved)
   }
 
-  func currentConfig() -> HouseholdConfig? {
-    startIfConfigured()
+  func currentConfig() throws -> HouseholdConfig? {
+    try startIfConfigured()
     return config
   }
 
@@ -59,7 +60,7 @@ actor HouseholdSyncEngine: CKSyncEngineDelegate {
   }
 
   func createHousehold(name: String) async throws -> HouseholdConfig {
-    startIfConfigured()
+    try startIfConfigured()
     guard config == nil else { throw HouseholdSyncError.alreadyInHousehold }
     let myMemberId = try await container.userRecordID().recordName
     let zoneID = CKRecordZone.ID(zoneName: "Household-\(UUID().uuidString)", ownerName: CKCurrentUserDefaultName)
@@ -89,7 +90,7 @@ actor HouseholdSyncEngine: CKSyncEngineDelegate {
   }
 
   func accept(_ metadata: CKShare.Metadata) async throws -> (config: HouseholdConfig, householdName: String) {
-    startIfConfigured()
+    try startIfConfigured()
     guard config == nil else { throw HouseholdSyncError.alreadyInHousehold }
     let myMemberId = try await container.userRecordID().recordName
     let share = try await container.accept(metadata)
@@ -105,7 +106,7 @@ actor HouseholdSyncEngine: CKSyncEngineDelegate {
 
   /// The owner deletes the household for everyone; anyone else just leaves it.
   func leave() async throws {
-    startIfConfigured()
+    try startIfConfigured()
     guard let config else { return }
     let database = config.role == .owner ? container.privateCloudDatabase : container.sharedCloudDatabase
     do {
@@ -128,14 +129,14 @@ actor HouseholdSyncEngine: CKSyncEngineDelegate {
   }
 
   func enqueue(_ records: [HouseholdOutboxRecord]) throws {
-    startIfConfigured()
+    try startIfConfigured()
     guard let engine, let config else { throw HouseholdSyncError.noHousehold }
     for record in records { try HouseholdSyncStore.putInOutbox(record) }
     engine.state.add(pendingRecordZoneChanges: records.map { pendingChange(for: $0, in: config.zoneID) })
   }
 
   func syncNow() async throws {
-    startIfConfigured()
+    try startIfConfigured()
     guard let engine else { return }
     try await engine.fetchChanges()
     try await engine.sendChanges()

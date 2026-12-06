@@ -9,10 +9,11 @@ import os
 final class HouseholdController {
   static let pushDelay = Duration.milliseconds(500)
 
-  let isAvailable = true
   /// The last sync problem, cleared by the next sync that works.
   private(set) var problem: String?
   private(set) var invite: HouseholdInvite?
+  /// Counts each time an invite is read as waiting, even the same one again, so home offers it every time.
+  private(set) var inviteArrivals = 0
 
   @ObservationIgnored private let database: Database
   @ObservationIgnored private let cloud: any HouseholdCloud
@@ -134,6 +135,7 @@ final class HouseholdController {
     Task {
       do {
         invite = try await cloud.pendingInvite()
+        if invite != nil { inviteArrivals += 1 }
       } catch {
         Logger(subsystem: "com.maisaan.spentry", category: "Household")
           .error("Couldn't read the pending invite: \(error, privacy: .public)")

@@ -196,6 +196,7 @@ func describe(_ value: SQLValue) -> String {
   case .integer(let number): String(number)
   case .real(let number): "real:\(number)"
   case .text(let text): text
+  case .blob(let data): "blob:\(blobHex(data))"
   }
 }
 
@@ -206,5 +207,10 @@ func displayValue(_ value: SQLValue) -> JSONValue {
   case .integer(let number): .int(Int(number))
   case .real(let number): .string("real:\(number)")
   case .text(let text): .string(text)
+  case .blob(let data): .string("blob:\(blobHex(data))")
   }
+}
+
+private func blobHex(_ data: Data) -> String {
+  data.map { String(format: "%02x", $0) }.joined()
 }

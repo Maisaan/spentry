@@ -2,7 +2,8 @@ import SpentryCore
 import UserNotifications
 
 /// Shows possible-transfer notifications while Spentry is open and saves the replies sent from them.
-final class TransferNotificationResponder: NSObject, UNUserNotificationCenterDelegate, Sendable {
+@MainActor
+final class TransferNotificationResponder: NSObject, UNUserNotificationCenterDelegate {
   private let replies: TransferReplyStore
 
   init(replies: TransferReplyStore) {

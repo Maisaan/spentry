@@ -6,9 +6,10 @@ struct MonthSummary: View {
   let overview: TransactionsOverview
   let month: Month
   let source: Source?
+  @Binding var isHouseholdBreakdownOpen: Bool
+  @Binding var isSpendingBreakdownOpen: Bool
 
   @Environment(AppServices.self) private var services
-  @State private var isHouseholdBreakdownOpen = false
 
   var body: some View {
     let rates = ConversionSettings.shared.rates
@@ -32,6 +33,7 @@ struct MonthSummary: View {
         convertedTotals: summary.convertedTotals,
         month: month,
         source: source,
+        isOpen: $isSpendingBreakdownOpen,
         keyValueStore: services.keyValueStore
       )
     }

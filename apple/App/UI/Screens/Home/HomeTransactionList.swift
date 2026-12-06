@@ -4,6 +4,8 @@ import SwiftUI
 struct HomeTransactionList: View {
   let loaded: LoadedOverview
   let today: LocalDate
+  @Binding var isHouseholdBreakdownOpen: Bool
+  @Binding var isSpendingBreakdownOpen: Bool
   let onSourceChange: (Source?) -> Void
 
   @Environment(InboxDrainer.self) private var inboxDrainer
@@ -38,7 +40,13 @@ struct HomeTransactionList: View {
         .padding(.top, 12)
     }
     if loaded.search == nil {
-      MonthSummary(overview: overview, month: loaded.month, source: loaded.source)
+      MonthSummary(
+        overview: overview,
+        month: loaded.month,
+        source: loaded.source,
+        isHouseholdBreakdownOpen: $isHouseholdBreakdownOpen,
+        isSpendingBreakdownOpen: $isSpendingBreakdownOpen
+      )
     }
     if overview.sources.count > 1 {
       SourceFilter(sources: overview.sources, selected: loaded.source, onChange: onSourceChange)

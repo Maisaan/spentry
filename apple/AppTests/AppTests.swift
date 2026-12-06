@@ -1,7 +1,10 @@
 import Foundation
 import Observation
 import SpentryCore
+import SwiftUI
+import Synchronization
 import Testing
+import UIKit
 
 @testable import spentry
 
@@ -74,7 +77,7 @@ struct StartupTests {
     expoDatabase.close()
     #expect(!FileManager.default.fileExists(atPath: copy.appendingPathComponent(preNativeSnapshotName).path))
 
-    let services = AppServices(directories: try temporaryAppDirectories(database: copy))
+    let services = AppServices(directories: try temporaryAppDirectories(database: copy), householdCloud: OfflineCloud())
     await services.openDatabase().value
 
     let session = try #require(services.session)
@@ -93,7 +96,7 @@ struct StartupTests {
     let databaseFolder = parent.appendingPathComponent("SQLite")
     try Data("not a folder".utf8).write(to: databaseFolder)
 
-    let services = AppServices(directories: try temporaryAppDirectories(database: databaseFolder))
+    let services = AppServices(directories: try temporaryAppDirectories(database: databaseFolder), householdCloud: OfflineCloud())
     await services.openDatabase().value
 
     guard case .failed(let message) = services.startup else {
@@ -106,6 +109,42 @@ struct StartupTests {
     try FileManager.default.removeItem(at: databaseFolder)
     await services.openDatabase().value
     #expect(services.session != nil)
+  }
+
+  @Test func retriesAFailedOpenWhenTheIntentSavesAnSmsAndDrainsIt() async throws {
+    let parent = try makeTemporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: parent) }
+    let databaseFolder = parent.appendingPathComponent("SQLite")
+    try Data("not a folder".utf8).write(to: databaseFolder)
+    let services = AppServices(directories: try temporaryAppDirectories(database: databaseFolder), householdCloud: OfflineCloud())
+    await services.openDatabase().value
+    #expect(services.session == nil)
+
+    try FileManager.default.removeItem(at: databaseFolder)
+    try await services.capture.log(cardPurchaseSms)
+
+    await waitUntil { services.session != nil }
+    let session = try #require(services.session)
+    let count = { try await session.database.run { try $0.first("SELECT COUNT(*) AS count FROM sms_messages")?.int("count") } }
+    await session.inboxDrainer.drain().value
+    #expect(try await count() == 1)
+  }
+
+  @Test func retriesAFailedOpenOnceProtectedDataBecomesAvailable() async throws {
+    let parent = try makeTemporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: parent) }
+    let databaseFolder = parent.appendingPathComponent("SQLite")
+    try Data("not a folder".utf8).write(to: databaseFolder)
+    let services = AppServices(directories: try temporaryAppDirectories(database: databaseFolder), householdCloud: OfflineCloud())
+    services.start()
+    await waitUntil {
+      if case .failed = services.startup { true } else { false }
+    }
+
+    try FileManager.default.removeItem(at: databaseFolder)
+    NotificationCenter.default.post(name: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil)
+
+    await waitUntil { services.session != nil }
   }
 }
 
@@ -121,6 +160,48 @@ struct DatabaseQueryTests {
     await waitUntil { query.value == 0 }
     try await database.run { _ = try ingestSms($0, "Not a bank format", 1_764_929_700_000) }
     await waitUntil { query.value == 1 }
+  }
+
+  @Test func onlyTheNewestObserverUpdatesTheState() async throws {
+    let database = try makeMigratedDatabase()
+    let query = DatabaseQuery<String> { _ in "initial" }
+    let replaced = Task { await query.observe(database) { _ in "replaced" } }
+    defer { replaced.cancel() }
+    await waitUntil { query.value == "replaced" }
+
+    let loads = Mutex(0)
+    let current = Task {
+      await query.observe(database) { _ in
+        let count = loads.withLock { loads in
+          loads += 1
+          return loads
+        }
+        return "current \(count)"
+      }
+    }
+    defer { current.cancel() }
+    await waitUntil { query.value == "current 1" }
+
+    // Both observers reload after this write; only the current one may show its result.
+    try await database.run { _ = try ingestSms($0, "Not a bank format", 1_764_929_700_000) }
+    await waitUntil { query.value == "current 2" }
+    try await database.run { _ = try ingestSms($0, "Still not a bank format", 1_764_929_700_001) }
+    await waitUntil { query.value == "current 3" }
+  }
+
+  @Test func startsObservingFromAnEmptyLoadingState() async throws {
+    let database = try makeMigratedDatabase()
+    let query = DatabaseQuery { try listUnrecognizedSms($0).count }
+    // Inside a stack, like the transaction sheet's sections: there an empty Group or EmptyView never starts its task.
+    let window = try hostInWindow(
+      VStack(spacing: 0) {
+        Text("Above")
+        EmptyWhileLoading(query: query, database: database)
+      }
+    )
+    defer { window.isHidden = true }
+
+    await waitUntil { query.value == 0 }
   }
 
   @Test func reportsAFailedReadAsAnError() async throws {
@@ -183,6 +264,38 @@ struct InboxDrainerTests {
     await drainer.drain().value
 
     #expect(drainer.problem?.hasPrefix("Couldn't read incoming bank SMS: ") == true)
+  }
+}
+
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
+struct HouseholdControllerTests {
+  @Test func countsEveryArrivalOfAnInviteEvenTheSameOneAgain() async throws {
+    let cloud = OfflineCloud(invite: HouseholdInvite(householdName: "Home", ownerName: "Aisha"))
+    let controller = HouseholdController(database: try makeMigratedDatabase(), cloud: cloud)
+    controller.start()
+    await waitUntil { controller.inviteArrivals == 1 }
+
+    cloud.send(.onInvite)
+    await waitUntil { controller.inviteArrivals == 2 }
+    cloud.send(.onInvite)
+    await waitUntil { controller.inviteArrivals == 3 }
+    #expect(controller.invite == HouseholdInvite(householdName: "Home", ownerName: "Aisha"))
+  }
+}
+
+@Suite struct AppActivityTests {
+  @Test(arguments: [
+    (UIApplication.willResignActiveNotification, UIApplication.State.active, AppActivity.inactive),
+    (UIApplication.didEnterBackgroundNotification, .background, .background),
+    (UIApplication.willEnterForegroundNotification, .background, .background),
+    (UIApplication.didBecomeActiveNotification, .active, .active),
+    (UIApplication.didBecomeActiveNotification, .inactive, .inactive),
+  ])
+  func reportsWhatReactNativesAppStateDid(
+    notification: Notification.Name, applicationState: UIApplication.State, activity: AppActivity
+  ) {
+    #expect(appActivity(after: notification, applicationState: applicationState) == activity)
   }
 }
 
@@ -265,4 +378,59 @@ private func waitUntil(_ condition: @escaping @MainActor () -> Bool) async {
       }
     }
   }
+}
+
+/// A household cloud that never reaches iCloud: no household, and an optional invite that `send(.onInvite)` announces.
+private final class OfflineCloud: HouseholdCloud {
+  private let invite: HouseholdInvite?
+  private let listeners = Mutex<[AsyncStream<HouseholdCloudEvent>.Continuation]>([])
+
+  init(invite: HouseholdInvite? = nil) {
+    self.invite = invite
+  }
+
+  func send(_ event: HouseholdCloudEvent) {
+    for listener in listeners.withLock({ $0 }) { listener.yield(event) }
+  }
+
+  func state() async throws -> HouseholdCloudState? { nil }
+  func enqueue(_ records: [OutgoingRecord]) async throws {}
+  func inbox() async throws -> [CloudInboxEntry] { [] }
+  func removeInboxEntries(_ ids: [String]) async throws {}
+  func accountStatus() async throws -> CloudAccountStatus { .noAccount }
+  func createHousehold(name: String) async throws -> CreatedHousehold { throw SpentryError("Offline") }
+  func presentSharing() async throws { throw SpentryError("Offline") }
+  func pendingInvite() async throws -> HouseholdInvite? { invite }
+  func acceptPendingInvite() async throws -> JoinedHousehold { throw SpentryError("Offline") }
+  func discardPendingInvite() async throws {}
+  func leaveHousehold() async throws {}
+  func syncNow() async throws {}
+
+  func events() -> AsyncStream<HouseholdCloudEvent> {
+    let (events, continuation) = AsyncStream<HouseholdCloudEvent>.makeStream()
+    listeners.withLock { $0.append(continuation) }
+    return events
+  }
+}
+
+/// Like the sheets and their sections: nothing at all on screen until the query is ready.
+private struct EmptyWhileLoading: View {
+  let query: DatabaseQuery<Int>
+  let database: Database
+
+  var body: some View {
+    VStack(spacing: 0) {
+      if let value = query.value { Text("\(value)") }
+    }
+    .task { await query.observe(database) }
+  }
+}
+
+@MainActor
+private func hostInWindow(_ view: some View) throws -> UIWindow {
+  let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+  let window = UIWindow(windowScene: scene)
+  window.rootViewController = UIHostingController(rootView: view)
+  window.isHidden = false
+  return window
 }

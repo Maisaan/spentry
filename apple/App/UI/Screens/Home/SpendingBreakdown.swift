@@ -16,23 +16,10 @@ struct SpendingBreakdown: View {
   let convertedTotals: [ConvertedTotal]
   let month: Month
   let source: Source?
+  @Binding var isOpen: Bool
   let keyValueStore: KeyValueStore
 
-  @State private var isOpen: Bool
   @Environment(Router.self) private var router
-
-  init(
-    spending: [Spending], rates: ConversionRates, convertedTotals: [ConvertedTotal], month: Month, source: Source?,
-    keyValueStore: KeyValueStore
-  ) {
-    self.spending = spending
-    self.rates = rates
-    self.convertedTotals = convertedTotals
-    self.month = month
-    self.source = source
-    self.keyValueStore = keyValueStore
-    _isOpen = State(initialValue: readIsOpen(keyValueStore))
-  }
 
   var body: some View {
     let totals = homeCurrencyTotalsByGroup(spending, rates: rates)
@@ -116,7 +103,7 @@ struct SpendingBreakdown: View {
   }
 }
 
-private func readIsOpen(_ keyValueStore: KeyValueStore) -> Bool {
+func isSpendingBreakdownSavedOpen(_ keyValueStore: KeyValueStore) -> Bool {
   do {
     return try keyValueStore.getItem(isOpenKey) == "true"
   } catch {

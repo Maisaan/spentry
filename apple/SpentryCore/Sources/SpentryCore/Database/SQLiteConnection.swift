@@ -15,6 +15,7 @@ public enum SQLValue: Sendable, Equatable, Hashable {
   case integer(Int64)
   case real(Double)
   case text(String)
+  case blob(Data)
   case null
 }
 
@@ -106,7 +107,7 @@ public final class SQLiteConnection {
         try check(status)
         break
       }
-      result.append(Row(names: names, values: (0..<columnCount).map { value(statement, $0) }))
+      result.append(Row(names: names, values: try (0..<columnCount).map { try value(statement, $0) }))
     }
     return result
   }
@@ -185,6 +186,8 @@ public final class SQLiteConnection {
       case .integer(let value): status = sqlite3_bind_int64(statement, index, value)
       case .real(let value): status = sqlite3_bind_double(statement, index, value)
       case .text(let value): status = sqlite3_bind_text(statement, index, value, -1, sqliteTransient)
+      case .blob(let value):
+        status = value.withUnsafeBytes { sqlite3_bind_blob(statement, index, $0.baseAddress, Int32($0.count), sqliteTransient) }
       case .null: status = sqlite3_bind_null(statement, index)
       }
       if status != SQLITE_OK {
@@ -195,12 +198,24 @@ public final class SQLiteConnection {
     return statement
   }
 
-  private func value(_ statement: OpaquePointer, _ column: Int32) -> SQLValue {
+  // Mirrors expo-sqlite's column reading: text up to its first NUL, a NULL text pointer (out of memory) throws, and a
+  // zero-length blob comes back as a NULL pointer, read as empty.
+  private func value(_ statement: OpaquePointer, _ column: Int32) throws -> SQLValue {
     switch sqlite3_column_type(statement, column) {
-    case SQLITE_INTEGER: .integer(sqlite3_column_int64(statement, column))
-    case SQLITE_FLOAT: .real(sqlite3_column_double(statement, column))
-    case SQLITE_NULL: .null
-    default: .text(String(cString: sqlite3_column_text(statement, column)))
+    case SQLITE_INTEGER:
+      return .integer(sqlite3_column_int64(statement, column))
+    case SQLITE_FLOAT:
+      return .real(sqlite3_column_double(statement, column))
+    case SQLITE_NULL:
+      return .null
+    case SQLITE_BLOB:
+      guard let bytes = sqlite3_column_blob(statement, column) else { return .blob(Data()) }
+      return .blob(Data(bytes: bytes, count: Int(sqlite3_column_bytes(statement, column))))
+    default:
+      guard let text = sqlite3_column_text(statement, column) else {
+        throw SQLiteError.failure(code: sqlite3_errcode(try openHandle()), message: "Null text")
+      }
+      return .text(String(cString: text))
     }
   }
 

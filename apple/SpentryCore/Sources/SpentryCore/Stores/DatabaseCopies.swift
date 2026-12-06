@@ -18,10 +18,36 @@ public func copyDatabaseForExport(_ db: SQLiteConnection, in directory: URL, now
   try copyDatabase(db, name: exportCopyName(now: now), in: directory)
 }
 
+func inProgressCopyName(_ name: String) -> String {
+  ".\(name).partial"
+}
+
+// Backs up under a temporary name and renames it into place, so a copy that exists under its real name is always whole.
 private func copyDatabase(_ db: SQLiteConnection, name: String, in directory: URL) throws -> URL {
   let copy = directory.appending(path: name, directoryHint: .notDirectory)
-  try db.backup(to: copy.path(percentEncoded: false))
+  let inProgress = directory.appending(path: inProgressCopyName(name), directoryHint: .notDirectory)
+  try removeDatabaseFiles(at: inProgress)
+  do {
+    try db.backup(to: inProgress.path(percentEncoded: false))
+    try replaceFile(at: copy, with: inProgress)
+  } catch {
+    try? removeDatabaseFiles(at: inProgress)
+    throw error
+  }
   return copy
+}
+
+private func removeDatabaseFiles(at url: URL) throws {
+  let path = url.path(percentEncoded: false)
+  for file in [path, path + "-journal", path + "-wal", path + "-shm"] where FileManager.default.fileExists(atPath: file) {
+    try FileManager.default.removeItem(atPath: file)
+  }
+}
+
+private func replaceFile(at destination: URL, with source: URL) throws {
+  guard rename(source.path(percentEncoded: false), destination.path(percentEncoded: false)) == 0 else {
+    throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+  }
 }
 
 /// expo-sqlite's `deleteDatabaseAsync`: the file, then whichever of its -journal, -wal and -shm files exist.
