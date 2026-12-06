@@ -46,7 +46,7 @@ private struct FitContentDetent: ViewModifier {
 
 extension Sheet {
   @ViewBuilder
-  var screen: some View {
+  @MainActor var screen: some View {
     switch self {
     case .add(let slip): AddScreen(slip: slip)
     case .transaction(let id): TransactionScreen(id: id)
@@ -61,7 +61,7 @@ extension Sheet {
 
 extension Route {
   @ViewBuilder
-  var screen: some View {
+  @MainActor var screen: some View {
     switch self {
     case .review: ReviewScreen()
     case .setup: SetupScreen()

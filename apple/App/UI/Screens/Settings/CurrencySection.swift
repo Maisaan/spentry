@@ -1,0 +1,56 @@
+import SpentryCore
+import SwiftUI
+
+struct CurrencySection: View {
+  @State private var rateText: String
+
+  private var conversion: ConversionSettings { .shared }
+
+  init() {
+    _rateText = State(initialValue: ConversionSettings.shared.usdRate.map(jsNumberString) ?? "")
+  }
+
+  private var isInvalid: Bool {
+    rateText.jsTrimmed != "" && parseConversionRate(rateText) == nil
+  }
+
+  var body: some View {
+    SettingsSection(title: "Currency", footer: isInvalid ? "Enter a number like 15.42." : nil, isFooterError: true) {
+      SettingsRow("Convert USD to \(homeCurrency)", icon: .dollarCircle, iconColor: .green) {
+        NativeSwitch(label: "Convert USD to \(homeCurrency)", value: conversion.convertsUsd) { converts in
+          saveSetting { try conversion.setConvertsUsd(converts) }
+        }
+      }
+      if conversion.convertsUsd {
+        SettingsRow("1 USD", icon: .arrowSwapHorizontal, iconColor: .teal, value: homeCurrency) {
+          FormTextField(text: Binding(get: { rateText }, set: changeRate), placeholder: "Not set")
+            .keyboardType(.decimalPad)
+            .appFont(size: 17)
+            .foregroundStyle(Colors.label)
+            .multilineTextAlignment(.trailing)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+            .accessibilityLabel("\(homeCurrency) per US dollar")
+        }
+      }
+    }
+  }
+
+  private func changeRate(_ text: String) {
+    rateText = text
+    if text.jsTrimmed == "" {
+      saveSetting { try conversion.setUsdRate(nil) }
+    } else if let rate = parseConversionRate(text) {
+      saveSetting { try conversion.setUsdRate(rate) }
+    }
+  }
+}
+
+@MainActor
+func saveSetting(_ write: () throws -> Void) {
+  do {
+    try write()
+  } catch {
+    showAlert("Couldn’t save the setting", describeError(error))
+  }
+}

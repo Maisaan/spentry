@@ -27,7 +27,7 @@ private struct AppFont: ViewModifier {
 }
 
 /// RCTFontSizeMultiplier: the factor React Native applies to `fontSize` for each content size category.
-private func reactNativeFontScale(_ size: DynamicTypeSize) -> CGFloat {
+func reactNativeFontScale(_ size: DynamicTypeSize) -> CGFloat {
   switch size {
   case .xSmall: 0.823
   case .small: 0.882

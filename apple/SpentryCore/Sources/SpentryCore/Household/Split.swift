@@ -109,7 +109,7 @@ func jsStringPrecedes(_ a: String, _ b: String) -> Bool {
 
 /// The order JS enumerates an object's keys in when they were inserted sorted, as every split's are:
 /// array-index keys numerically first, then the rest.
-func jsObjectKeyOrder(_ keys: some Sequence<String>) -> [String] {
+public func jsObjectKeyOrder(_ keys: some Sequence<String>) -> [String] {
   let arrayIndex = { (key: String) -> UInt32? in
     guard let index = UInt32(key), index != .max, String(index) == key else { return nil }
     return index

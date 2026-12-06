@@ -203,7 +203,7 @@ private func grouped(_ integerDigits: String) -> String {
 }
 
 /// `String(number)` (`Number.prototype.toString()`) for a finite number.
-func jsNumberString(_ value: Double) -> String {
+public func jsNumberString(_ value: Double) -> String {
   if value.isNaN { return "NaN" }
   if value.isInfinite { return value < 0 ? "-Infinity" : "Infinity" }
   if value == 0 { return "0" }
