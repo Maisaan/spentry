@@ -47,7 +47,8 @@ struct GlassButton: View {
     Button(role: role, action: action) {
       Group {
         if let icon {
-          Label { Text(label) } icon: { Image(icon) }
+          // Expo's @expo/ui Label drew its slotted icon a size up from the label text.
+          Label { Text(label) } icon: { Image(icon).imageScale(.large) }
         } else {
           Text(label)
         }

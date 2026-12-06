@@ -40,6 +40,16 @@ struct AddScreen: View {
   private var canSave: Bool { !merchant.jsTrimmed.isEmpty && amount != nil && !isSaving }
 
   var body: some View {
+    // Inside a scroll view the sheet insets for the keyboard instead of lifting its content off the top, so the
+    // top bar stays put and the keyboard covers the category tray, as in Expo.
+    ScrollView {
+      form.containerRelativeFrame(.vertical)
+    }
+    .scrollDisabled(true)
+    .ignoresSafeArea(edges: .bottom)
+  }
+
+  private var form: some View {
     VStack(spacing: 0) {
       SheetTopBar(title: slip.map { "\($0.bank.rawValue) transfer" } ?? "Cash spending") {
         GlassButton("Cancel") { router.back() }
@@ -61,7 +71,6 @@ struct AddScreen: View {
         .onTapGesture { focusedField = nil }
         .accessibilityHidden(true)
     }
-    .ignoresSafeArea(.keyboard)
     .toolbar {
       ToolbarItemGroup(placement: .keyboard) {
         Spacer()
@@ -147,6 +156,12 @@ private struct PaidToField: View {
 
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+    FractionOfWidth(0.8) {
+      field(shape)
+    }
+  }
+
+  private func field(_ shape: RoundedRectangle) -> some View {
     TextField("", text: $merchant, prompt: Text("Paid to…").foregroundStyle(Colors.secondaryLabel))
       .appFont(size: 17)
       .foregroundStyle(Colors.label)
@@ -157,8 +172,32 @@ private struct PaidToField: View {
       .padding(.horizontal, 14)
       .background(Colors.groupedFill, in: shape)
       .overlay { shape.strokeBorder(isFocused ? Colors.accent : .clear, lineWidth: 1.5) }
-      .containerRelativeFrame(.horizontal) { width, _ in width * 0.8 }
       .accessibilityLabel("Paid to")
+  }
+}
+
+/// React Native's `width: '80%'`: the child takes a fraction of the width its parent offers, centred.
+private struct FractionOfWidth: Layout {
+  let fraction: CGFloat
+
+  init(_ fraction: CGFloat) {
+    self.fraction = fraction
+  }
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let width = proposal.width ?? 0
+    let height = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width * fraction, height: nil)).height }.max() ?? 0
+    return CGSize(width: width, height: height)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    for subview in subviews {
+      subview.place(
+        at: CGPoint(x: bounds.midX, y: bounds.midY),
+        anchor: .center,
+        proposal: ProposedViewSize(width: bounds.width * fraction, height: bounds.height)
+      )
+    }
   }
 }
 

@@ -1,7 +1,7 @@
 import SpentryCore
 import SwiftUI
 
-/// The day's title and its spending totals above that day's rows. Opaque, so it can pin while the rows scroll under it.
+/// The day’s title and its spending totals above that day’s rows.
 struct DaySectionHeader: View {
   let section: DaySection
   let today: LocalDate

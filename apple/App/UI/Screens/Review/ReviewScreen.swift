@@ -1,6 +1,9 @@
 import SpentryCore
 import SwiftUI
 
+// Room for the keyboard toolbar plus a little space above it, so a focused field scrolls clear of the toolbar.
+private let keyboardToolbarGap: CGFloat = 60
+
 struct ReviewScreen: View {
   @Environment(AppSession.self) private var session
   @State private var messages = DatabaseQuery { try listSmsToReview($0) }
@@ -42,6 +45,9 @@ struct ReviewScreen: View {
       .padding(.bottom, 32)
     }
     .scrollDismissesKeyboard(.interactively)
+    .safeAreaInset(edge: .bottom, spacing: 0) {
+      Color.clear.frame(height: focusedField == nil ? 0 : keyboardToolbarGap)
+    }
     .toolbar {
       ToolbarItemGroup(placement: .keyboard) {
         KeyboardToolbarButtons(order: transferFieldOrder(sections), focusedField: $focusedField)

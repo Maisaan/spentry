@@ -41,8 +41,10 @@ struct HomeScreen: View {
 
   var body: some View {
     let today = maldivesToday(nowMs())
+    let title = monthTitle(overview.value?.month ?? month, today: today)
     content(today: today)
-      .navigationTitle(monthTitle(overview.value?.month ?? month, today: today))
+      .navigationTitle(title)
+      .backButtonTitle(title)
       .navigationBarTitleDisplayMode(.large)
       .toolbar {
         ToolbarItemGroup(placement: .topBarLeading) {

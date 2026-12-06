@@ -15,6 +15,7 @@ private struct SheetLevel: ViewModifier {
     content.sheet(item: router.sheetBinding(at: level)) { sheet in
       SheetContent(sheet: sheet)
         .presentationDragIndicator(.visible)
+        .presentationBackground(Colors.background)
         .modifier(SheetLevel(router: router, level: level + 1))
     }
   }

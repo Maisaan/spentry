@@ -1,7 +1,8 @@
 import SpentryCore
 import SwiftUI
 
-/// Day sections of transaction rows for a `LazyVStack` that pins section headers, like the Expo `SectionList`.
+/// Day sections of transaction rows for a `LazyVStack`. Headers scroll away with their rows, as the Expo
+/// `SectionList`'s sticky headers did: they stuck behind the navigation bar, out of sight.
 struct TransactionDaySections: View {
   let sections: [DaySection]
   let today: LocalDate

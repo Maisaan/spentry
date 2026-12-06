@@ -69,7 +69,7 @@ private struct CategoryTransactions: View {
     let sections = groupByDay(shown)
 
     ScrollView {
-      LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+      LazyVStack(alignment: .leading, spacing: 0) {
         HStack(spacing: 14) {
           CategoryIcon(category: category, size: 44)
           VStack(alignment: .leading, spacing: 2) {

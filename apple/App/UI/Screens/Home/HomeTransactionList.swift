@@ -15,7 +15,7 @@ struct HomeTransactionList: View {
   var body: some View {
     let sections = groupByDay(overview.transactions)
     ScrollView {
-      LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+      LazyVStack(alignment: .leading, spacing: 0) {
         header
         if sections.isEmpty {
           HomeEmptyState(
