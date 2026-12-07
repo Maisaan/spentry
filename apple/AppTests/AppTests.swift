@@ -296,6 +296,29 @@ struct HouseholdControllerTests {
   }
 }
 
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
+struct ConversionSettingsTests {
+  @Test func readsAgainOnceProtectedDataBecomesAvailable() async throws {
+    let folder = try makeTemporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = SettingsStore(fileURL: folder.appendingPathComponent(SettingsStore.fileName))
+    // A folder where the file belongs stands in for a file that can't be read before the first unlock.
+    try FileManager.default.createDirectory(at: store.fileURL, withIntermediateDirectories: true)
+    let settings = ConversionSettings(store: store)
+    #expect(settings.rates == [:])
+
+    try FileManager.default.removeItem(at: store.fileURL)
+    try store.update {
+      $0.convertsUsd = true
+      $0.usdRate = 15.42
+    }
+    NotificationCenter.default.post(name: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil)
+
+    await waitUntil { settings.rates == ["USD": 15.42] }
+  }
+}
+
 @Suite struct AppActivityTests {
   @Test(arguments: [
     (UIApplication.willResignActiveNotification, UIApplication.State.active, AppActivity.inactive),
