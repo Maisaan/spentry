@@ -55,33 +55,27 @@ private struct CategoryTransactions: View {
   let onSourceChange: (Source?) -> Void
 
   var body: some View {
-    let rates = ConversionSettings.shared.rates
-    let inCategory = monthTransactions.filter { $0.category == category && $0.lending == nil && !$0.isSelfTransfer }
-    let sources = uniqueSources(inCategory).sorted { cashLast($0, $1) < 0 }
-    let source = sources.first { $0 == selectedSource }
-    let fromSource = { (transaction: StoredTransaction) in source == nil || sourceOf(transaction) == source }
-    let shown = inCategory.filter(fromSource)
-    let categoryTotal = homeCurrencyTotal(shown, rates: rates)
-    let monthTotal = homeCurrencyTotal(spendingOf(monthTransactions.filter(fromSource)), rates: rates)
-    let share = monthTotal > 0 ? Int((Double(categoryTotal) / Double(monthTotal) * 100).roundedHalfUp()) : 0
-    let count = shown.count == 1 ? "1 transaction" : "\(shown.count) transactions"
-    let sections = groupByDay(shown)
+    let summary = categoryMonth(
+      category, monthTransactions: monthTransactions, selectedSource: selectedSource, rates: ConversionSettings.shared.rates
+    )
+    let count = summary.transactions.count == 1 ? "1 transaction" : "\(summary.transactions.count) transactions"
+    let sections = groupByDay(summary.transactions)
 
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 0) {
         HStack(spacing: 14) {
           CategoryIcon(category: category, size: 44)
           VStack(alignment: .leading, spacing: 2) {
-            CurrencyAmountText(currency: homeCurrency, amountMinor: categoryTotal)
-            Text("\(share)% of \(monthName) · \(count)")
+            CurrencyAmountText(currency: homeCurrency, amountMinor: summary.totalMinor)
+            Text("\(summary.sharePercent)% of \(monthName) · \(count)")
               .appFont(size: 15)
               .foregroundStyle(Colors.secondaryLabel)
           }
         }
         .padding(.horizontal, 20)
         .padding(.top, 4)
-        if sources.count > 1 {
-          SourceFilter(sources: sources, selected: source, onChange: onSourceChange)
+        if summary.sources.count > 1 {
+          SourceFilter(sources: summary.sources, selected: summary.source, onChange: onSourceChange)
         }
         if sections.isEmpty {
           ScreenMessage("Nothing here in \(monthName).")
@@ -90,19 +84,5 @@ private struct CategoryTransactions: View {
       }
       .padding(.bottom, 24)
     }
-  }
-}
-
-private func uniqueSources(_ transactions: [StoredTransaction]) -> [Source] {
-  var seen: Set<Source> = []
-  return transactions.map(sourceOf).filter { seen.insert($0).inserted }
-}
-
-private func cashLast(_ a: Source, _ b: Source) -> Int {
-  if a == .Cash || b == .Cash { return a == .Cash ? 1 : -1 }
-  switch a.rawValue.compare(b.rawValue, locale: Locale(identifier: "en")) {
-  case .orderedAscending: return -1
-  case .orderedSame: return 0
-  case .orderedDescending: return 1
   }
 }
