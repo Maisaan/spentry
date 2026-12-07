@@ -93,10 +93,9 @@ struct SpendingBreakdown: View {
   }
 
   private func open(_ group: SpendingGroupId) {
-    if group == .lending {
-      router.push(.lending)
-    } else {
-      router.push(.category(id: group.rawValue, month: month, source: source?.rawValue ?? ""))
+    switch group {
+    case .lending: router.push(.lending)
+    case .category(let category): router.push(.category(category, month: month, source: source))
     }
   }
 }

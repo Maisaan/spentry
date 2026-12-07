@@ -68,7 +68,7 @@ extension Route {
     case .setup: SetupScreen()
     case .captureLog: CaptureLogScreen()
     case .settings: SettingsScreen()
-    case .category(let id, let month, let source): CategoryScreen(id: id, month: month, source: source)
+    case .category(let category, let month, let source): CategoryScreen(category: category, month: month, source: source)
     case .lending: LendingScreen()
     case .household: HouseholdScreen()
     }

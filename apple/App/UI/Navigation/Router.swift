@@ -2,14 +2,12 @@ import Observation
 import SpentryCore
 import SwiftUI
 
-/// Screens pushed onto the navigation stack. Category params stay as the strings a link carries; the screen
-/// checks them the way the Expo screen did.
 enum Route: Hashable, Sendable {
   case review
   case setup
   case captureLog
   case settings
-  case category(id: String, month: String?, source: String?)
+  case category(CategoryId, month: Month, source: Source?)
   case lending
   case household
 }

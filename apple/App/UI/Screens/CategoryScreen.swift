@@ -7,14 +7,13 @@ struct CategoryScreen: View {
   private let month: Month
 
   @Environment(AppSession.self) private var session
-  @State private var sourceName: String?
+  @State private var selectedSource: Source?
   @State private var monthTransactions: DatabaseQuery<[StoredTransaction]>
 
-  init(id: String, month: String?, source: String?) {
-    category = CategoryId(rawValue: id) ?? .other
-    let month = month.flatMap { $0.wholeMatch(of: /[0-9]{4}-[0-9]{2}/) != nil ? $0 : nil } ?? monthOf(maldivesToday(nowMs()))
+  init(category: CategoryId, month: Month, source: Source?) {
+    self.category = category
     self.month = month
-    _sourceName = State(initialValue: source.flatMap { $0.isEmpty ? nil : $0 })
+    _selectedSource = State(initialValue: source)
     _monthTransactions = State(initialValue: DatabaseQuery { try listTransactions($0, TransactionFilter(month: month)) })
   }
 
@@ -41,8 +40,8 @@ struct CategoryScreen: View {
         monthName: monthTitle(month, today: today),
         today: today,
         monthTransactions: transactions,
-        sourceName: sourceName
-      ) { sourceName = $0?.rawValue }
+        selectedSource: selectedSource
+      ) { selectedSource = $0 }
     }
   }
 }
@@ -52,14 +51,14 @@ private struct CategoryTransactions: View {
   let monthName: String
   let today: LocalDate
   let monthTransactions: [StoredTransaction]
-  let sourceName: String?
+  let selectedSource: Source?
   let onSourceChange: (Source?) -> Void
 
   var body: some View {
     let rates = ConversionSettings.shared.rates
     let inCategory = monthTransactions.filter { $0.category == category && $0.lending == nil && !$0.isSelfTransfer }
     let sources = uniqueSources(inCategory).sorted { cashLast($0, $1) < 0 }
-    let source = sources.first { $0.rawValue == sourceName }
+    let source = sources.first { $0 == selectedSource }
     let fromSource = { (transaction: StoredTransaction) in source == nil || sourceOf(transaction) == source }
     let shown = inCategory.filter(fromSource)
     let categoryTotal = homeCurrencyTotal(shown, rates: rates)
