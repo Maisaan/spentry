@@ -8,6 +8,7 @@ struct TransactionEditForm: View {
   @Environment(AppSession.self) private var session
   @State private var merchant: String
   @State private var amountText: String
+  @State private var isSaving = false
   @FocusState private var focusedField: Field?
 
   private enum Field {
@@ -27,7 +28,7 @@ struct TransactionEditForm: View {
 
   private var isUnnamedTransfer: Bool { Self.isUnnamedTransfer(transaction) }
   private var amount: ParsedAmount? { parseAmount(amountText, defaultCurrency: transaction.currency) }
-  private var canSave: Bool { (!merchant.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isUnnamedTransfer) && amount != nil }
+  private var canSave: Bool { (!merchant.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isUnnamedTransfer) && amount != nil && !isSaving }
 
   private var merchantInSms: String? {
     if case .card(let card) = transaction.kind { card.merchantInSms } else { nil }
@@ -82,10 +83,12 @@ struct TransactionEditForm: View {
   }
 
   private func save() {
-    guard let amount else { return }
+    guard let amount, !isSaving else { return }
+    isSaving = true
     let edit = TransactionEdit(merchant: merchant.trimmingCharacters(in: .whitespacesAndNewlines), currency: amount.currency, amountMinor: amount.amountMinor)
     let id = transaction.id
     Task {
+      defer { isSaving = false }
       do {
         try await session.database.run { try editTransaction($0, id, edit) }
         onDone()
