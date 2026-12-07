@@ -92,7 +92,7 @@ struct LendingRepayments: View {
       router.present(.addRepayment(lendingId: transaction.id))
     } label: {
       DetailField(hasDivider: true, spacing: 10) {
-        IconsaxIcon(name: .addCircle, size: 20, color: Colors.tint)
+        IconsaxIcon(name: .addCircle, size: 20, color: Colors.IconHex.addRepayment)
         Text("Add Repayment").appFont(size: 16).foregroundStyle(Colors.tint)
       }
     }

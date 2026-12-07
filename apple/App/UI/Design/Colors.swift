@@ -24,6 +24,7 @@ enum Colors {
   /// Fixed hex pairs for icon tints.
   enum IconHex {
     static let repaid = dynamicColor(light: "#248A3D", dark: "#30D158")
+    static let addRepayment = dynamicColor(light: "#007AFF", dark: "#0A84FF")
   }
 }
 
