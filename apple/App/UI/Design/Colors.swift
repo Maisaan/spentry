@@ -24,19 +24,12 @@ enum Colors {
   /// Fixed hex pairs for icon tints.
   enum IconHex {
     static let repaid = dynamicColor(light: "#248A3D", dark: "#30D158")
-    static let tint = dynamicColor(light: "#007AFF", dark: "#0A84FF")
   }
 }
 
-/// `useCategoryColors()(group)`: the group's palette color for the current appearance.
 func categoryColor(_ group: SpendingGroupId) -> Color {
   let spendingGroup = spendingGroupById(group)
   return dynamicColor(light: spendingGroup.lightColor, dark: spendingGroup.darkColor)
-}
-
-/// `withAlpha(hex, alpha)`: the alpha goes through a two-digit hex byte, so it is rounded to 1/255.
-func withAlpha(_ color: Color, _ alpha: Double) -> Color {
-  color.opacity((alpha * 255).roundedHalfUp() / 255)
 }
 
 func dynamicColor(light: String, dark: String) -> Color {

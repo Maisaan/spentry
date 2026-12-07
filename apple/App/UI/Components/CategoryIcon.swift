@@ -21,7 +21,7 @@ struct CategoryIcon: View {
     let color = categoryColor(group)
     IconsaxIcon(name: IconsaxIconName(spendingGroupById(group).icon), size: size * 0.56, color: color)
       .frame(width: size, height: size)
-      .background(withAlpha(color, tileTint), in: Circle())
+      .background(color.opacity(tileTint), in: Circle())
       .accessibilityHidden(true)
   }
 }
