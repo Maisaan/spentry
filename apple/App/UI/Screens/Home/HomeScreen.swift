@@ -60,17 +60,14 @@ struct HomeScreen: View {
             }
           }
         }
-        ToolbarSpacer(.flexible, placement: .bottomBar)
-        DefaultToolbarItem(kind: .search, placement: .bottomBar)
       }
-      .toolbarVisibility(selection.isActive ? .hidden : .automatic, for: .bottomBar)
-      .searchable(text: $search, prompt: "Search transactions")
-      .searchToolbarBehavior(.minimize)
       .environment(\.transactionSelection, selection)
       .safeAreaInset(edge: .bottom) {
         if selection.isActive, let loaded = overview.value {
           SelectionBar(picked: loaded.overview.transactions.filter { selection.contains($0.id) }, selection: selection)
             .transition(.move(edge: .bottom).combined(with: .opacity))
+        } else {
+          CornerSearchField(text: $search)
         }
       }
       .sensoryFeedback(.impact(weight: .medium), trigger: selection.isActive) { _, isActive in isActive }

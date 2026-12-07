@@ -32,8 +32,8 @@ enum SettingsTileIcon: String, Sendable {
 
 /// Template PNGs for toolbars and menus.
 enum ToolbarIcon: String, Sendable {
-  case add, arrowLeft, arrowRight, clipboardImport, edit, galleryImport, home, logout, moneySend, more, percentageCircle, profileCircle
-  case setting, trash, userAdd
+  case add, arrowLeft, arrowRight, clipboardImport, close, edit, galleryImport, home, logout, moneySend, more, percentageCircle
+  case profileCircle, searchNormal, setting, trash, userAdd
 
   var assetName: String { "iconsax-\(kebabCase(rawValue))" }
 }
