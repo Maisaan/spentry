@@ -63,7 +63,7 @@ func populateFixture(_ db: SQLiteConnection) throws {
   // Card purchases from both banks, before the household existed.
   let stockman = card("21/11/26", "19:00:21", "MVR300.00", "STOCKMAN", "s1")
   try ingestSms(db, stockman, try at("2026-11-21T14:00:30Z"))
-  try expect(try ingestSms(db, "  \(stockman)\n", try at("2026-11-21T14:00:31Z")).isNew == false, "duplicate SMS is ignored")
+  try expect(try ingestSms(db, "  \(stockman)\n", try at("2026-11-21T14:00:31Z")) == false, "duplicate SMS is ignored")
   try ingestSms(db, card("06/11/26", "09:36:00", "USD17.99", "Netflix.com               ", "n1"), try at("2026-11-06T04:36:10Z"))
   try ingestSms(db, card("21/11/26", "18:13:28", "MVR1367.00", "SUPERMART", "m1"), try at("2026-11-21T13:13:40Z"))
   try ingestSms(db, mibCard("245.00", "EYDIA", "17.08.26 11:57"), try at("2026-08-17T06:57:20Z"))
@@ -82,7 +82,7 @@ func populateFixture(_ db: SQLiteConnection) throws {
     db, "Your REFUND from ***7959 for 100.00 MVR at EYDIA, MV on 18.08.26 10:00 was processed successfully. Approval Code: r",
     try at("2026-08-18T05:00:10Z")
   )
-  try expect(try ingestSms(db, "Your FaisaMobile OTP is 654321", try at("2026-11-12T08:01:00Z")).isNew == false, "MIB OTP ignored")
+  try expect(try ingestSms(db, "Your FaisaMobile OTP is 654321", try at("2026-11-12T08:01:00Z")) == false, "MIB OTP ignored")
   let promo = "Promo: 20% off at EYDIA this weekend"
   try ingestSms(db, promo, try at("2026-11-13T08:00:00Z"))
   try deleteUnrecognizedSms(db, try smsId(db, promo))

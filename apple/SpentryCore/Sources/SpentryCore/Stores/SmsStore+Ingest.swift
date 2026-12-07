@@ -1,16 +1,12 @@
 import Foundation
 
-public struct IngestedSms: Equatable, Sendable {
-  public var isNew: Bool
-}
-
 @discardableResult
 public func ingestSms(
   _ db: SQLiteConnection,
   _ body: String,
   _ receivedAt: EpochMs,
   _ parse: SmsParser = parseCardTransactionSms
-) throws -> IngestedSms {
+) throws -> Bool {
   try storeSms(db, body: body, receivedAt: receivedAt, wasPasted: false, parse)
 }
 
@@ -22,14 +18,14 @@ public func logPastedSms(
 ) throws -> PastedSmsOutcome {
   let text = body.jsTrimmed
   if try parse(text) == nil && parseTransferSms(text) == nil { return .unrecognized }
-  let stored = try storeSms(db, body: body, receivedAt: pastedAt, wasPasted: true, parse)
-  return stored.isNew ? .logged : .alreadyLogged
+  let isNew = try storeSms(db, body: body, receivedAt: pastedAt, wasPasted: true, parse)
+  return isNew ? .logged : .alreadyLogged
 }
 
-private func storeSms(_ db: SQLiteConnection, body: String, receivedAt: EpochMs, wasPasted: Bool, _ parse: SmsParser) throws -> IngestedSms {
+private func storeSms(_ db: SQLiteConnection, body: String, receivedAt: EpochMs, wasPasted: Bool, _ parse: SmsParser) throws -> Bool {
   let text = body.jsTrimmed
-  if isIgnoredSms(text) { return IngestedSms(isNew: false) }
-  let isNew = try db.write {
+  if isIgnoredSms(text) { return false }
+  return try db.write {
     let inserted = try db.run(
       "INSERT INTO sms_messages (body, received_at, was_pasted) VALUES (?, ?, ?) ON CONFLICT (body) DO NOTHING",
       text,
@@ -48,7 +44,6 @@ private func storeSms(_ db: SQLiteConnection, body: String, receivedAt: EpochMs,
     try deleteCardPasswordsWithPurchase(db)
     return true
   }
-  return IngestedSms(isNew: isNew)
 }
 
 private func deleteScanToPayPasswords(_ db: SQLiteConnection, _ bank: Bank, _ purchaseReceivedAt: EpochMs) throws {

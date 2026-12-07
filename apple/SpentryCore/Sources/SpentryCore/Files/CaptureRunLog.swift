@@ -51,7 +51,7 @@ public struct CaptureRunLog: Sendable {
   }
 
   public func begin(
-    message: String, deviceWasLocked: Bool, startedAt: EpochMs = roundedNowMs(), processAgeSeconds: Double? = currentProcessAgeSeconds()
+    message: String, deviceWasLocked: Bool, startedAt: EpochMs = nowMs(), processAgeSeconds: Double? = currentProcessAgeSeconds()
   ) -> CaptureRun {
     let run = CaptureRun(
       id: timestampedEntryId(atMs: startedAt),

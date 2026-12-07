@@ -56,9 +56,9 @@ public struct SmsToReview: Equatable, Sendable, Identifiable {
   }
 }
 
-public enum PastedSmsOutcome: String, Sendable {
+public enum PastedSmsOutcome: Sendable {
   case logged
-  case alreadyLogged = "already-logged"
+  case alreadyLogged
   case unrecognized
 }
 
@@ -66,9 +66,9 @@ public struct TransactionFilter: Equatable, Sendable {
   public var month: Month?
   public var source: Source?
   public var search: String?
-  public var onlyLending: Bool?
+  public var onlyLending: Bool
 
-  public init(month: Month? = nil, source: Source? = nil, search: String? = nil, onlyLending: Bool? = nil) {
+  public init(month: Month? = nil, source: Source? = nil, search: String? = nil, onlyLending: Bool = false) {
     self.month = month
     self.source = source
     self.search = search
@@ -165,7 +165,7 @@ t.id, t.kind, t.bank, t.card_last4, t.occurred_at, t.currency, t.amount_minor,
 public func listTransactions(_ db: SQLiteConnection, _ filter: TransactionFilter = TransactionFilter()) throws -> [StoredTransaction] {
   var conditions: [String] = []
   var params: [(any SQLParam)?] = []
-  if let month = filter.month, !month.isEmpty {
+  if let month = filter.month {
     // occurred_at is ISO text in one fixed offset, so month bounds compare as strings and use the index.
     conditions.append("t.occurred_at >= ? AND t.occurred_at < ?")
     params.append(month)
@@ -181,7 +181,7 @@ public func listTransactions(_ db: SQLiteConnection, _ filter: TransactionFilter
     params.append(pattern)
     params.append(pattern)
   }
-  if filter.onlyLending == true { conditions.append("l.transaction_id IS NOT NULL") }
+  if filter.onlyLending { conditions.append("l.transaction_id IS NOT NULL") }
 
   let rows = try db.rows(
     """
@@ -237,12 +237,13 @@ public func getTransactionDetail(_ db: SQLiteConnection, _ transactionId: Int) t
 public func loadTransactionsOverview(_ db: SQLiteConnection, _ filter: TransactionFilter = TransactionFilter()) throws -> TransactionsOverview {
   let transactions = try listTransactions(db, filter)
   let sources = try db.rows("SELECT DISTINCT \(sourceExpression) AS source FROM transactions t ORDER BY t.bank IS NULL, source")
+  // Without a month every transaction is shown, and comparing with NULL leaves nothing earlier.
   let flags = try db.first(
     """
     SELECT EXISTS (SELECT 1 FROM transactions) AS hasAny,
                   EXISTS (SELECT 1 FROM transactions WHERE occurred_at < ?) AS hasEarlier
     """,
-    filter.month ?? ""
+    filter.month
   )
   let unrecognized = try listUnrecognizedSms(db)
   let owedByCurrency = try db.rows(

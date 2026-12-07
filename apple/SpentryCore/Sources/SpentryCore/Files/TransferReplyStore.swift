@@ -11,7 +11,7 @@ public struct TransferReplyEntry: Codable, Equatable, Sendable {
   public let smsMessage: String
   public let action: Action
 
-  public init(id: String = timestampedEntryId(atMs: roundedNowMs()), smsMessage: String, action: Action) {
+  public init(id: String = timestampedEntryId(atMs: nowMs()), smsMessage: String, action: Action) {
     self.id = id
     self.smsMessage = smsMessage
     self.action = action

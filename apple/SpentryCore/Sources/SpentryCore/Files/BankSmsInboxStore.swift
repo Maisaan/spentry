@@ -27,7 +27,7 @@ public struct BankSmsInboxStore: Sendable {
   }
 
   @discardableResult
-  public func append(message: String, receivedAt: EpochMs = roundedNowMs()) throws -> BankSmsInboxEntry {
+  public func append(message: String, receivedAt: EpochMs = nowMs()) throws -> BankSmsInboxEntry {
     let entry = BankSmsInboxEntry(id: timestampedEntryId(atMs: receivedAt), message: message, receivedAt: receivedAt)
     try folder.write(entry, id: entry.id, protection: Self.writingProtection)
     return entry

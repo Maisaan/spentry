@@ -6,11 +6,6 @@ public func timestampedEntryId(atMs ms: EpochMs) -> String {
   "\(ms)-\(UUID().uuidString)"
 }
 
-/// The current time in whole milliseconds, rounded to nearest like the ids and times these files have always had.
-public func roundedNowMs() -> EpochMs {
-  EpochMs((Date().timeIntervalSince1970 * 1000).rounded())
-}
-
 /// A folder, under Application Support unless told otherwise, kept out of iCloud and computer backups,
 /// holding one JSON file per entry.
 public struct JsonFileFolder<Entry: Codable>: Sendable {

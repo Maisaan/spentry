@@ -67,7 +67,7 @@ public func getHousehold(_ db: SQLiteConnection) throws -> Household? {
 }
 
 public func listHouseholdEntries(_ db: SQLiteConnection, month: Month? = nil) throws -> [HouseholdEntry] {
-  guard let month, !month.isEmpty else { return try queryEntries(db, "e.is_deleted = 0", []) }
+  guard let month else { return try queryEntries(db, "e.is_deleted = 0", []) }
   return try queryEntries(db, "e.is_deleted = 0 AND e.occurred_at >= ? AND e.occurred_at < ?", [month, shiftMonth(month, 1)])
 }
 
@@ -577,6 +577,6 @@ private func memberRecordName(_ memberId: String) -> String {
 }
 
 @usableFromInline func randomRecordName() -> String {
-  let random = (0..<4).map { _ in String(UInt32.random(in: .min ... .max), radix: 16).jsPadStart(8, "0") }
+  let random = (0..<4).map { _ in String(format: "%08x", UInt32.random(in: .min ... .max)) }
   return "Entry-\(random.joined())"
 }

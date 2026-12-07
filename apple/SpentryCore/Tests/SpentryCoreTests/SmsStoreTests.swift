@@ -679,7 +679,6 @@ private struct ParserCrashed: Error, LocalizedError {
     try ingestSms(db, BML_SMS, RECEIVED_AT)
 
     #expect(try logPastedSms(db, BML_SMS, RECEIVED_AT) == .alreadyLogged)
-    #expect(PastedSmsOutcome.alreadyLogged.rawValue == "already-logged")
     #expect(try listTransactions(db).count == 1)
   }
 

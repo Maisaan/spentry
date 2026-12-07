@@ -83,8 +83,7 @@ private final class Fixture {
     #expect(try listHouseholdEntries(f.db).map(\.occurredAt) == ["2026-11-21T19:05:00+05:00"])
   }
 
-  @Test("lists every entry for an empty month, as the TS store's falsy check does")
-  func emptyMonthListsEverything() throws {
+  @Test func listsEveryEntryWithoutAMonthAndOnlyThatMonthsWithOne() throws {
     let f = try Fixture()
     try f.startAsHead()
     try applyInbound(f.db, [bothJoined], now: activatedAt)
@@ -93,7 +92,8 @@ private final class Fixture {
     )
     try reconcileHousehold(f.db, newRecordName: f.nextName)
 
-    #expect(try listHouseholdEntries(f.db, month: "").map(\.occurredAt) == ["2026-12-03T19:00:21+05:00"])
+    #expect(try listHouseholdEntries(f.db).map(\.occurredAt) == ["2026-12-03T19:00:21+05:00"])
+    #expect(try listHouseholdEntries(f.db, month: "2026-12").map(\.occurredAt) == ["2026-12-03T19:00:21+05:00"])
     #expect(try listHouseholdEntries(f.db, month: "2026-11") == [])
   }
 

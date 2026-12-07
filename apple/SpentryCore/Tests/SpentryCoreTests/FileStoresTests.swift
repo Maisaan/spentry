@@ -237,7 +237,7 @@ private func jsonObject(_ file: URL) throws -> NSDictionary {
     let reply = TransferReplyEntry(smsMessage: "otp", action: .dismiss)
     let parts = reply.id.split(separator: "-", maxSplits: 1)
     let ms = try #require(EpochMs(parts[0]))
-    #expect(abs(ms - roundedNowMs()) < 60_000)
+    #expect(abs(ms - nowMs()) < 60_000)
     #expect(UUID(uuidString: String(parts[1])) != nil)
   }
 
