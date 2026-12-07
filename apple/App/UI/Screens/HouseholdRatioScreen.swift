@@ -99,16 +99,10 @@ private struct RatioForm: View {
 
   private func save() {
     guard canSave else { return }
-    isSaving = true
     let ratio = Dictionary(parsed.map { ($0.memberId, $0.basisPoints ?? 0) }, uniquingKeysWith: { _, last in last })
-    Task {
-      defer { isSaving = false }
-      do {
-        try await session.database.run { try saveRatio($0, ratio) }
-        dismiss()
-      } catch {
-        showAlert("Couldn’t save the split", error.localizedDescription)
-      }
+    submit(isBusy: $isSaving, failureTitle: "Couldn’t save the split") {
+      try await session.database.run { try saveRatio($0, ratio) }
+      dismiss()
     }
   }
 }

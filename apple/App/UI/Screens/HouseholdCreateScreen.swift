@@ -44,15 +44,9 @@ struct HouseholdCreateScreen: View {
 
   private func create() {
     guard canCreate else { return }
-    isCreating = true
-    Task {
-      defer { isCreating = false }
-      do {
-        try await controller.create(name: name, myDisplayName: myName)
-        dismiss()
-      } catch {
-        showAlert("Couldn’t create the household", error.localizedDescription)
-      }
+    submit(isBusy: $isCreating, failureTitle: "Couldn’t create the household") {
+      try await controller.create(name: name, myDisplayName: myName)
+      dismiss()
     }
   }
 }

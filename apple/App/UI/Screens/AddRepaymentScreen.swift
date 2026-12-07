@@ -97,17 +97,11 @@ private struct RepaymentForm: View {
 
   private func save() {
     guard canSave, let amount else { return }
-    isSaving = true
     let entry = RepaymentEntry(amountMinor: amount.amountMinor, repaidAt: epochMs(repaidAt))
     let lendingId = transaction.id
-    Task {
-      defer { isSaving = false }
-      do {
-        try await session.database.run { try addRepayment($0, lendingId, entry) }
-        dismiss()
-      } catch {
-        showAlert("Couldn’t add the repayment", error.localizedDescription)
-      }
+    submit(isBusy: $isSaving, failureTitle: "Couldn’t add the repayment") {
+      try await session.database.run { try addRepayment($0, lendingId, entry) }
+      dismiss()
     }
   }
 }

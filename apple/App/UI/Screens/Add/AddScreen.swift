@@ -131,16 +131,10 @@ struct AddScreen: View {
 
   private func save() {
     guard let amount, !isSaving else { return }
-    isSaving = true
     let write = makeWrite(amount: amount)
-    Task {
-      defer { isSaving = false }
-      do {
-        try await session.database.run(write)
-        dismiss()
-      } catch {
-        showAlert("Couldn’t add it", error.localizedDescription)
-      }
+    submit(isBusy: $isSaving, failureTitle: "Couldn’t add it") {
+      try await session.database.run(write)
+      dismiss()
     }
   }
 

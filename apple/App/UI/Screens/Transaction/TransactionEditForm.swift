@@ -84,17 +84,11 @@ struct TransactionEditForm: View {
 
   private func save() {
     guard let amount, !isSaving else { return }
-    isSaving = true
     let edit = TransactionEdit(merchant: merchant.trimmingCharacters(in: .whitespacesAndNewlines), currency: amount.currency, amountMinor: amount.amountMinor)
     let id = transaction.id
-    Task {
-      defer { isSaving = false }
-      do {
-        try await session.database.run { try editTransaction($0, id, edit) }
-        onDone()
-      } catch {
-        showAlert("Couldn’t save your changes", error.localizedDescription)
-      }
+    submit(isBusy: $isSaving, failureTitle: "Couldn’t save your changes") {
+      try await session.database.run { try editTransaction($0, id, edit) }
+      onDone()
     }
   }
 }

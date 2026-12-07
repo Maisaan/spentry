@@ -44,15 +44,9 @@ struct HouseholdJoinScreen: View {
 
   private func join() {
     guard canJoin else { return }
-    isJoining = true
-    Task {
-      defer { isJoining = false }
-      do {
-        try await controller.join(myDisplayName: myName)
-        dismiss()
-      } catch {
-        showAlert("Couldn’t join", error.localizedDescription)
-      }
+    submit(isBusy: $isJoining, failureTitle: "Couldn’t join") {
+      try await controller.join(myDisplayName: myName)
+      dismiss()
     }
   }
 

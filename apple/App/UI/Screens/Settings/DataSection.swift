@@ -13,14 +13,8 @@ struct DataSection: View {
   }
 
   private func exportCopy() {
-    isExporting = true
-    Task {
-      defer { isExporting = false }
-      do {
-        try await exportDatabase(session.database)
-      } catch {
-        showAlert("Couldn’t export", error.localizedDescription)
-      }
+    submit(isBusy: $isExporting, failureTitle: "Couldn’t export") {
+      try await exportDatabase(session.database)
     }
   }
 }

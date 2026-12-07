@@ -57,16 +57,10 @@ private struct CategoryPicker: View {
 
   private func choose(_ category: CategoryId) {
     if isSaving { return }
-    isSaving = true
     let id = transaction.id
-    Task {
-      defer { isSaving = false }
-      do {
-        try await session.database.run { try setTransactionCategory($0, id, category) }
-        dismiss()
-      } catch {
-        showAlert("Couldn’t change the category", error.localizedDescription)
-      }
+    submit(isBusy: $isSaving, failureTitle: "Couldn’t change the category") {
+      try await session.database.run { try setTransactionCategory($0, id, category) }
+      dismiss()
     }
   }
 }

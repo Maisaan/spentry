@@ -29,14 +29,8 @@ struct PrivacySection: View {
       saveSetting { try appLock.stopRequiringFaceId() }
       return
     }
-    isConfirmingFaceId = true
-    Task {
-      defer { isConfirmingFaceId = false }
-      do {
-        hasNoPasscode = try await appLock.startRequiringFaceId() == .unprotected
-      } catch {
-        showAlert("Couldn’t save the setting", error.localizedDescription)
-      }
+    submit(isBusy: $isConfirmingFaceId, failureTitle: "Couldn’t save the setting") {
+      hasNoPasscode = try await appLock.startRequiringFaceId() == .unprotected
     }
   }
 }
