@@ -253,7 +253,7 @@ struct InboxDrainerTests {
     let inbox = BankSmsInboxStore(applicationSupportDirectory: directory)
     try inbox.append(message: cardPurchaseSms)
     let replies = TransferReplyStore(appGroupContainer: directory)
-    try replies.append(TransferReplyEntry(smsMessage: "BML", action: .dismiss, text: nil))
+    try replies.append(TransferReplyEntry(smsMessage: "BML", action: .dismiss))
     let unmigrated = Database(connection: try SQLiteConnection.inMemory())
     let drainer = InboxDrainer(database: unmigrated, inbox: inbox, replies: replies)
 

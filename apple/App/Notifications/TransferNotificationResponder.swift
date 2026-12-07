@@ -31,9 +31,9 @@ final class TransferNotificationResponder: NSObject, UNUserNotificationCenterDel
     switch response.actionIdentifier {
     case PossibleTransferNotificationIds.logAction:
       guard let reply = (response as? UNTextInputNotificationResponse)?.userText else { return }
-      await save(TransferReplyEntry(smsMessage: smsMessage, action: .log, text: reply))
+      await save(TransferReplyEntry(smsMessage: smsMessage, action: .log(text: reply)))
     case PossibleTransferNotificationIds.dismissAction:
-      await save(TransferReplyEntry(smsMessage: smsMessage, action: .dismiss, text: nil))
+      await save(TransferReplyEntry(smsMessage: smsMessage, action: .dismiss))
     default:
       break
     }

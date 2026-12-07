@@ -1,22 +1,49 @@
 import Foundation
 
-/// The TS `TransferReplyEntry`: `text` is there for `log` replies and missing for `dismiss`.
+/// On disk `action` is "log" or "dismiss", and `text` is there only for "log".
 public struct TransferReplyEntry: Codable, Equatable, Sendable {
-  public enum Action: String, Codable, Sendable {
-    case log
+  public enum Action: Equatable, Sendable {
+    case log(text: String)
     case dismiss
   }
 
   public var id: String
   public let smsMessage: String
   public let action: Action
-  public let text: String?
 
-  public init(id: String = timestampedEntryId(atMs: roundedNowMs()), smsMessage: String, action: Action, text: String?) {
+  public init(id: String = timestampedEntryId(atMs: roundedNowMs()), smsMessage: String, action: Action) {
     self.id = id
     self.smsMessage = smsMessage
     self.action = action
-    self.text = text
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case id, smsMessage, action, text
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    id = try container.decode(String.self, forKey: .id)
+    smsMessage = try container.decode(String.self, forKey: .smsMessage)
+    switch try container.decode(String.self, forKey: .action) {
+    case "log": action = .log(text: try container.decode(String.self, forKey: .text))
+    case "dismiss": action = .dismiss
+    case let unknown:
+      throw DecodingError.dataCorruptedError(forKey: .action, in: container, debugDescription: "Unknown reply action \(unknown).")
+    }
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(id, forKey: .id)
+    try container.encode(smsMessage, forKey: .smsMessage)
+    switch action {
+    case .log(let text):
+      try container.encode("log", forKey: .action)
+      try container.encode(text, forKey: .text)
+    case .dismiss:
+      try container.encode("dismiss", forKey: .action)
+    }
   }
 }
 

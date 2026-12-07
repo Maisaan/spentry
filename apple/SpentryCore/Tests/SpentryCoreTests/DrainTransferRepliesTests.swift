@@ -26,7 +26,7 @@ private final class FakeReplies: TransferReplies {
   }
 
   @Test("logs a transfer from a notification reply, timed when the OTP was issued") func logsTransferFromReply() throws {
-    let replies = FakeReplies([TransferReplyEntry(id: "1", smsMessage: " \(BML_OTP)", action: .log, text: "Ali, 500")])
+    let replies = FakeReplies([TransferReplyEntry(id: "1", smsMessage: " \(BML_OTP)", action: .log(text: "Ali, 500"))])
 
     let result = try drainTransferReplies(db, replies)
     #expect(result.failedCount == 0)
@@ -56,14 +56,14 @@ private final class FakeReplies: TransferReplies {
   }
 
   @Test("forgets the OTP when the reply says it was not a transfer") func forgetsDismissedOtp() throws {
-    _ = try drainTransferReplies(db, FakeReplies([TransferReplyEntry(id: "1", smsMessage: BML_OTP, action: .dismiss, text: nil)]))
+    _ = try drainTransferReplies(db, FakeReplies([TransferReplyEntry(id: "1", smsMessage: BML_OTP, action: .dismiss)]))
 
     #expect(try listUnrecognizedSms(db) == [])
     #expect(try listTransactions(db) == [])
   }
 
   @Test("leaves the OTP in review when the reply cannot be read") func leavesUnreadableReply() throws {
-    let replies = FakeReplies([TransferReplyEntry(id: "1", smsMessage: BML_OTP, action: .log, text: "Ali 500")])
+    let replies = FakeReplies([TransferReplyEntry(id: "1", smsMessage: BML_OTP, action: .log(text: "Ali 500"))])
     _ = try drainTransferReplies(db, replies)
 
     let unrecognized = try listUnrecognizedSms(db)
@@ -73,7 +73,7 @@ private final class FakeReplies: TransferReplies {
   }
 
   @Test("logs a transfer once even if the same reply is delivered twice") func logsOnce() throws {
-    let reply = TransferReplyEntry(id: "1", smsMessage: BML_OTP, action: .log, text: "Ali, 500")
+    let reply = TransferReplyEntry(id: "1", smsMessage: BML_OTP, action: .log(text: "Ali, 500"))
     var again = reply
     again.id = "2"
     _ = try drainTransferReplies(db, FakeReplies([reply, again]))
@@ -82,7 +82,7 @@ private final class FakeReplies: TransferReplies {
   }
 
   @Test("drops replies whose SMS is gone") func dropsOrphanReplies() throws {
-    let replies = FakeReplies([TransferReplyEntry(id: "1", smsMessage: "unknown", action: .log, text: "Ali, 500")])
+    let replies = FakeReplies([TransferReplyEntry(id: "1", smsMessage: "unknown", action: .log(text: "Ali, 500"))])
     _ = try drainTransferReplies(db, replies)
 
     #expect(replies.remaining == [])

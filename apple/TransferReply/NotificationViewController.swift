@@ -95,17 +95,17 @@ final class NotificationViewController: UIViewController, UNNotificationContentE
   }
 
   @objc private func save() {
-    finish(.log, text: "\(recipient), \(amount)")
+    finish(.log(text: "\(recipient), \(amount)"))
   }
 
   @objc private func dismissAsNotTransfer() {
-    finish(.dismiss, text: nil)
+    finish(.dismiss)
   }
 
-  private func finish(_ action: TransferReplyEntry.Action, text: String?) {
+  private func finish(_ action: TransferReplyEntry.Action) {
     guard let smsMessage else { return }
     do {
-      try TransferReplyStore().append(TransferReplyEntry(smsMessage: smsMessage, action: action, text: text))
+      try TransferReplyStore().append(TransferReplyEntry(smsMessage: smsMessage, action: action))
     } catch {
       detailLabel.text = "Couldn’t save. Open Spentry to log it."
       detailLabel.textColor = .systemRed

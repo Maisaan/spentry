@@ -27,11 +27,10 @@ public func drainTransferReplies(_ db: SQLiteConnection, _ replies: some Transfe
 private func applyTransferReply(_ db: SQLiteConnection, _ reply: TransferReplyEntry) throws {
   guard let smsId = try findSmsIdByBody(db, reply.smsMessage) else { return }
 
-  if reply.action == .dismiss {
+  switch reply.action {
+  case .dismiss:
     try deleteUnrecognizedSms(db, smsId)
-    return
+  case .log(let text):
+    if let transfer = parseTransferReply(text) { try logTransfer(db, smsId, transfer) }
   }
-  // In TS reading a log reply without text throws, so the reply stays and counts as failed.
-  guard let text = reply.text else { throw SpentryError("A log reply has no text.") }
-  if let transfer = parseTransferReply(text) { try logTransfer(db, smsId, transfer) }
 }

@@ -222,8 +222,8 @@ private func jsonObject(_ file: URL) throws -> NSDictionary {
     let container = try temporaryFolder()
     defer { try? FileManager.default.removeItem(at: container) }
     let store = TransferReplyStore(appGroupContainer: container)
-    let dismiss = TransferReplyEntry(id: "1765000000500-B", smsMessage: "otp 2", action: .dismiss, text: nil)
-    let log = TransferReplyEntry(id: "1765000000000-A", smsMessage: "otp 1", action: .log, text: "Ali, 100")
+    let dismiss = TransferReplyEntry(id: "1765000000500-B", smsMessage: "otp 2", action: .dismiss)
+    let log = TransferReplyEntry(id: "1765000000000-A", smsMessage: "otp 1", action: .log(text: "Ali, 100"))
     try store.append(dismiss)
     try store.append(log)
 
@@ -234,7 +234,7 @@ private func jsonObject(_ file: URL) throws -> NSDictionary {
   }
 
   @Test func givesANewReplyATimestampedId() throws {
-    let reply = TransferReplyEntry(smsMessage: "otp", action: .dismiss, text: nil)
+    let reply = TransferReplyEntry(smsMessage: "otp", action: .dismiss)
     let parts = reply.id.split(separator: "-", maxSplits: 1)
     let ms = try #require(EpochMs(parts[0]))
     #expect(abs(ms - roundedNowMs()) < 60_000)
@@ -245,8 +245,8 @@ private func jsonObject(_ file: URL) throws -> NSDictionary {
     let container = try temporaryFolder()
     defer { try? FileManager.default.removeItem(at: container) }
     let store = TransferReplyStore(appGroupContainer: container)
-    let log = TransferReplyEntry(id: "1765000000000-A", smsMessage: "otp 1", action: .log, text: "Ali, 100")
-    let dismiss = TransferReplyEntry(id: "1765000000500-B", smsMessage: "otp 2", action: .dismiss, text: nil)
+    let log = TransferReplyEntry(id: "1765000000000-A", smsMessage: "otp 1", action: .log(text: "Ali, 100"))
+    let dismiss = TransferReplyEntry(id: "1765000000500-B", smsMessage: "otp 2", action: .dismiss)
     try store.append(log)
     try store.append(dismiss)
     let folder = container.appendingPathComponent("TransferReplies")
@@ -266,20 +266,32 @@ private func jsonObject(_ file: URL) throws -> NSDictionary {
     try JSONSerialization.data(withJSONObject: written).write(to: folder.appendingPathComponent("1765000000000-A.json"))
 
     #expect(try TransferReplyStore(appGroupContainer: container).entries()
-      == [TransferReplyEntry(id: "1765000000000-A", smsMessage: "otp", action: .log, text: "Ali, 100")])
+      == [TransferReplyEntry(id: "1765000000000-A", smsMessage: "otp", action: .log(text: "Ali, 100"))])
   }
 
   @Test func skipsAnUndecodableFileAndLeavesItInPlace() throws {
     let container = try temporaryFolder()
     defer { try? FileManager.default.removeItem(at: container) }
     let store = TransferReplyStore(appGroupContainer: container)
-    let reply = TransferReplyEntry(id: "1765000000500-B", smsMessage: "otp", action: .dismiss, text: nil)
+    let reply = TransferReplyEntry(id: "1765000000500-B", smsMessage: "otp", action: .dismiss)
     try store.append(reply)
     let broken = container.appendingPathComponent("TransferReplies").appendingPathComponent("1765000000000-A.json")
     try Data("{\"id\":\"1765000000000-A\",\"smsMessage\":\"otp\",\"action\":\"ignore\"}".utf8).write(to: broken)
 
     #expect(try store.entries() == [reply])
     #expect(FileManager.default.fileExists(atPath: broken.path))
+  }
+
+  @Test func skipsALogReplyWithoutTextAndLeavesItInPlace() throws {
+    let container = try temporaryFolder()
+    defer { try? FileManager.default.removeItem(at: container) }
+    let folder = container.appendingPathComponent("TransferReplies")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let textless = folder.appendingPathComponent("1765000000000-A.json")
+    try Data(#"{"id":"1765000000000-A","smsMessage":"otp","action":"log"}"#.utf8).write(to: textless)
+
+    #expect(try TransferReplyStore(appGroupContainer: container).entries() == [])
+    #expect(FileManager.default.fileExists(atPath: textless.path))
   }
 
   @Test func keepsTheFolderOutOfBackupsOnEveryAccess() throws {
@@ -296,7 +308,7 @@ private func jsonObject(_ file: URL) throws -> NSDictionary {
   @Test func failsWithoutTheAppGroupContainer() {
     let store = TransferReplyStore(appGroupContainer: nil)
     #expect(throws: CocoaError(.fileNoSuchFile)) { try store.entries() }
-    #expect(throws: CocoaError(.fileNoSuchFile)) { try store.append(TransferReplyEntry(smsMessage: "otp", action: .dismiss, text: nil)) }
+    #expect(throws: CocoaError(.fileNoSuchFile)) { try store.append(TransferReplyEntry(smsMessage: "otp", action: .dismiss)) }
   }
 
   @Test func protectsRepliesUntilFirstUnlock() {
