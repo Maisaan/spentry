@@ -62,10 +62,13 @@ struct TransactionSummary: View {
     } label: {
       DetailField(hasDivider: true) {
         Text("Category").appFont(size: 16).foregroundStyle(Colors.secondaryLabel)
-        Text(category.label)
-          .appFont(size: 16)
-          .foregroundStyle(Colors.tint)
-          .frame(maxWidth: .infinity, alignment: .trailing)
+        HStack(spacing: 8) {
+          CategoryIcon(category: category.id, size: 26)
+          Text(category.label)
+            .appFont(size: 16)
+            .foregroundStyle(Colors.label)
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
         Chevron()
       }
     }
