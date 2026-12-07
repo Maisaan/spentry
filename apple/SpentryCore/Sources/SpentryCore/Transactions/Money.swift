@@ -28,10 +28,9 @@ public func formatAmount(_ amountMinor: Int) -> String {
 
 /// `1234.00`: no grouping, for a field the amount will be typed over.
 public func editableAmountText(_ amountMinor: Int) -> String {
-  let sign = amountMinor < 0 ? "-" : ""
-  let magnitude = amountMinor.magnitude
-  let cents = magnitude % 100
-  return "\(sign)\(magnitude / 100).\(cents < 10 ? "0" : "")\(cents)"
+  (Decimal(amountMinor) / 100).formatted(
+    .number.grouping(.never).precision(.fractionLength(2)).locale(Locale(identifier: "en_US_POSIX"))
+  )
 }
 
 /// To the nearest whole unit, for compact summaries.
