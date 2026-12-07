@@ -62,12 +62,13 @@ final class NotificationViewController: UIViewController, UNNotificationContentE
 
   override func viewDidLayoutSubviews() {
     super.viewDidLayoutSubviews()
+    guard view.bounds.width > 0 else { return }
     let fittingHeight = view.systemLayoutSizeFitting(
       CGSize(width: view.bounds.width, height: UIView.layoutFittingCompressedSize.height),
       withHorizontalFittingPriority: .required,
       verticalFittingPriority: .fittingSizeLevel
     ).height
-    if preferredContentSize.height != fittingHeight {
+    if abs(preferredContentSize.width - view.bounds.width) > 0.5 || abs(preferredContentSize.height - fittingHeight) > 0.5 {
       preferredContentSize = CGSize(width: view.bounds.width, height: fittingHeight)
     }
   }
@@ -77,6 +78,7 @@ final class NotificationViewController: UIViewController, UNNotificationContentE
     notificationId = notification.request.identifier
     titleLabel.text = notification.request.content.title
     detailLabel.text = "One-time password at \(notification.date.formatted(date: .omitted, time: .shortened))"
+    detailLabel.textColor = .secondaryLabel
     extensionContext?.notificationActions = []
     recipientField.textField.becomeFirstResponder()
   }
