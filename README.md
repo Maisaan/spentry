@@ -5,7 +5,7 @@ A native iOS expense tracker that turns Maldivian bank SMS (BML, MIB) into expen
 ## Layout
 
 - `apple/project.yml`: XcodeGen spec for the app, the TransferReply notification extension and the app tests.
-- `apple/SpentryCore`: Swift package with the parsers, database and stores, plus the `spentry-verify` CLI.
+- `apple/SpentryCore`: Swift package with the parsers, database and stores.
 - `apple/App`: the SwiftUI app.
 
 ## Develop

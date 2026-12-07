@@ -9,7 +9,6 @@ let package = Package(
   ],
   targets: [
     .target(name: "SpentryCore"),
-    .executableTarget(name: "spentry-verify", dependencies: ["SpentryCore"]),
     .testTarget(name: "SpentryCoreTests", dependencies: ["SpentryCore"]),
   ]
 )
