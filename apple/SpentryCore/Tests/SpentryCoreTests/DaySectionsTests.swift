@@ -11,7 +11,7 @@ private func transaction(_ id: Int, _ occurredAt: String, _ currency: String, _ 
 }
 
 @Suite("groupByDay") struct DaySectionsTests {
-  @Test("groups by local day and totals each day per currency")
+  @Test("groups by local day and totals each day per currency, foreign currencies before the home one")
   func groupsByLocalDay() {
     let sections = groupByDay([
       transaction(3, "2026-11-21T19:00:21+05:00", "MVR", 30000),
@@ -22,7 +22,7 @@ private func transaction(_ id: Int, _ occurredAt: String, _ currency: String, _ 
     #expect(sections.map(\.date) == ["2026-11-21", "2026-11-17"])
     #expect(sections.map { $0.data.map(\.id) } == [[3, 2], [1]])
     #expect(sections.map(\.totals) == [
-      [CurrencyTotal(currency: "MVR", amountMinor: 30000), CurrencyTotal(currency: "USD", amountMinor: 1799)],
+      [CurrencyTotal(currency: "USD", amountMinor: 1799), CurrencyTotal(currency: "MVR", amountMinor: 30000)],
       [CurrencyTotal(currency: "MVR", amountMinor: 24500)],
     ])
   }

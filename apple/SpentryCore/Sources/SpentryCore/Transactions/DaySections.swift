@@ -19,6 +19,10 @@ public func groupByDay(_ transactions: [StoredTransaction]) -> [DaySection] {
       sections.append(DaySection(date: date, totals: [], data: [transaction]))
     }
   }
-  for index in sections.indices { sections[index].totals = totalsByCurrency(spendingOf(sections[index].data)) }
+  for index in sections.indices { sections[index].totals = foreignFirst(totalsByCurrency(spendingOf(sections[index].data))) }
   return sections
+}
+
+private func foreignFirst(_ totals: [CurrencyTotal]) -> [CurrencyTotal] {
+  totals.filter { $0.currency != homeCurrency } + totals.filter { $0.currency == homeCurrency }
 }
