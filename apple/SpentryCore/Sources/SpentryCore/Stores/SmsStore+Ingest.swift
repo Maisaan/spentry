@@ -112,7 +112,7 @@ public func deleteUnrecognizedSms(_ db: SQLiteConnection, _ smsId: Int) throws {
   }
 }
 
-public func findSmsIdByBody(_ db: SQLiteConnection, _ body: String) throws -> Int? {
+func findSmsIdByBody(_ db: SQLiteConnection, _ body: String) throws -> Int? {
   try db.first("SELECT id FROM sms_messages WHERE body = ?", body.trimmingSmsWhitespace())?.int("id")
 }
 

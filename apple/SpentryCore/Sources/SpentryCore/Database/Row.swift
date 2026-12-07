@@ -15,7 +15,7 @@ public struct Row: Sendable, Equatable {
     return value
   }
 
-  public func optionalInt(_ column: String) -> Int? {
+  func optionalInt(_ column: String) -> Int? {
     switch self[column] {
     case .integer(let value): Int(value)
     case .null: nil
@@ -30,7 +30,7 @@ public struct Row: Sendable, Equatable {
     return value
   }
 
-  public func optionalString(_ column: String) -> String? {
+  func optionalString(_ column: String) -> String? {
     switch self[column] {
     case .text(let value): value
     case .null: nil

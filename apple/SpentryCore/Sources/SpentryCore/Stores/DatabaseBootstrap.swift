@@ -1,6 +1,6 @@
 import Foundation
 
-public let databaseFileName = "spentry.db"
+let databaseFileName = "spentry.db"
 
 /// Never deletes, moves or recreates the database: a failure is thrown for the caller to show and retry.
 public func openAppDatabase(in directory: URL) throws -> SQLiteConnection {

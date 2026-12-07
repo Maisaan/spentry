@@ -13,8 +13,8 @@ public struct CardTransaction: Equatable, Sendable {
   public var amountMinor: Int
   public var merchant: String
   public var merchantCountry: String?
-  public var referenceNo: String?
-  public var approvalCode: String
+  var referenceNo: String?
+  var approvalCode: String
 }
 
 /// A transfer the bank texted; it doesn't say who received it.
@@ -23,7 +23,7 @@ public struct SmsTransfer: Equatable, Sendable {
   public var occurredAt: String
   public var currency: String
   public var amountMinor: Int
-  public var referenceNo: String?
+  var referenceNo: String?
 }
 
 /// The instant a bank text states as digits in Maldives time, or nil when that time doesn't exist.

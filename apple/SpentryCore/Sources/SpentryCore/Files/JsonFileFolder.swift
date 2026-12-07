@@ -45,7 +45,7 @@ public struct JsonFileFolder<Entry: Codable>: Sendable {
     for file in try files() { try FileManager.default.removeItem(at: file) }
   }
 
-  public func files() throws -> [URL] {
+  func files() throws -> [URL] {
     try FileManager.default
       .contentsOfDirectory(at: try directory(), includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
       .filter { $0.pathExtension == "json" }

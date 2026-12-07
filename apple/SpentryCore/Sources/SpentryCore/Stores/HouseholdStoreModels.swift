@@ -45,14 +45,14 @@ public struct RosterMember: Equatable, Sendable, Codable {
   }
 }
 
-public enum InboundChange: Equatable, Sendable {
+enum InboundChange: Equatable, Sendable {
   case record(HouseholdRecord)
   case roster(members: [RosterMember])
 }
 
 public struct HouseholdMember: Equatable, Sendable {
   public var memberId: String
-  public var displayName: String
+  var displayName: String
   public var isHead: Bool
   public var isActive: Bool
 
@@ -70,7 +70,7 @@ public struct Household: Equatable, Sendable {
   public var isHead: Bool
   public var activatedAt: String?
   public var members: [HouseholdMember]
-  public var savedRatio: Ratio
+  var savedRatio: Ratio
   /// What a newly shared expense splits by.
   public var ratio: Ratio
 

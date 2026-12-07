@@ -24,7 +24,7 @@ public final class WriteNotifier: Sendable {
 
   public init() {}
 
-  public func notify() {
+  func notify() {
     for continuation in continuations.withLock({ Array($0.values) }) { continuation.yield() }
   }
 

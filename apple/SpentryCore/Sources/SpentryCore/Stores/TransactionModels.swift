@@ -57,9 +57,9 @@ public struct StoredTransaction: Equatable, Sendable, Identifiable {
   public var isSelfTransfer: Bool
   public var hasSms: Bool
   /// Nil until a household decides it; new transactions in an active household start visible.
-  public var householdVisibility: HouseholdVisibility?
+  var householdVisibility: HouseholdVisibility?
   /// The household entry this transaction is shown as, if any.
-  public var householdRecordName: String?
+  var householdRecordName: String?
   public var kind: Kind
 
   public enum Kind: Equatable, Sendable {
@@ -73,9 +73,9 @@ public struct StoredTransaction: Equatable, Sendable, Identifiable {
     /// How the bank wrote the merchant.
     public var merchantInSms: String
     public var merchantCountry: String?
-    public var referenceNo: String?
+    var referenceNo: String?
     public var cardLast4: String?
-    public var approvalCode: String?
+    var approvalCode: String?
 
     public init(bank: Bank, merchantInSms: String, merchantCountry: String? = nil, referenceNo: String? = nil, cardLast4: String? = nil, approvalCode: String? = nil) {
       self.bank = bank

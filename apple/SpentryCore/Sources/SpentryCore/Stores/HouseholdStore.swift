@@ -184,7 +184,7 @@ public func setMyDisplayName(_ db: SQLiteConnection, _ displayName: String) thro
 // Reconciling turns your transactions into household entries. It only writes when something changed,
 // so it can run after every write without feeding itself.
 @discardableResult
-public func reconcileHousehold(_ db: SQLiteConnection, newRecordName: () -> String = randomRecordName) throws -> Bool {
+func reconcileHousehold(_ db: SQLiteConnection, newRecordName: () -> String = randomRecordName) throws -> Bool {
   if try planReconcileFromDatabase(db).isEmpty { return false }
   try db.write {
     try applyReconcilePlan(db, try planReconcileFromDatabase(db), newRecordName: newRecordName)
@@ -192,7 +192,7 @@ public func reconcileHousehold(_ db: SQLiteConnection, newRecordName: () -> Stri
   return true
 }
 
-public func collectOutgoing(_ db: SQLiteConnection) throws -> [OutgoingRecord] {
+func collectOutgoing(_ db: SQLiteConnection) throws -> [OutgoingRecord] {
   guard let household = try householdRow(db) else { return [] }
   let entries = try db.rows(
     "SELECT * FROM household_entries WHERE is_local = 1 AND local_revision > pushed_revision ORDER BY occurred_at, record_name"
@@ -237,7 +237,7 @@ public func collectOutgoing(_ db: SQLiteConnection) throws -> [OutgoingRecord] {
 }
 
 /// Called once the sync outbox holds these records, which it then delivers on its own.
-public func markHandedOff(_ db: SQLiteConnection, _ records: [OutgoingRecord]) throws {
+func markHandedOff(_ db: SQLiteConnection, _ records: [OutgoingRecord]) throws {
   if records.isEmpty { return }
   try db.write {
     for record in records {
@@ -267,7 +267,7 @@ public func markHandedOff(_ db: SQLiteConnection, _ records: [OutgoingRecord]) t
   }
 }
 
-public func applyInbound(_ db: SQLiteConnection, _ changes: [InboundChange], now: EpochMs = nowMs()) throws {
+func applyInbound(_ db: SQLiteConnection, _ changes: [InboundChange], now: EpochMs = nowMs()) throws {
   if changes.isEmpty { return }
   try db.write {
     guard let household = try householdRow(db) else { return }

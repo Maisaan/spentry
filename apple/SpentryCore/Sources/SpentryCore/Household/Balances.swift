@@ -47,10 +47,10 @@ public func outstandingBalances(_ entries: [SplitEntry], me: String) -> [MemberB
 }
 
 /// How your month total moves once shared expenses count only your share of them.
-public struct ShareAdjustment: Equatable, Sendable {
+struct ShareAdjustment: Equatable, Sendable {
   public var currency: String
-  public var theirShareOfMineMinor: Int
-  public var myShareOfTheirsMinor: Int
+  var theirShareOfMineMinor: Int
+  var myShareOfTheirsMinor: Int
 }
 
 func shareAdjustments(_ entries: [SplitEntry], me: String) -> [ShareAdjustment] {

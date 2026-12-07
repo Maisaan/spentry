@@ -7,7 +7,7 @@ public struct CardPassword: Equatable, Sendable {
 }
 
 /// Sent when you pay online with a card; the purchase SMS normally follows within seconds.
-public func parseCardPasswordSms(_ body: String) -> CardPassword? {
+func parseCardPasswordSms(_ body: String) -> CardPassword? {
   let cardPasswordSms =
     #/^Your One Time Password is [0-9]{4,8} for transaction (?<currency>[A-Z]{3}) ?(?<amount>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\.[0-9]{2}) at (?<merchant>.+?)\. It will expire after /#
   guard let match = body.trimmingSmsWhitespace().firstMatch(of: cardPasswordSms), let amountMinor = hundredths(match.amount) else { return nil }

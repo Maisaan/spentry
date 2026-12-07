@@ -1,7 +1,7 @@
 import Foundation
 import SQLite3
 
-public enum SQLiteError: Error, LocalizedError, Equatable {
+enum SQLiteError: Error, LocalizedError, Equatable {
   case failure(code: Int32, message: String)
 
   public var errorDescription: String? {
@@ -32,7 +32,7 @@ extension SQLValue: SQLParam { public var sqlValue: SQLValue { self } }
 
 public struct RunResult: Sendable, Equatable {
   public let changes: Int
-  public let lastInsertRowId: Int64
+  let lastInsertRowId: Int64
 }
 
 /// One SQLite connection. Not thread-safe: `Database` owns the app's connection; tests use one directly.
@@ -71,7 +71,7 @@ public final class SQLiteConnection {
   }
 
   /// Runs one or more statements without parameters.
-  public func execute(_ sql: String) throws {
+  func execute(_ sql: String) throws {
     try check(sqlite3_exec(try openHandle(), sql, nil, nil, nil))
   }
 
@@ -150,7 +150,7 @@ public final class SQLiteConnection {
   }
 
   /// A consistent copy through SQLite's backup API, including what is still in the WAL.
-  public func backup(to destinationPath: String) throws {
+  func backup(to destinationPath: String) throws {
     let destination = try SQLiteConnection(path: destinationPath)
     defer { destination.close() }
     let source = try openHandle()
