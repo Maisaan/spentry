@@ -112,7 +112,7 @@ private struct RatioForm: View {
         try await session.database.run { try saveRatio($0, ratio) }
         dismiss()
       } catch {
-        showAlert("Couldn’t save the split", describeError(error))
+        showAlert("Couldn’t save the split", error.localizedDescription)
       }
     }
   }

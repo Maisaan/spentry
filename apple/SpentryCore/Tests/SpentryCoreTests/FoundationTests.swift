@@ -67,10 +67,7 @@ import Testing
     #expect(row["type"] == .text("blob"))
   }
 
-  @Test func describesSystemErrorsByTheirLocalizedDescription() {
-    let error = NSError(domain: "CKErrorDomain", code: 3, userInfo: [NSLocalizedDescriptionKey: "Network unavailable"])
-    #expect(describeError(error) == "Network unavailable")
-    #expect(describeError(CocoaError(.fileReadNoSuchFile)) == CocoaError(.fileReadNoSuchFile).localizedDescription)
-    #expect(describeError(SpentryError("Pick a category.")) == "Pick a category.")
+  @Test func showsASpentryErrorsMessageAsItsLocalizedDescription() {
+    #expect(SpentryError("Pick a category.").localizedDescription == "Pick a category.")
   }
 }

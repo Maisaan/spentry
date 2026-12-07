@@ -52,7 +52,7 @@ struct HouseholdJoinScreen: View {
         try await controller.join(myDisplayName: myName)
         dismiss()
       } catch {
-        showAlert("Couldn’t join", describeError(error))
+        showAlert("Couldn’t join", error.localizedDescription)
       }
     }
   }

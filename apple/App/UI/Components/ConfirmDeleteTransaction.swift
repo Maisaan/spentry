@@ -43,7 +43,7 @@ func confirmDeleteTransaction(
           try await database.run { try deleteTransaction($0, transactionId) }
           onDeleted?()
         } catch {
-          showAlert("Couldn’t delete the \(confirmation.noun)", describeError(error))
+          showAlert("Couldn’t delete the \(confirmation.noun)", error.localizedDescription)
         }
       }
     },

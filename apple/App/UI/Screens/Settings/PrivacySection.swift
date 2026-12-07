@@ -35,7 +35,7 @@ struct PrivacySection: View {
       do {
         hasNoPasscode = try await appLock.startRequiringFaceId() == .unprotected
       } catch {
-        showAlert("Couldn’t save the setting", describeError(error))
+        showAlert("Couldn’t save the setting", error.localizedDescription)
       }
     }
   }

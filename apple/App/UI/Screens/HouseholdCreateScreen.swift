@@ -51,7 +51,7 @@ struct HouseholdCreateScreen: View {
         try await controller.create(name: name, myDisplayName: myName)
         dismiss()
       } catch {
-        showAlert("Couldn’t create the household", describeError(error))
+        showAlert("Couldn’t create the household", error.localizedDescription)
       }
     }
   }

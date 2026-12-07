@@ -23,7 +23,7 @@ private struct PasteBankRecord {
   let appLock: AppLock
 
   func showPasteError(_ error: any Error) {
-    if !appLock.isLocked { showAlert("Couldn’t paste", describeError(error)) }
+    if !appLock.isLocked { showAlert("Couldn’t paste", error.localizedDescription) }
   }
 
   // iOS hands over an empty clipboard when you tap Don't Allow on its paste prompt.

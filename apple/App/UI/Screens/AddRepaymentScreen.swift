@@ -106,7 +106,7 @@ private struct RepaymentForm: View {
         try await session.database.run { try addRepayment($0, lendingId, entry) }
         dismiss()
       } catch {
-        showAlert("Couldn’t add the repayment", describeError(error))
+        showAlert("Couldn’t add the repayment", error.localizedDescription)
       }
     }
   }

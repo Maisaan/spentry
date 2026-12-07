@@ -65,7 +65,7 @@ private struct CategoryPicker: View {
         try await session.database.run { try setTransactionCategory($0, id, category) }
         dismiss()
       } catch {
-        showAlert("Couldn’t change the category", describeError(error))
+        showAlert("Couldn’t change the category", error.localizedDescription)
       }
     }
   }

@@ -105,7 +105,7 @@ final class AppServices {
         startup = .ready(session)
         session.start()
       } catch {
-        startup = .failed(message: describeError(error))
+        startup = .failed(message: error.localizedDescription)
       }
       opening = nil
     }

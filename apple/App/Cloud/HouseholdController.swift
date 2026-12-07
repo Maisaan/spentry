@@ -109,7 +109,7 @@ final class HouseholdController {
         try await step()
         problem = nil
       } catch {
-        problem = describeError(error)
+        problem = error.localizedDescription
       }
     }
     queue = next

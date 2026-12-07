@@ -90,7 +90,7 @@ struct TransactionEditForm: View {
         try await session.database.run { try editTransaction($0, id, edit) }
         onDone()
       } catch {
-        showAlert("Couldn’t save your changes", describeError(error))
+        showAlert("Couldn’t save your changes", error.localizedDescription)
       }
     }
   }

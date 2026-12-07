@@ -55,14 +55,14 @@ final class InboxDrainer {
         problem = nil
       }
     } catch {
-      problem = "Couldn't read incoming bank SMS: \(describeError(error))"
+      problem = "Couldn't read incoming bank SMS: \(error.localizedDescription)"
     }
   }
 }
 
 private func describeFirstError(_ result: InboxDrainResult) -> String {
   // What the TS describeError printed for a missing error.
-  result.firstError.map(describeError) ?? "undefined"
+  result.firstError.map(\.localizedDescription) ?? "undefined"
 }
 
 /// Asks iOS for background time before returning, so the app can't be suspended between the call and the work starting.

@@ -53,7 +53,7 @@ final class DatabaseQuery<Value: Sendable> {
       let value = try await database.run(query)
       if isCurrent() { state = .ready(value) }
     } catch {
-      if isCurrent() { state = .error(message: describeError(error)) }
+      if isCurrent() { state = .error(message: error.localizedDescription) }
     }
   }
 }

@@ -6,7 +6,7 @@ func startWrite(_ database: Database, failureTitle: String, _ write: @escaping @
     do {
       try await database.run(write)
     } catch {
-      showAlert(failureTitle, describeError(error))
+      showAlert(failureTitle, error.localizedDescription)
     }
   }
 }

@@ -112,6 +112,6 @@ do {
   let options = try parseOptions(Array(CommandLine.arguments.dropFirst()))
   exit(try run(options) ? 0 : 1)
 } catch {
-  FileHandle.standardError.write(Data("spentry-verify: \(describeError(error))\n".utf8))
+  FileHandle.standardError.write(Data("spentry-verify: \(error.localizedDescription)\n".utf8))
   exit(2)
 }

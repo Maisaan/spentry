@@ -127,7 +127,7 @@ struct AddScreen: View {
         try await session.database.run(write)
         dismiss()
       } catch {
-        showAlert("Couldn’t add it", describeError(error))
+        showAlert("Couldn’t add it", error.localizedDescription)
       }
     }
   }

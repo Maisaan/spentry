@@ -63,7 +63,7 @@ struct HouseholdMenu: View {
       do {
         try await controller.manageMembers()
       } catch {
-        showAlert("Couldn’t open sharing", describeError(error))
+        showAlert("Couldn’t open sharing", error.localizedDescription)
       }
     }
   }
@@ -82,7 +82,7 @@ struct HouseholdMenu: View {
             do {
               try await controller.leave()
             } catch {
-              showAlert("Couldn’t leave", describeError(error))
+              showAlert("Couldn’t leave", error.localizedDescription)
             }
           }
         },

@@ -15,5 +15,5 @@ func expectError(
 
 private func expectMessage(of error: (any Error)?, containing text: String, sourceLocation: SourceLocation) {
   guard let error else { return }
-  #expect(describeError(error).contains(text), "\(error)", sourceLocation: sourceLocation)
+  #expect(error.localizedDescription.contains(text), "\(error)", sourceLocation: sourceLocation)
 }

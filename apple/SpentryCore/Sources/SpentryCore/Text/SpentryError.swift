@@ -10,9 +10,3 @@ public struct SpentryError: Error, LocalizedError, Equatable, Sendable {
 
   public var errorDescription: String? { message }
 }
-
-/// `describeError`: the message an alert shows for any failure. Native errors reached the TS code as their
-/// `localizedDescription`, so system errors read the same here.
-public func describeError(_ error: any Error) -> String {
-  (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-}

@@ -19,7 +19,7 @@ struct DataSection: View {
       do {
         try await exportDatabase(session.database)
       } catch {
-        showAlert("Couldn’t export", describeError(error))
+        showAlert("Couldn’t export", error.localizedDescription)
       }
     }
   }
