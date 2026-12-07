@@ -15,7 +15,7 @@ struct DaySectionHeader: View {
       if let selection, selection.isActive {
         pickDayButton(selection)
       } else {
-        Text(section.totals.map(formatMoney).joined(separator: " · "))
+        DayTotals(totals: section.totals)
       }
     }
     .appFont(size: 13, weight: .semibold)
@@ -36,6 +36,33 @@ struct DaySectionHeader: View {
     .buttonStyle(PressDimButtonStyle())
     .foregroundStyle(Colors.tint)
     .accessibilityLabel(isDayPicked ? "Deselect \(dayTitle(section.date, today: today))" : "Select \(dayTitle(section.date, today: today))")
+  }
+}
+
+/// Each currency's day total beside its code, split by thin vertical rules.
+private struct DayTotals: View {
+  let totals: [CurrencyTotal]
+
+  @Environment(\.displayScale) private var displayScale
+
+  var body: some View {
+    HStack(spacing: 8) {
+      ForEach(Array(totals.enumerated()), id: \.element.currency) { index, total in
+        if index > 0 {
+          Colors.separator.frame(width: 1 / displayScale, height: 12)
+        }
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+          Text(total.currency)
+            .appFont(size: 10, weight: .semibold)
+            .tracking(0.4)
+            .foregroundStyle(Colors.tertiaryLabel)
+          Text(formatAmount(total.amountMinor))
+            .foregroundStyle(Colors.label)
+        }
+      }
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(totals.map { "\(formatAmount($0.amountMinor)) \($0.currency)" }.joined(separator: ", "))
   }
 }
 
