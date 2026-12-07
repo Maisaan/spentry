@@ -67,7 +67,7 @@ private struct SlipRow {
   var center: Double
 }
 
-// Lines are referred to by their index in the input, as the TS code does by object identity.
+// Lines are values, so a field refers to its lines by their index in the input.
 private struct Field {
   var name: FieldName
   var label: String
@@ -166,7 +166,7 @@ private func toRows(_ lines: [RecognizedLine]) -> [SlipRow] {
     }
   }
   return rows.map { row in
-    // The TS sorts the row in place before reading its center, so the center is the leftmost line's.
+    // A row's center is its leftmost line's, not the average.
     let byLeft = row.sorted { $0.left < $1.left }
     return SlipRow(text: byLeft.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }.joined(separator: " "), center: centerOf(byLeft[0]))
   }

@@ -77,7 +77,7 @@ public protocol HouseholdSyncCloud: Sendable {
   func removeInboxEntries(_ ids: [String]) async throws
 }
 
-/// The CloudKit side of a household, as the Expo build's native HouseholdSync module offered it.
+/// The CloudKit side of a household: creating, sharing, joining, leaving and syncing it.
 public protocol HouseholdCloud: HouseholdSyncCloud {
   func accountStatus() async throws -> CloudAccountStatus
   func createHousehold(name: String) async throws -> CreatedHousehold

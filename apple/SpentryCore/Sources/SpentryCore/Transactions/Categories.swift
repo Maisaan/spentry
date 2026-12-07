@@ -7,7 +7,7 @@ public enum CategoryId: String, Sendable {
 public struct Category: Equatable, Sendable, Identifiable {
   public let id: CategoryId
   public let label: String
-  /// An `IconsaxIcon` raw value.
+  /// An `IconsaxIconName` raw value.
   public let icon: String
   public let lightColor: String
   public let darkColor: String

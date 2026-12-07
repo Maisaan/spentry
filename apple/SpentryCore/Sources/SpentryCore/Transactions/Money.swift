@@ -2,7 +2,6 @@ import Foundation
 
 public let homeCurrency = "MVR"
 
-/// What `Pick<StoredTransaction, 'currency' | 'amountMinor'>` gives the TS money helpers.
 public protocol CurrencyAmount {
   var currency: String { get }
   var amountMinor: Int { get }

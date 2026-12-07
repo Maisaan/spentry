@@ -1,6 +1,6 @@
 import Foundation
 
-/// A failure whose message is shown to the user as is, like `throw new Error('…')` in the TS code.
+/// A failure whose message is shown to the user as is.
 public struct SpentryError: Error, LocalizedError, Equatable, Sendable {
   public let message: String
 

@@ -38,7 +38,6 @@ private func distribute(_ total: Int, _ weights: [String: Int]) -> [String: Int]
   let weightSum = byId.reduce(0.0) { $0 + Double($1.value) }
   if weightSum == 0 { return weights.mapValues { _ in 0 } }
 
-  // The same Double arithmetic as JS numbers, so remainders and their order match the TS app exactly.
   var shares = byId.map { id, weight in
     let exact = Double(total) * Double(weight) / weightSum
     return (id: id, share: Int(exact.rounded(.down)), remainder: exact - exact.rounded(.down))

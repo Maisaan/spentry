@@ -25,7 +25,7 @@ public enum SpendingGroupId: Hashable, Sendable, RawRepresentable {
 public struct SpendingGroup: Equatable, Sendable, Identifiable {
   public let id: SpendingGroupId
   public let label: String
-  /// An `IconsaxIcon` raw value.
+  /// An `IconsaxIconName` raw value.
   public let icon: String
   public let lightColor: String
   public let darkColor: String
@@ -52,7 +52,7 @@ public struct Spending: CurrencyAmount, Equatable, Hashable, Sendable {
   public var amountMinor: Int
 }
 
-/// What `Pick<StoredTransaction, 'category' | 'currency' | 'amountMinor' | 'lending' | 'isSelfTransfer'>` gives `spendingOf`.
+/// What `spendingOf` reads from a transaction.
 public protocol SpendingSource: CurrencyAmount {
   var category: CategoryId { get }
   var lending: Lending? { get }
