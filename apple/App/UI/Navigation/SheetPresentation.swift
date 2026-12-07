@@ -28,7 +28,7 @@ private struct SheetContent: View {
     if sheet.fitsContent {
       sheet.screen.modifier(FitContentDetent())
     } else {
-      sheet.screen.presentationDetents([.large])
+      sheet.screen.presentationDetents([.belowFullHeight])
     }
   }
 }
@@ -42,14 +42,32 @@ private struct SheetBackground: ViewModifier {
 
 /// The sheet is as tall as what it shows, and scrolls once that's taller than the screen allows.
 private struct FitContentDetent: ViewModifier {
-  @State private var height: CGFloat = 0
+  @State private var contentHeight: CGFloat = 0
+  @State private var visibleHeight: CGFloat = 0
+
+  // Asking for more than the screen allows clamps the sheet to full height, where it turns opaque.
+  private var overflows: Bool { contentHeight > visibleHeight + 1 }
 
   func body(content: Content) -> some View {
     ScrollView {
-      content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+      content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
     }
     .scrollBounceBehavior(.basedOnSize)
-    .presentationDetents(height > 0 ? [.height(height)] : [.medium])
+    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { visibleHeight = $0 }
+    .presentationDetents(contentHeight == 0 ? [.medium] : overflows ? [.belowFullHeight] : [.height(contentHeight)])
+  }
+}
+
+extension PresentationDetent {
+  /// iOS 26 turns a sheet opaque at full height, so tall sheets stop just below it to keep their Liquid Glass.
+  fileprivate static let belowFullHeight = Self.custom(BelowFullHeight.self)
+}
+
+private let glassGapBelowFullHeight: CGFloat = 40
+
+private struct BelowFullHeight: CustomPresentationDetent {
+  static func height(in context: Context) -> CGFloat? {
+    context.maxDetentValue - glassGapBelowFullHeight
   }
 }
 
