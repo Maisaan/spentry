@@ -29,8 +29,8 @@ private final class FakeReplies: TransferReplies {
     let replies = FakeReplies([TransferReplyEntry(id: "1", smsMessage: " \(BML_OTP)", action: .log(text: "Ali, 500"))])
 
     let result = try drainTransferReplies(db, replies)
-    #expect(result.failedCount == 0)
-    #expect(result.firstError == nil)
+    #expect(result.count == 0)
+    #expect(result.first == nil)
 
     let transactions = try listTransactions(db)
     #expect(

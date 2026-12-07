@@ -41,16 +41,16 @@ final class InboxDrainer {
 
   private func drainOnce() async {
     do {
-      let smsResult = try await database.run { [inbox] db in
+      let smsFailures = try await database.run { [inbox] db in
         try drainBankSmsInbox(inbox) { message, receivedAt in _ = try ingestSms(db, message, receivedAt) }
       }
-      if smsResult.failedCount > 0 {
-        problem = "\(smsResult.failedCount) bank SMS couldn't be saved yet: \(describeFirstError(smsResult))"
+      if let firstFailure = smsFailures.first {
+        problem = "\(smsFailures.count) bank SMS couldn't be saved yet: \(firstFailure.localizedDescription)"
         return
       }
-      let replyResult = try await database.run { [replies] db in try drainTransferReplies(db, replies) }
-      if replyResult.failedCount > 0 {
-        problem = "\(replyResult.failedCount) transfer replies couldn't be saved yet: \(describeFirstError(replyResult))"
+      let replyFailures = try await database.run { [replies] db in try drainTransferReplies(db, replies) }
+      if let firstFailure = replyFailures.first {
+        problem = "\(replyFailures.count) transfer replies couldn't be saved yet: \(firstFailure.localizedDescription)"
       } else {
         problem = nil
       }
@@ -58,11 +58,6 @@ final class InboxDrainer {
       problem = "Couldn't read incoming bank SMS: \(error.localizedDescription)"
     }
   }
-}
-
-private func describeFirstError(_ result: InboxDrainResult) -> String {
-  // What the TS describeError printed for a missing error.
-  result.firstError.map(\.localizedDescription) ?? "undefined"
 }
 
 /// Asks iOS for background time before returning, so the app can't be suspended between the call and the work starting.

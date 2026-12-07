@@ -8,7 +8,7 @@ public protocol TransferReplies {
 extension TransferReplyStore: TransferReplies {}
 
 /// Run after the SMS inbox is drained, so the SMS a reply answers is already stored.
-public func drainTransferReplies(_ db: SQLiteConnection, _ replies: some TransferReplies) throws -> InboxDrainResult {
+public func drainTransferReplies(_ db: SQLiteConnection, _ replies: some TransferReplies) throws -> [any Error] {
   var failures: [any Error] = []
 
   for reply in try replies.entries() {
@@ -20,7 +20,7 @@ public func drainTransferReplies(_ db: SQLiteConnection, _ replies: some Transfe
     }
   }
 
-  return InboxDrainResult(failedCount: failures.count, firstError: failures.first)
+  return failures
 }
 
 // A reply that can't be read is dropped: its SMS stays in Review, where the transfer can be logged by hand.

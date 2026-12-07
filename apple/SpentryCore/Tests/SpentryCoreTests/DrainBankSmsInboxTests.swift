@@ -53,8 +53,8 @@ private final class FakeInbox: BankSmsInbox {
     let fake = FakeInbox([BML_SMS, MIB_SMS])
 
     let result = try drainBankSmsInbox(fake, ingest)
-    #expect(result.failedCount == 0)
-    #expect(result.firstError == nil)
+    #expect(result.count == 0)
+    #expect(result.first == nil)
     #expect(try listTransactions(db).count == 2)
     #expect(fake.remainingIds == [])
   }
@@ -77,8 +77,8 @@ private final class FakeInbox: BankSmsInbox {
 
     let result = try drainBankSmsInbox(fake, failOnBml)
 
-    #expect(result.failedCount == 1)
-    #expect(result.firstError as? DrainFailure == DrainFailure(message: "disk full"))
+    #expect(result.count == 1)
+    #expect(result.first as? DrainFailure == DrainFailure(message: "disk full"))
     #expect(fake.remainingIds == ["entry-0"])
     #expect(try listTransactions(db).map(sourceOf) == [.MIB])
   }
@@ -87,8 +87,8 @@ private final class FakeInbox: BankSmsInbox {
     let fake = FakeInbox([BML_SMS])
     fake.failNextRemoval()
 
-    #expect(try drainBankSmsInbox(fake, ingest).failedCount == 1)
-    #expect(try drainBankSmsInbox(fake, ingest).failedCount == 0)
+    #expect(try drainBankSmsInbox(fake, ingest).count == 1)
+    #expect(try drainBankSmsInbox(fake, ingest).count == 0)
 
     #expect(try listTransactions(db).count == 1)
     #expect(fake.remainingIds == [])

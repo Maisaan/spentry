@@ -7,17 +7,7 @@ public protocol BankSmsInbox {
 
 extension BankSmsInboxStore: BankSmsInbox {}
 
-public struct InboxDrainResult: Sendable {
-  public var failedCount: Int
-  public var firstError: (any Error)?
-
-  public init(failedCount: Int, firstError: (any Error)?) {
-    self.failedCount = failedCount
-    self.firstError = firstError
-  }
-}
-
-public func drainBankSmsInbox(_ inbox: some BankSmsInbox, _ ingest: (_ message: String, _ receivedAt: EpochMs) throws -> Void) throws -> InboxDrainResult {
+public func drainBankSmsInbox(_ inbox: some BankSmsInbox, _ ingest: (_ message: String, _ receivedAt: EpochMs) throws -> Void) throws -> [any Error] {
   var failures: [any Error] = []
 
   for entry in try inbox.entries() {
@@ -29,5 +19,5 @@ public func drainBankSmsInbox(_ inbox: some BankSmsInbox, _ ingest: (_ message: 
     }
   }
 
-  return InboxDrainResult(failedCount: failures.count, firstError: failures.first)
+  return failures
 }
