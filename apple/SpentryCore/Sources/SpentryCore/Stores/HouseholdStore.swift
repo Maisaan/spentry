@@ -236,7 +236,7 @@ public func collectOutgoing(_ db: SQLiteConnection) throws -> [OutgoingRecord] {
   return outgoing
 }
 
-/// Called once the native outbox holds these records, which it then delivers on its own.
+/// Called once the sync outbox holds these records, which it then delivers on its own.
 public func markHandedOff(_ db: SQLiteConnection, _ records: [OutgoingRecord]) throws {
   if records.isEmpty { return }
   try db.write {

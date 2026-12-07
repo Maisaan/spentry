@@ -1,7 +1,7 @@
 import AppIntents
 
-// The type name, module `spentry` and parameter name are the intent's identity: Shortcuts automations made
-// with the Expo build find it by them, so none of them may change.
+// The type name, module `spentry` and parameter name are the intent's identity: existing Shortcuts automations
+// find it by them, so none of them may change.
 struct LogBankSmsIntent: AppIntent {
   static let title: LocalizedStringResource = "Log Bank SMS"
   static let description = IntentDescription("Saves a bank transaction SMS to Spentry.")
