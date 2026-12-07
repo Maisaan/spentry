@@ -62,80 +62,97 @@ private struct NoHousehold: View {
 
   var body: some View {
     ScrollView {
-      VStack(spacing: 36) {
-        VStack(spacing: 16) {
-          IconsaxIcon(name: .people, size: 44, color: Colors.accent)
-            .frame(width: 88, height: 88)
-            .background(Colors.accent.opacity(0.14), in: .circle)
-          VStack(spacing: 8) {
-            Text("Share spending at home")
-              .appFont(size: 24, weight: .bold)
-              .foregroundStyle(Colors.label)
-            Text("Invite a partner or housemates through iCloud and see where the money goes, together.")
-              .appFont(size: 15, lineHeight: 20)
+      VStack(spacing: 0) {
+        HouseholdAvatars()
+        Text("Share spending at home")
+          .appFont(size: 24, weight: .bold)
+          .foregroundStyle(Colors.label)
+          .padding(.top, 16)
+        Text("With a partner or housemates, through iCloud.")
+          .appFont(size: 15, lineHeight: 20)
+          .foregroundStyle(Colors.secondaryLabel)
+          .padding(.top, 6)
+        VStack(spacing: 0) {
+          HouseholdChoice(icon: .addCircle, title: "Create a household", detail: "Start one and invite people") {
+            router.present(.householdCreate)
+          }
+          Hairline().padding(.leading, 58)
+          HouseholdChoice(icon: .sms, title: "Join with an invite", detail: "Open the iCloud link you were sent") {
+            router.present(.householdHelp(.joining))
+          }
+        }
+        .background(Colors.groupedFill)
+        .clipShape(.rect(cornerRadius: 26, style: .continuous))
+        .padding(.top, 28)
+        Button {
+          router.present(.householdHelp(.howSharingWorks))
+        } label: {
+          HStack(spacing: 5) {
+            IconsaxIcon(name: .infoCircle, size: 16, color: Colors.secondaryLabel)
+            Text("How sharing works")
+              .appFont(size: 14)
               .foregroundStyle(Colors.secondaryLabel)
           }
-          .multilineTextAlignment(.center)
+          .padding(.vertical, 10)
         }
-        VStack(alignment: .leading, spacing: 22) {
-          HouseholdPoint(
-            icon: .eye,
-            title: "New spending is shared",
-            detail: "Transactions you log from now on show up for the household as yours, unless you hide them."
-          )
-          HouseholdPoint(
-            icon: .lock,
-            title: "Your history stays private",
-            detail: "Nothing you logged before joining is shared."
-          )
-          HouseholdPoint(
-            icon: .percentageCircle,
-            title: "You choose what to split",
-            detail: "Mark an expense shared to split it by the household ratio, then track who’s paid back."
-          )
-        }
+        .buttonStyle(PressDimButtonStyle())
+        .padding(.top, 10)
       }
-      .padding(.horizontal, 24)
-      .padding(.top, 12)
-      .padding(.bottom, 24)
+      .multilineTextAlignment(.center)
+      .padding(.horizontal, 20)
+      .padding(.bottom, 48)
       .frame(maxWidth: .infinity)
     }
+    .defaultScrollAnchor(.center, for: .alignment)
     .scrollBounceBehavior(.basedOnSize)
-    .safeAreaInset(edge: .bottom) {
-      VStack(spacing: 12) {
-        GlassButton("Create Household", prominent: true, fullWidth: true) {
-          router.present(.householdCreate)
-        }
-        Text("Got an invite? Open the link you were sent to join.")
-          .appFont(size: 13)
-          .foregroundStyle(Colors.secondaryLabel)
-          .multilineTextAlignment(.center)
-      }
-      .padding(.horizontal, 20)
-      .padding(.bottom, 8)
-    }
   }
 }
 
-private struct HouseholdPoint: View {
+private struct HouseholdChoice: View {
   let icon: IconsaxIconName
   let title: String
   let detail: String
+  let action: () -> Void
 
   var body: some View {
-    HStack(alignment: .top, spacing: 16) {
-      IconsaxIcon(name: icon, size: 28, color: Colors.accent)
-      VStack(alignment: .leading, spacing: 2) {
-        Text(title)
-          .appFont(size: 16, weight: .semibold)
-          .foregroundStyle(Colors.label)
-        Text(detail)
-          .appFont(size: 15, lineHeight: 20)
-          .foregroundStyle(Colors.secondaryLabel)
+    Button(action: action) {
+      HStack(spacing: 14) {
+        IconsaxIcon(name: icon, size: 30, color: Colors.accent)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(title)
+            .appFont(size: 16, weight: .semibold)
+            .foregroundStyle(Colors.label)
+          Text(detail)
+            .appFont(size: 13)
+            .foregroundStyle(Colors.secondaryLabel)
+        }
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        Chevron()
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.horizontal, 14)
+      .padding(.vertical, 14)
     }
-    .accessibilityElement(children: .combine)
+    .buttonStyle(PressHighlightButtonStyle(pressed: Colors.fill))
+  }
+}
+
+private struct HouseholdAvatars: View {
+  private let diameter: CGFloat = 60
+
+  var body: some View {
+    HStack(spacing: -14) {
+      IconsaxIcon(name: .user, size: 30, color: .white)
+        .frame(width: diameter, height: diameter)
+        .background(Colors.accent, in: .circle)
+      Image(systemName: "plus")
+        .font(.system(size: 22, weight: .light))
+        .foregroundStyle(Colors.secondaryLabel)
+        .frame(width: diameter, height: diameter)
+        .background(Colors.groupedFill, in: .circle)
+        .overlay(Circle().stroke(Colors.background, lineWidth: 3))
+    }
+    .accessibilityHidden(true)
   }
 }
 

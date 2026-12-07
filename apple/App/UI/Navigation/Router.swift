@@ -21,6 +21,7 @@ enum Sheet: Identifiable, Sendable {
   case householdCreate
   case householdJoin
   case householdRatio
+  case householdHelp(HouseholdHelpTopic)
 
   var id: String {
     switch self {
@@ -32,6 +33,7 @@ enum Sheet: Identifiable, Sendable {
     case .householdCreate: "household-create"
     case .householdJoin: "household-join"
     case .householdRatio: "household-ratio"
+    case .householdHelp(let topic): "household-help-\(topic.rawValue)"
     }
   }
 

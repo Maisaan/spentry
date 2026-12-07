@@ -33,12 +33,12 @@ private struct SheetContent: View {
   }
 }
 
-/// A transaction's detail floats on the system's Liquid Glass, like the home screen's selection bar; other sheets stay opaque.
+/// A transaction's detail and the household help float on the system's Liquid Glass, like the home screen's selection bar; other sheets stay opaque.
 private struct SheetBackground: ViewModifier {
   let sheet: Sheet
 
   func body(content: Content) -> some View {
-    if case .transaction = sheet {
+    if sheet.floatsOnGlass {
       content.environment(\.cardFill, Colors.fill)
     } else {
       // Set again here, since a sheet opened from the glass one would otherwise inherit its translucent cards.
@@ -60,6 +60,13 @@ private struct FitContentDetent: ViewModifier {
 }
 
 extension Sheet {
+  var floatsOnGlass: Bool {
+    switch self {
+    case .transaction, .householdHelp: true
+    default: false
+    }
+  }
+
   @ViewBuilder
   @MainActor var screen: some View {
     switch self {
@@ -72,6 +79,7 @@ extension Sheet {
     case .householdCreate: HouseholdCreateScreen()
     case .householdJoin: HouseholdJoinScreen()
     case .householdRatio: HouseholdRatioScreen()
+    case .householdHelp(let topic): HouseholdHelpScreen(topic: topic)
     }
   }
 }
