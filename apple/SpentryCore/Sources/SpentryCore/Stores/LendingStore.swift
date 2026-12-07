@@ -59,7 +59,7 @@ public func addRepayment(_ db: SQLiteConnection, _ lendingId: Int, _ entry: Repa
     try db.run(
       "INSERT INTO lending_repayments (lending_id, repaid_at, amount_minor) VALUES (?, ?, ?)",
       lendingId,
-      maldivesIsoTimestamp(try validInstant(entry.repaidAt)),
+      maldivesIsoTimestamp(entry.repaidAt),
       entry.amountMinor
     )
   }

@@ -23,7 +23,7 @@ public func addCashTransaction(_ db: SQLiteConnection, _ entry: CashEntry) throw
       INSERT INTO transactions (kind, occurred_at, currency, amount_minor, merchant, category)
              VALUES ('cash', ?, ?, ?, ?, ?)
       """,
-      maldivesIsoTimestamp(try validInstant(entry.occurredAt)),
+      maldivesIsoTimestamp(entry.occurredAt),
       entry.currency,
       entry.amountMinor,
       entry.merchant,

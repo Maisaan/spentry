@@ -49,10 +49,8 @@ public func logMissedPurchase(_ db: SQLiteConnection, _ smsId: Int) throws {
   }
 }
 
-/// `maldivesIsoTimestamp(passwordValidity(body, new Date(receivedAt)).issuedAt)`, which throws on an invalid date like `toISOString`.
 private func passwordIssuedTimestamp(_ sms: Row) throws -> String {
-  let issuedAt = passwordValidity(sms.string("body"), receivedAtText: sms.string("receivedAt")).issuedAt
-  return maldivesIsoTimestamp(try validInstant(issuedAt))
+  maldivesIsoTimestamp(try passwordValidity(sms.string("body"), receivedAtText: sms.string("receivedAt")).issuedAt)
 }
 
 // Fresh slips state times to the minute, and a transfer logged from its password SMS is timed when the password was issued.
@@ -187,7 +185,7 @@ public func logSlipTransfer(_ db: SQLiteConnection, _ entry: SlipTransferEntry) 
       """,
       try findPasswordSmsForTransfer(db, entry.bank, parseInstant(slipOccurredAt)),
       entry.bank.rawValue,
-      maldivesIsoTimestamp(try validInstant(entry.occurredAt)),
+      maldivesIsoTimestamp(entry.occurredAt),
       entry.currency,
       entry.amountMinor,
       entry.merchant,
@@ -237,11 +235,11 @@ func recordSmsTransfer(_ db: SQLiteConnection, _ smsId: Int, _ transfer: SmsTran
 }
 
 private func findPasswordSmsForTransfer(_ db: SQLiteConnection, _ bank: Bank, _ occurredAt: EpochMs?) throws -> Int? {
+  guard let occurredAt else { return nil }
   let password = try listUnrecognizedSms(db).first { sms in
     if sms.possibleTransferBank != bank { return false }
-    let validity = passwordValidity(sms.body, receivedAtText: sms.receivedAt)
-    guard let time = occurredAt, let issuedAt = validity.issuedAt, let expiresAt = validity.expiresAt else { return false }
-    return time >= issuedAt - slipTimeRoundingMs && time <= expiresAt
+    let validity = try passwordValidity(sms.body, receivedAtText: sms.receivedAt)
+    return occurredAt >= validity.issuedAt - slipTimeRoundingMs && occurredAt <= validity.expiresAt
   }
   return password?.id
 }

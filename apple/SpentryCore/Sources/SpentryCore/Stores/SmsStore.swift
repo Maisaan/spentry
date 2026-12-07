@@ -289,16 +289,16 @@ public func listSmsToReview(_ db: SQLiteConnection) throws -> [SmsToReview] {
     if sms.possibleTransferBank == nil && sms.cardPassword == nil {
       return SmsToReview(sms, passwordIssuedAt: nil, nearbyCardPurchase: nil)
     }
-    let validity = passwordValidity(sms.body, receivedAtText: sms.receivedAt)
+    let validity = try passwordValidity(sms.body, receivedAtText: sms.receivedAt)
     return SmsToReview(
       sms,
-      passwordIssuedAt: try jsToISOString(validity.issuedAt),
+      passwordIssuedAt: isoString(validity.issuedAt),
       nearbyCardPurchase: try sms.possibleTransferBank.flatMap { bank in try findCardPurchaseWhileValid(db, bank, validity) }
     )
   }
 }
 
-private func findCardPurchaseWhileValid(_ db: SQLiteConnection, _ bank: Bank, _ validity: StoredPasswordValidity) throws -> StoredTransaction? {
+private func findCardPurchaseWhileValid(_ db: SQLiteConnection, _ bank: Bank, _ validity: PasswordValidity) throws -> StoredTransaction? {
   let row = try db.first(
     """
     SELECT \(transactionColumns)
@@ -308,28 +308,16 @@ private func findCardPurchaseWhileValid(_ db: SQLiteConnection, _ bank: Bank, _ 
          LIMIT 1
     """,
     bank.rawValue,
-    try jsToISOString(validity.issuedAt),
-    try jsToISOString(validity.expiresAt)
+    isoString(validity.issuedAt),
+    isoString(validity.expiresAt)
   )
   guard let transaction = try row.map(toStoredTransaction), case .card = transaction.kind else { return nil }
   return transaction
 }
 
-/// `passwordValidity(body, new Date(receivedAt))`, with nil standing for the NaN times of an unparsable `receivedAt`.
-struct StoredPasswordValidity {
-  var issuedAt: EpochMs?
-  var expiresAt: EpochMs?
-}
-
-func passwordValidity(_ body: String, receivedAtText: String) -> StoredPasswordValidity {
-  if let receivedAt = parseInstant(receivedAtText) {
-    let validity = passwordValidity(body, receivedAt: receivedAt)
-    return StoredPasswordValidity(issuedAt: validity.issuedAt, expiresAt: validity.expiresAt)
-  }
-  // Only an expiry the SMS states gives real times then, and those don't depend on when it was received.
-  let probe = passwordValidity(body, receivedAt: 0)
-  guard probe == passwordValidity(body, receivedAt: 1) else { return StoredPasswordValidity(issuedAt: nil, expiresAt: nil) }
-  return StoredPasswordValidity(issuedAt: probe.issuedAt, expiresAt: probe.expiresAt)
+func passwordValidity(_ body: String, receivedAtText: String) throws -> PasswordValidity {
+  guard let receivedAt = parseInstant(receivedAtText) else { throw SpentryError("An SMS has an unreadable time, \(receivedAtText).") }
+  return passwordValidity(body, receivedAt: receivedAt)
 }
 
 func toStoredTransaction(_ row: Row) throws -> StoredTransaction {

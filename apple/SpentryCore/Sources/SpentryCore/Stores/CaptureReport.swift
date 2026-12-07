@@ -5,7 +5,6 @@ private let appJustLaunchedSeconds: Double = 10
 // MIB states purchase times to the minute, so a purchase can read up to a minute before its SMS.
 private let capturePurchaseTimeRoundingMs: EpochMs = 60_000
 
-/// Second counts are JS numbers: NaN when a purchase time can't be read, as in the TS report.
 public struct ReportedRun: Equatable, Sendable, Identifiable {
   public struct SavedPurchase: Equatable, Sendable {
     public var merchant: String
@@ -91,17 +90,13 @@ public func buildCaptureReport(_ runs: [CaptureRun], _ purchases: [SmsPurchase])
     .sorted { a, b in a.element.startedAt != b.element.startedAt ? a.element.startedAt > b.element.startedAt : a.offset < b.offset }
     .map(\.element)
   let logStart = captureLogStart(runs)
-  let missed = purchases.flatMap { purchase -> [MissedPurchase] in
-    let purchaseAt = jsDateParse(purchase.occurredAt)
-    guard purchase.loggedBy != .automation, let logStart, !(purchaseAt < Double(logStart)) else { return [] }
-    return [
-      MissedPurchase(
-        merchant: purchase.merchant,
-        occurredAt: purchase.occurredAt,
-        loggedBy: purchase.loggedBy,
-        nearestRunOffsetSeconds: nearestRunOffsetSeconds(runs, purchaseAt)
-      )
-    ]
+  let missed = purchases.compactMap { purchase -> MissedPurchase? in
+    guard purchase.loggedBy != .automation, let logStart, let purchaseAt = parseInstant(purchase.occurredAt), purchaseAt >= logStart,
+      let nearestRunOffset = nearestRunOffsetSeconds(runs, purchaseAt)
+    else { return nil }
+    return MissedPurchase(
+      merchant: purchase.merchant, occurredAt: purchase.occurredAt, loggedBy: purchase.loggedBy, nearestRunOffsetSeconds: nearestRunOffset
+    )
   }
 
   return CaptureReport(
@@ -118,11 +113,6 @@ public func buildCaptureReport(_ runs: [CaptureRun], _ purchases: [SmsPurchase])
   )
 }
 
-/// `Date.parse`, with NaN where JS gives NaN.
-private func jsDateParse(_ text: String) -> Double {
-  parseInstant(text).map(Double.init) ?? .nan
-}
-
 private func reportRun(_ run: CaptureRun, _ purchaseByReceivedAt: [String: SmsPurchase]) -> ReportedRun {
   let purchase = run.inboxReceivedAt.flatMap { purchaseByReceivedAt[isoString($0)] }
   return ReportedRun(
@@ -132,10 +122,9 @@ private func reportRun(_ run: CaptureRun, _ purchaseByReceivedAt: [String: SmsPu
     deviceWasLocked: run.deviceWasLocked,
     wokeApp: run.processAgeSeconds.map { $0 < appJustLaunchedSeconds } ?? false,
     purchase: purchase.flatMap { purchase in
-      guard purchase.loggedBy == .automation else { return nil }
+      guard purchase.loggedBy == .automation, let purchasedAt = parseInstant(purchase.occurredAt) else { return nil }
       return ReportedRun.SavedPurchase(
-        merchant: purchase.merchant,
-        secondsAfterPurchase: jsRound((Double(run.startedAt) - jsDateParse(purchase.occurredAt)) / 1000)
+        merchant: purchase.merchant, secondsAfterPurchase: jsRound(Double(run.startedAt - purchasedAt) / 1000)
       )
     }
   )
@@ -149,8 +138,6 @@ private func problemWith(_ run: CaptureRun) -> String? {
   return nil
 }
 
-private func nearestRunOffsetSeconds(_ runs: [CaptureRun], _ purchaseAt: Double) -> Double {
-  let offsets = runs.map { Double($0.startedAt) - purchaseAt }
-  let nearest = offsets.dropFirst().reduce(offsets[0]) { closest, offset in abs(offset) < abs(closest) ? offset : closest }
-  return jsRound(nearest / 1000)
+private func nearestRunOffsetSeconds(_ runs: [CaptureRun], _ purchaseAt: EpochMs) -> Double? {
+  runs.map { $0.startedAt - purchaseAt }.min { abs($0) < abs($1) }.map { jsRound(Double($0) / 1000) }
 }
