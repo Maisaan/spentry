@@ -1,8 +1,5 @@
 import SwiftUI
 
-// Set to an iCloud link of a shared automation once iOS is confirmed to import automations that way.
-private let automationShareURL: URL? = nil
-
 private let shortcutsURL = URL(string: "shortcuts://")
 
 private struct SetupStep {
@@ -22,13 +19,6 @@ struct SetupScreen: View {
   var body: some View {
     ScrollView {
       VStack(spacing: 0) {
-        if let automationShareURL {
-          GlassButton("Add the automation", prominent: true, fullWidth: true, icon: .addCircle) {
-            openURL(automationShareURL)
-          }
-          .padding(.bottom, 28)
-        }
-
         VStack(alignment: .leading, spacing: 22) {
           ForEach(Array(steps.enumerated()), id: \.element.title) { index, step in
             StepRow(number: index + 1, step: step)
