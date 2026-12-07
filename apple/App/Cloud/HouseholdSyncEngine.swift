@@ -236,6 +236,10 @@ actor HouseholdSyncEngine: CKSyncEngineDelegate {
         emitRoster(from: share)
         continue
       }
+      guard HouseholdRecordType(rawValue: record.recordType) != nil else {
+        log.error("Skipped a fetched record of unknown type \(record.recordType, privacy: .public)")
+        continue
+      }
       try HouseholdSyncStore.saveSystemFields(of: record)
       try HouseholdSyncStore.addToInbox {
         HouseholdInboxEntry(
@@ -246,6 +250,10 @@ actor HouseholdSyncEngine: CKSyncEngineDelegate {
     }
     for deletion in changes.deletions where deletion.recordID.zoneID == config.zoneID {
       guard deletion.recordType != "cloudkit.share" else { continue }
+      guard HouseholdRecordType(rawValue: deletion.recordType) != nil else {
+        log.error("Skipped a deletion of unknown type \(deletion.recordType, privacy: .public)")
+        continue
+      }
       try HouseholdSyncStore.forgetSystemFields(recordName: deletion.recordID.recordName)
       try HouseholdSyncStore.addToInbox {
         HouseholdInboxEntry(

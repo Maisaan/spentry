@@ -1,6 +1,7 @@
 import CloudKit
 import SpentryCore
 import UIKit
+import os
 
 final class CloudKitHousehold: HouseholdCloud {
   static let eventBroadcast = Broadcast<HouseholdCloudEvent>()
@@ -77,7 +78,7 @@ final class CloudKitHousehold: HouseholdCloud {
   }
 
   func inbox() async throws -> [CloudInboxEntry] {
-    try HouseholdSyncStore.inboxEntries().map(cloudInboxEntry)
+    try HouseholdSyncStore.inboxEntries().compactMap(cloudInboxEntry)
   }
 
   func removeInboxEntries(_ ids: [String]) async throws {
@@ -93,7 +94,7 @@ final class CloudKitHousehold: HouseholdCloud {
   }
 }
 
-private func cloudInboxEntry(_ entry: HouseholdInboxEntry) -> CloudInboxEntry {
+private func cloudInboxEntry(_ entry: HouseholdInboxEntry) -> CloudInboxEntry? {
   switch entry.kind {
   case .ended:
     return .ended(id: entry.id)
@@ -101,8 +102,10 @@ private func cloudInboxEntry(_ entry: HouseholdInboxEntry) -> CloudInboxEntry {
     let members = (entry.members ?? []).map { RosterMember(memberId: $0.memberId, isHead: $0.isHead, isActive: $0.isActive) }
     return .roster(id: entry.id, members: members)
   case .record:
-    // The TS household store applied any record type other than Entry and Member as Settings.
-    let recordType = entry.recordType.flatMap(HouseholdRecordType.init(rawValue:)) ?? .Settings
+    guard let recordType = entry.recordType.flatMap(HouseholdRecordType.init(rawValue:)) else {
+      Logger(category: "HouseholdSync").error("Skipped inbox record \(entry.id, privacy: .public) of unknown type")
+      return nil
+    }
     return .record(id: entry.id, recordType: recordType, recordName: entry.recordName ?? "", payload: entry.payload)
   }
 }
