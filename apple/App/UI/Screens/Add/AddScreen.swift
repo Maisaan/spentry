@@ -224,9 +224,12 @@ private struct CurrencyMenu: View {
         Button {
           currency = option
         } label: {
-          Label { Text(option) } icon: { option == currency ? Image(ToolbarIcon.tickCircle) : Image.blankToolbarIcon }
+          if option == currency {
+            Label { Text(option) } icon: { Image(IconsaxSymbol.check) }
+          } else {
+            Text(option)
+          }
         }
-        .accessibilityAddTraits(option == currency ? .isSelected : [])
       }
     } label: {
       HStack(spacing: 4) {
