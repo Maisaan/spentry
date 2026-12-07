@@ -3,9 +3,6 @@ import SpentryCore
 import UserNotifications
 
 enum PossibleTransferNotifications {
-  // The pattern is a constant, so a failure here is a programming error.
-  private static let bmlCardPurchaseSms = try! NSRegularExpression(pattern: #"^Transaction from [0-9]{4} on "#)
-
   static func notifyIfPossibleTransfer(smsMessage: String) async {
     let message = smsMessage.trimmingCharacters(in: .whitespacesAndNewlines)
     guard possibleTransferBank(message) != nil else { return }
@@ -22,7 +19,7 @@ enum PossibleTransferNotifications {
   }
 
   static func cancelIfScanToPay(smsMessage: String) async {
-    guard bmlCardPurchaseSms.matches(smsMessage.trimmingCharacters(in: .whitespacesAndNewlines)) else { return }
+    guard smsMessage.trimmingCharacters(in: .whitespacesAndNewlines).starts(with: #/Transaction from [0-9]{4} on /#) else { return }
     let center = UNUserNotificationCenter.current()
     let waitingTransferIds = await center.pendingNotificationRequests()
       .filter { $0.content.categoryIdentifier == PossibleTransferNotificationIds.category }

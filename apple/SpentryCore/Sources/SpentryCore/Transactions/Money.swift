@@ -109,8 +109,6 @@ public func summarizeInHomeCurrency(_ transactions: [some CurrencyAmount], rates
   )
 }
 
-private let conversionRatePattern = JSRegex.compile(#"^[0-9]+(\.[0-9]+)?\z"#)
-
 /// A saved rate as it was typed: `15.42`, `15`.
 public func formatConversionRate(_ rate: Double) -> String {
   rate.formatted(.number.grouping(.never).precision(.fractionLength(0...20)).locale(Locale(identifier: "en_US_POSIX")))
@@ -129,7 +127,7 @@ func hundredths(_ text: some StringProtocol) -> Int? {
 
 public func parseConversionRate(_ text: String) -> Double? {
   let trimmed = text.jsTrimmed
-  guard conversionRatePattern.matches(trimmed), let rate = Double(trimmed) else { return nil }
+  guard trimmed.wholeMatch(of: /[0-9]+(?:\.[0-9]+)?/) != nil, let rate = Double(trimmed) else { return nil }
   return rate > 0 ? rate : nil
 }
 

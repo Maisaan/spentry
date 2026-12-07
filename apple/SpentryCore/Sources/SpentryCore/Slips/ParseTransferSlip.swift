@@ -112,25 +112,19 @@ public func parseTransferSlip(_ lines: [RecognizedLine]) -> TransferSlip? {
     currency: amount.currency,
     amountMinor: amount.amountMinor,
     recipient: readRecipient(value(.to), value(.description)),
-    references: (value(.reference) + value(.transactionId)).map { whitespaceRun.replacing(in: $0, all: true) }.filter { !$0.isEmpty },
+    references: (value(.reference) + value(.transactionId)).map { $0.replacing(/\s+/, with: "") }.filter { !$0.isEmpty },
     isSelfTransfer: isSamePerson(nameIn(value(.from)), nameIn(value(.to))),
     isIncoming: isHistorySlip && !amount.isNegative,
-    isSuccessful: status.isEmpty || successWord.matches(status),
+    isSuccessful: status.isEmpty || status.contains(/success/.ignoresCase()),
     text: (header + fields.map { field in "\(field.label): \(field.rows.map(\.text).joined(separator: " / "))" })
       .joined(separator: "\n")
   )
 }
 
-private let whitespaceRun = JSRegex.compile(JSRegex.space + "+")
-private let successWord = JSRegex.compile(JSRegex.caseInsensitive("success"))
-private let bankOfMaldives = JSRegex.compile(JSRegex.caseInsensitive("bank of maldives"))
-private let maldivesIslamicBank = JSRegex.compile(JSRegex.caseInsensitive("maldives islamic bank"))
-private let trailingColon = JSRegex.compile(#":\z"#)
-
 private func bankOf(_ lines: [RecognizedLine]) -> Bank? {
   let text = lines.map(\.text).joined(separator: "\n")
-  if bankOfMaldives.matches(text) { return .BML }
-  if maldivesIslamicBank.matches(text) { return .MIB }
+  if text.contains(/bank of maldives/.ignoresCase()) { return .BML }
+  if text.contains(/maldives islamic bank/.ignoresCase()) { return .MIB }
   return nil
 }
 
@@ -138,7 +132,8 @@ private func layOut(_ lines: [RecognizedLine]) -> (header: [String], fields: [Fi
   var labels = Set<Int>()
   var fields: [Field] = []
   for (index, line) in lines.enumerated() {
-    let label = trailingColon.replacing(in: line.text.jsTrimmed, all: false)
+    var label = line.text.jsTrimmed
+    if label.hasSuffix(":") { label.removeLast() }
     guard let name = fieldLabels[label.lowercased()], !(line.left > labelColumnEnd) else { continue }
     labels.insert(index)
     fields.append(Field(name: name, label: label, center: centerOf(line)))
@@ -211,12 +206,6 @@ private func medianGap(_ centers: [Double]) -> Double {
   return gaps.sorted()[gaps.count / 2]
 }
 
-private let minus = "[-−–]"
-private let signedAmount = JSRegex.compile(
-  "(\(minus))?\(JSRegex.space)*\(JSRegex.wordBoundary)([A-Z]{3})?\(JSRegex.space)*(\(minus))?\(JSRegex.space)*"
-    + #"([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\.([0-9]{2})(?:"# + JSRegex.space + "*([A-Z]{3})\(JSRegex.wordBoundary))?"
-)
-
 private struct SignedAmount {
   var currency: String
   var amountMinor: Int
@@ -224,53 +213,66 @@ private struct SignedAmount {
 }
 
 private func readAmount(_ text: String) -> SignedAmount? {
-  guard let match = signedAmount.firstMatch(in: text) else { return nil }
-  let currency = match[2] ?? match[6]
-  guard let currency, let amountMinor = hundredths("\(match[4]!).\(match[5]!)"), amountMinor != 0 else { return nil }
-  return SignedAmount(currency: currency, amountMinor: amountMinor, isNegative: (match[1] ?? match[3]) != nil)
+  let signedAmount =
+    /(?<signBefore>[-−–])?\s*\b(?<currencyBefore>[A-Z]{3})?\s*(?<signAfter>[-−–])?\s*(?<whole>[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\.(?<cents>[0-9]{2})(?:\s*(?<currencyAfter>[A-Z]{3})\b)?/
+  guard let match = text.firstMatch(of: signedAmount.wordBoundaryKind(.simple).asciiOnlyWordCharacters()),
+    let currency = match.currencyBefore ?? match.currencyAfter,
+    let amountMinor = hundredths("\(match.whole).\(match.cents)"), amountMinor != 0
+  else { return nil }
+  return SignedAmount(currency: String(currency), amountMinor: amountMinor, isNegative: (match.signBefore ?? match.signAfter) != nil)
 }
 
-private let months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
-private let numericDate = JSRegex.compile(
-  "([0-9]{2})/([0-9]{2})/([0-9]{4})(?:\(JSRegex.space)+([0-9]{2}):([0-9]{2})(?::([0-9]{2}))?)?"
-)
-private let namedMonthDate = JSRegex.compile(
-  "([0-9]{1,2})\(JSRegex.space)+([A-Za-z]{3})[a-z]*\(JSRegex.space)+([0-9]{4})(?:\(JSRegex.space)+([0-9]{2}):([0-9]{2})(?::([0-9]{2}))?)?"
-)
-// BML history slips print only the date as the transaction date; the description starts with the full time.
-private let descriptionTime = JSRegex.compile(
-  "([0-9]{2})-([0-9]{2})-([0-9]{4})\(JSRegex.space)+([0-9]{2})-([0-9]{2})-([0-9]{2})"
-)
+private let monthAbbreviations = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
 // A slip without a time still lands on the right day; the review sheet lets you set the time.
-private let unknownTime = ["12", "00", "00"]
+private let unknownTime: (hour: Substring, minute: Substring, second: Substring) = ("12", "00", "00")
 
 private func readTime(_ transactionDate: String, _ description: String) -> String? {
-  if let described = descriptionTime.firstMatch(in: description) {
-    let (day, month, year) = (described[1]!, described[2]!, described[3]!)
-    return toMaldivesIsoTime(
-      twoDigitYear: String(year.dropFirst(2)), month: month, day: day, time: "\(described[4]!):\(described[5]!):\(described[6]!)"
+  // BML history slips print only the date as the transaction date; the description starts with the full time.
+  if let described = description.firstMatch(of: descriptionTime) {
+    let instant = bankTime(
+      twoDigitYear: described.year.dropFirst(2), month: described.month, day: described.day, hour: described.hour,
+      minute: described.minute, second: described.second
     )
+    return instant.map(maldivesIsoTimestamp)
   }
 
-  let numeric = numericDate.firstMatch(in: transactionDate)
-  guard let parts = numeric ?? namedMonthDate.firstMatch(in: transactionDate) else { return nil }
-  let (day, monthText, year) = (parts[1]!, parts[2]!, parts[3]!)
-  let month = numeric != nil ? monthText : String((months.firstIndex(of: monthText.lowercased()) ?? -1) + 1).jsPadStart(2, "0")
-  let time = parts[4].map { hours in [hours, parts[5]!, parts[6] ?? "00"] } ?? unknownTime
-  return toMaldivesIsoTime(twoDigitYear: String(year.dropFirst(2)), month: month, day: day.jsPadStart(2, "0"), time: time.joined(separator: ":"))
+  let numericDate =
+    /(?<day>[0-9]{2})\/(?<month>[0-9]{2})\/(?<year>[0-9]{4})(?:\s+(?<hour>[0-9]{2}):(?<minute>[0-9]{2})(?::(?<second>[0-9]{2}))?)?/
+  let namedMonthDate =
+    /(?<day>[0-9]{1,2})\s+(?<month>[A-Za-z]{3})[a-z]*\s+(?<year>[0-9]{4})(?:\s+(?<hour>[0-9]{2}):(?<minute>[0-9]{2})(?::(?<second>[0-9]{2}))?)?/
+  let date: (day: Substring, month: Substring, year: Substring, hour: Substring?, minute: Substring?, second: Substring?)
+  if let numeric = transactionDate.firstMatch(of: numericDate) {
+    date = (numeric.day, numeric.month, numeric.year, numeric.hour, numeric.minute, numeric.second)
+  } else if let named = transactionDate.firstMatch(of: namedMonthDate),
+    let monthIndex = monthAbbreviations.firstIndex(of: named.month.lowercased())
+  {
+    date = (named.day, Substring(String(monthIndex + 1)), named.year, named.hour, named.minute, named.second)
+  } else {
+    return nil
+  }
+  let time = date.hour.flatMap { hour in date.minute.map { (hour, $0, date.second ?? "00") } } ?? unknownTime
+  let instant = bankTime(
+    twoDigitYear: date.year.dropFirst(2), month: date.month, day: date.day, hour: time.0, minute: time.1, second: time.2
+  )
+  return instant.map(maldivesIsoTimestamp)
 }
 
-private let accountNumber = JSRegex.compile("^[0-9\(JSRegex.spaceCharacters)•*.→\\-]+\\z")
-private let bankingChannel = JSRegex.compile(
-  JSRegex.caseInsensitive("internet banking") + "|" + JSRegex.caseInsensitive("mobile banking")
-)
+private var descriptionTime:
+  Regex<(Substring, day: Substring, month: Substring, year: Substring, hour: Substring, minute: Substring, second: Substring)>
+{
+  /(?<day>[0-9]{2})-(?<month>[0-9]{2})-(?<year>[0-9]{4})\s+(?<hour>[0-9]{2})-(?<minute>[0-9]{2})-(?<second>[0-9]{2})/
+}
+
+private func isAccountNumber(_ text: String) -> Bool {
+  text.wholeMatch(of: /[0-9\s•*.→\-]+/) != nil
+}
 
 private func nameIn(_ rows: [String]) -> String? {
-  rows.first { !accountNumber.matches($0) }
+  rows.first { !isAccountNumber($0) }
 }
 
 private func isSamePerson(_ from: String?, _ to: String?) -> Bool {
-  let normalize = { (name: String) in whitespaceRun.replacing(in: name.lowercased(), all: true, with: " ").jsTrimmed }
+  let normalize = { (name: String) in name.lowercased().replacing(/\s+/, with: " ").jsTrimmed }
   guard let from, let to else { return false }
   return normalize(from).utf16.elementsEqual(normalize(to).utf16)
 }
@@ -278,9 +280,11 @@ private func isSamePerson(_ from: String?, _ to: String?) -> Bool {
 private func readRecipient(_ to: [String], _ description: [String]) -> String? {
   if let name = nameIn(to), !name.isEmpty { return name }
 
-  let withoutTime = descriptionTime.replacing(in: description.joined(separator: " "), all: false)
-  let described = whitespaceRun.split(bankingChannel.replacing(in: withoutTime, all: true))
-    .filter { !$0.isEmpty && !accountNumber.matches($0) }
+  let withoutTime = description.joined(separator: " ").replacing(descriptionTime, with: "", maxReplacements: 1)
+  let described = withoutTime.replacing(/internet banking|mobile banking/.ignoresCase(), with: "")
+    .split(separator: /\s+/)
+    .map(String.init)
+    .filter { !$0.isEmpty && !isAccountNumber($0) }
     .joined(separator: " ")
   return described.isEmpty ? nil : described
 }

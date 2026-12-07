@@ -1,13 +1,10 @@
 import Foundation
 
-// BML texts a one-time password for every transfer (and for logins), but never the transfer itself.
-private let possibleTransferSms = JSRegex.compile(
-  #"^BML Internet Banking: Your One Time Password is [0-9]{4,8}"# + JSRegex.wordBoundary
-)
-
 // Scan to pay texts the same password, then the card purchase SMS within seconds.
 public let scanToPayWindowMs: EpochMs = 12_000
 
+// BML texts a one-time password for every transfer (and for logins), but never the transfer itself.
 public func possibleTransferBank(_ body: String) -> Bank? {
-  possibleTransferSms.matches(body.jsTrimmed) ? .BML : nil
+  let possibleTransferSms = /BML Internet Banking: Your One Time Password is [0-9]{4,8}\b/.wordBoundaryKind(.simple).asciiOnlyWordCharacters()
+  return body.jsTrimmed.starts(with: possibleTransferSms) ? .BML : nil
 }

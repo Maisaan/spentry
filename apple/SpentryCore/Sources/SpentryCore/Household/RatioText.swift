@@ -5,13 +5,11 @@ public func formatPercent(_ basisPoints: Int) -> String {
   (Decimal(basisPoints) / 100).formatted(.number.grouping(.never).precision(.fractionLength(0...2)).locale(Locale(identifier: "en_US_POSIX")))
 }
 
-private let percentText = JSRegex.compile(#"^[0-9]{1,3}(\.[0-9]{1,2})?\z"#)
-
 /// A typed percentage as basis points, or nil unless it's 0–100 with at most two decimals.
 public func parsePercent(_ text: String) -> Int? {
   var trimmed = text.jsTrimmed
   if trimmed.hasSuffix("%") { trimmed.removeLast() }
-  guard percentText.matches(trimmed) else { return nil }
+  guard trimmed.wholeMatch(of: /[0-9]{1,3}(?:\.[0-9]{1,2})?/) != nil else { return nil }
   guard let basisPoints = hundredths(trimmed), basisPoints <= fullRatio else { return nil }
   return basisPoints
 }

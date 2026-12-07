@@ -1,29 +1,25 @@
 import Foundation
 
-private let bmlCardPurchasePattern = JSRegex.compile(
-  #"^Transaction from (?<card>[0-9]{4}) on (?<day>[0-9]{2})/(?<month>[0-9]{2})/(?<year>[0-9]{2}) at (?<time>[0-9]{2}:[0-9]{2}:[0-9]{2}) for (?<currency>[A-Z]{3})(?<amount>"#
-    + amountPattern
-    + #") at (?<merchant>"# + JSRegex.anyButLineTerminator + #"+?) was processed\."# + JSRegex.space
-    + #"+Reference No:(?<ref>[^,"# + JSRegex.spaceCharacters + #"]+),"# + JSRegex.space
-    + #"*Approval Code:(?<approval>[^."# + JSRegex.spaceCharacters + #"]+)\.\z"#
-)
-
 func parseBmlCardTransactionSms(_ text: String) -> CardTransaction? {
-  guard let groups = bmlCardPurchasePattern.firstMatch(in: text) else { return nil }
+  let cardPurchase =
+    /^Transaction from (?<card>[0-9]{4}) on (?<day>[0-9]{2})\/(?<month>[0-9]{2})\/(?<year>[0-9]{2}) at (?<hour>[0-9]{2}):(?<minute>[0-9]{2}):(?<second>[0-9]{2}) for (?<currency>[A-Z]{3})(?<amount>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\.[0-9]{2}) at (?<merchant>.+?) was processed\.\s+Reference No:(?<reference>[^,\s]+),\s*Approval Code:(?<approval>[^.\s]+)\.\z/
+  guard let match = text.firstMatch(of: cardPurchase) else { return nil }
 
-  let occurredAt = toMaldivesIsoTime(twoDigitYear: groups["year"]!, month: groups["month"]!, day: groups["day"]!, time: groups["time"]!)
-  let amountMinor = hundredths(groups["amount"]!)
-  let merchant = groups["merchant"]!.jsTrimmed
+  let occurredAt = bankTime(
+    twoDigitYear: match.year, month: match.month, day: match.day, hour: match.hour, minute: match.minute, second: match.second
+  )
+  let amountMinor = hundredths(match.amount)
+  let merchant = String(match.merchant).jsTrimmed
   guard let occurredAt, let amountMinor, !merchant.isEmpty else { return nil }
 
   return CardTransaction(
     bank: .BML,
-    cardLast4: groups["card"]!,
-    occurredAt: occurredAt,
-    currency: groups["currency"]!,
+    cardLast4: String(match.card),
+    occurredAt: maldivesIsoTimestamp(occurredAt),
+    currency: String(match.currency),
     amountMinor: amountMinor,
     merchant: merchant,
-    referenceNo: groups["ref"],
-    approvalCode: groups["approval"]!
+    referenceNo: String(match.reference),
+    approvalCode: String(match.approval)
   )
 }

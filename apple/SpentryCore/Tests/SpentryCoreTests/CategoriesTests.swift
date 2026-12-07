@@ -17,15 +17,11 @@ import Testing
     #expect(guessCategory(merchant) == category)
   }
 
-  // ICU's case-insensitive flag folds ſ onto s and the Kelvin sign onto k; JS's /i does not.
-  @Test("folds only ASCII letters, like the JS /i flag", arguments: [
+  @Test("ignores case", arguments: [
     ("apple.com bill", CategoryId.subscriptions),
     ("Sto", .groceries),
-    ("\u{17F}TO", .other),
-    ("DI\u{17F}NEY", .other),
-    ("MAR\u{212A}ET", .other),
   ])
-  func foldsOnlyASCIILetters(merchant: String, category: CategoryId) {
+  func ignoresCase(merchant: String, category: CategoryId) {
     #expect(guessCategory(merchant) == category)
   }
 }

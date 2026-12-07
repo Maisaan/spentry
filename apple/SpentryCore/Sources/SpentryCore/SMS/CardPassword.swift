@@ -1,11 +1,5 @@
 import Foundation
 
-// Sent when you pay online with a card; the purchase SMS normally follows within seconds.
-private let cardPasswordSms = JSRegex.compile(
-  #"^Your One Time Password is [0-9]{4,8} for transaction (?<currency>[A-Z]{3}) ?(?<amount>"# + amountPattern
-    + #") at (?<merchant>"# + JSRegex.anyButLineTerminator + #"+?)\. It will expire after "#
-)
-
 public struct CardPassword: Equatable, Sendable {
   public var currency: String
   public var amountMinor: Int
@@ -18,7 +12,10 @@ public struct CardPassword: Equatable, Sendable {
   }
 }
 
+/// Sent when you pay online with a card; the purchase SMS normally follows within seconds.
 public func parseCardPasswordSms(_ body: String) -> CardPassword? {
-  guard let groups = cardPasswordSms.firstMatch(in: body.jsTrimmed), let amountMinor = hundredths(groups["amount"]!) else { return nil }
-  return CardPassword(currency: groups["currency"]!, amountMinor: amountMinor, merchant: groups["merchant"]!.jsTrimmed)
+  let cardPasswordSms =
+    #/^Your One Time Password is [0-9]{4,8} for transaction (?<currency>[A-Z]{3}) ?(?<amount>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\.[0-9]{2}) at (?<merchant>.+?)\. It will expire after /#
+  guard let match = body.jsTrimmed.firstMatch(of: cardPasswordSms), let amountMinor = hundredths(match.amount) else { return nil }
+  return CardPassword(currency: String(match.currency), amountMinor: amountMinor, merchant: String(match.merchant).jsTrimmed)
 }

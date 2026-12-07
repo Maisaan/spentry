@@ -31,17 +31,19 @@ public func categoryById(_ id: CategoryId) -> Category {
   categories.first { $0.id == id } ?? categories[categories.count - 1]
 }
 
-// First match wins, so the more specific patterns come first. Names are as the bank writes them.
-private let merchantRules: [(NSRegularExpression, CategoryId)] = ([
-  (#"NETFLIX|SPOTIFY|APPLE\.COM|ICLOUD|YOUTUBE|DISNEY|OPENAI|CHATGPT|ANTHROPIC|CLAUDE\.AI"#, .subscriptions),
-  (#"BABY"#, .baby),
-  (#"PHARM|CLINIC|HOSPITAL|MEDIC|DENTAL|HEALTH|ADK|IGMH|TREE TOP"#, .health),
-  (#"DHIRAAGU|OOREDOO|STELCO|FENAKA|MWSC|ELECTRIC|WATER|INTERNET"#, .bills),
-  (#"FUEL|PETROL|TAXI|FERRY|PARKING|UBER|AIRPORT|MACL"#, .transport),
-  (#"CAFE|COFFEE|RESTAURANT|BAKERY|PIZZA|BURGER|GRILL|KITCHEN|FOOD|EATERY|DINER"#, .food),
-  (#"MART|SUPERMARKET|GROCER|FRESH|MARKET|AGORA|REDWAVE|"# + JSRegex.wordBoundary + "STO" + JSRegex.wordBoundary, .groceries),
-] as [(String, CategoryId)]).map { (JSRegex.compile($0.0, caseInsensitive: true), $0.1) }
-
 public func guessCategory(_ merchantInSms: String) -> CategoryId {
-  merchantRules.first { $0.0.matches(merchantInSms) }?.1 ?? .other
+  // First match wins, so the more specific patterns come first. Names are as the bank writes them.
+  let merchantRules: [(Regex<Substring>, CategoryId)] = [
+    (/NETFLIX|SPOTIFY|APPLE\.COM|ICLOUD|YOUTUBE|DISNEY|OPENAI|CHATGPT|ANTHROPIC|CLAUDE\.AI/, .subscriptions),
+    (/BABY/, .baby),
+    (/PHARM|CLINIC|HOSPITAL|MEDIC|DENTAL|HEALTH|ADK|IGMH|TREE TOP/, .health),
+    (/DHIRAAGU|OOREDOO|STELCO|FENAKA|MWSC|ELECTRIC|WATER|INTERNET/, .bills),
+    (/FUEL|PETROL|TAXI|FERRY|PARKING|UBER|AIRPORT|MACL/, .transport),
+    (/CAFE|COFFEE|RESTAURANT|BAKERY|PIZZA|BURGER|GRILL|KITCHEN|FOOD|EATERY|DINER/, .food),
+    (/MART|SUPERMARKET|GROCER|FRESH|MARKET|AGORA|REDWAVE|\bSTO\b/, .groceries),
+  ]
+  let match = merchantRules.first { rule, _ in
+    merchantInSms.contains(rule.ignoresCase().wordBoundaryKind(.simple).asciiOnlyWordCharacters())
+  }
+  return match?.1 ?? .other
 }

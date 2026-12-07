@@ -22,10 +22,6 @@ public struct ParsedAmount: Equatable, Sendable {
   }
 }
 
-private let amount = #"(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,2})?"#
-private let amountWithCurrency = "(?:([A-Za-z]{3})\(JSRegex.space)*)?(\(amount))(?:\(JSRegex.space)*([A-Za-z]{3}))?"
-private let amountOnly = JSRegex.compile(#"^"# + amountWithCurrency + #"\z"#)
-
 /// Reads replies like `Ali, 500`, `Ali Mohamed, 1,250.50` or `Netflix, USD 17.99`.
 func parseTransferReply(_ reply: String) -> TransferDetails? {
   // Amounts can contain commas too, so try each comma as the name/amount split, leftmost first.
@@ -41,10 +37,12 @@ func parseTransferReply(_ reply: String) -> TransferDetails? {
 
 /// Reads `500`, `1,250.50`, `USD 20` or `20 USD`; a bare amount is in `defaultCurrency`.
 public func parseAmount(_ text: String, defaultCurrency: String = homeCurrency) -> ParsedAmount? {
-  guard let match = amountOnly.firstMatch(in: text.jsTrimmed) else { return nil }
-  let (currencyBefore, amount, currencyAfter) = (match[1], match[2]!, match[3])
-  if currencyBefore != nil && currencyAfter != nil { return nil }
+  let amountWithCurrency =
+    /(?:(?<currencyBefore>[A-Za-z]{3})\s*)?(?<amount>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,2})?)(?:\s*(?<currencyAfter>[A-Za-z]{3}))?/
+  guard let match = text.jsTrimmed.wholeMatch(of: amountWithCurrency) else { return nil }
+  if match.currencyBefore != nil && match.currencyAfter != nil { return nil }
 
-  guard let amountMinor = hundredths(amount), amountMinor != 0 else { return nil }
-  return ParsedAmount(currency: (currencyBefore ?? currencyAfter ?? defaultCurrency).uppercased(), amountMinor: amountMinor)
+  guard let amountMinor = hundredths(match.amount), amountMinor != 0 else { return nil }
+  let currency = match.currencyBefore ?? match.currencyAfter
+  return ParsedAmount(currency: (currency.map(String.init) ?? defaultCurrency).uppercased(), amountMinor: amountMinor)
 }

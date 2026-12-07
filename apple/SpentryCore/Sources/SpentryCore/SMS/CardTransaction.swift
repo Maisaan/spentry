@@ -49,12 +49,12 @@ public struct SmsTransfer: Equatable, Sendable {
   }
 }
 
-let amountPattern = #"(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\.[0-9]{2}"#
-
-func toMaldivesIsoTime(twoDigitYear: String, month: String, day: String, time: String) -> String? {
-  let clock = time.split(separator: ":").compactMap { Int($0) }
-  guard let year = Int(twoDigitYear), let month = Int(month), let day = Int(day), clock.count == 3,
-    let instant = maldivesInstant(year: 2000 + year, month: month, day: day, hour: clock[0], minute: clock[1], second: clock[2])
+/// The instant a bank text states as digits in Maldives time, or nil when that time doesn't exist.
+func bankTime(
+  twoDigitYear: Substring, month: Substring, day: Substring, hour: Substring, minute: Substring, second: Substring
+) -> EpochMs? {
+  guard let year = Int(twoDigitYear), let month = Int(month), let day = Int(day), let hour = Int(hour), let minute = Int(minute),
+    let second = Int(second)
   else { return nil }
-  return maldivesIsoTimestamp(instant)
+  return maldivesInstant(year: 2000 + year, month: month, day: day, hour: hour, minute: minute, second: second)
 }
