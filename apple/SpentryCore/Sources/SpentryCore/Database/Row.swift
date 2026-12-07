@@ -103,10 +103,8 @@ private struct RowContainer<Key: CodingKey>: KeyedDecodingContainerProtocol {
   func decode(_ type: UInt64.Type, forKey key: Key) throws -> UInt64 { throw mismatch(type, key) }
 
   func decode<T: Decodable>(_ type: T.Type, forKey key: Key) throws -> T {
-    if let raw = T.self as? any RawRepresentable.Type {
-      return try decodeRaw(raw, key) as! T
-    }
-    throw mismatch(type, key)
+    guard let raw = T.self as? any RawRepresentable.Type, let value = try decodeRaw(raw, key) as? T else { throw mismatch(type, key) }
+    return value
   }
 
   func nestedContainer<NestedKey: CodingKey>(keyedBy type: NestedKey.Type, forKey key: Key) throws -> KeyedDecodingContainer<NestedKey> {

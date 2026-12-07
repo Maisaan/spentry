@@ -8,7 +8,7 @@ private let newerVersionMessage = "Someone in your household has a newer version
 
 struct EntryProjection: Equatable {
   var occurredAt: String
-  var kind: HouseholdEntry.Kind
+  var kind: TransactionKind
   var currency: String
   var amountMinor: Int
   var title: String
@@ -27,7 +27,7 @@ struct EntryRow {
   var memberId: String
   var isLocal: Bool
   var occurredAt: String
-  var kind: HouseholdEntry.Kind
+  var kind: TransactionKind
   var currency: String
   var amountMinor: Int
   var title: String
@@ -39,7 +39,7 @@ struct EntryRow {
   var pushedRevision: Int
 
   init(_ row: Row) throws {
-    guard let kind = HouseholdEntry.Kind(rawValue: row.string("kind")) else { throw SpentryError(unreadableRecordMessage) }
+    guard let kind = TransactionKind(rawValue: row.string("kind")) else { throw SpentryError(unreadableRecordMessage) }
     recordName = row.string("record_name")
     memberId = row.string("member_id")
     isLocal = row.bool("is_local")
@@ -161,7 +161,7 @@ private struct EntryPayloadFields: Codable {
   var v: Int
   var memberId: String
   var occurredAt: String
-  var kind: HouseholdEntry.Kind
+  var kind: TransactionKind
   var currency: String
   var amountMinor: Int
   var title: String

@@ -89,13 +89,6 @@ public struct Household: Equatable, Sendable {
 }
 
 public struct HouseholdEntry: Equatable, Sendable {
-  /// The TS `StoredTransaction['kind']`, as entries store and send it.
-  public enum Kind: String, Codable, Sendable, CaseIterable {
-    case card
-    case transfer
-    case cash
-  }
-
   public var recordName: String
   /// Your own transaction behind this entry, when it's yours.
   public var transactionId: Int?
@@ -103,7 +96,7 @@ public struct HouseholdEntry: Equatable, Sendable {
   public var memberName: String
   public var isMine: Bool
   public var occurredAt: String
-  public var kind: Kind
+  public var kind: TransactionKind
   public var currency: String
   public var amountMinor: Int
   public var title: String
@@ -114,7 +107,7 @@ public struct HouseholdEntry: Equatable, Sendable {
 
   public init(
     recordName: String, transactionId: Int?, memberId: String, memberName: String, isMine: Bool, occurredAt: String,
-    kind: Kind, currency: String, amountMinor: Int, title: String, category: String, split: Split?, lentRepaidMinor: Int?
+    kind: TransactionKind, currency: String, amountMinor: Int, title: String, category: String, split: Split?, lentRepaidMinor: Int?
   ) {
     self.recordName = recordName
     self.transactionId = transactionId
@@ -139,15 +132,5 @@ public struct TransactionHouseholdState: Equatable, Sendable {
   public init(isVisible: Bool, entry: HouseholdEntry?) {
     self.isVisible = isVisible
     self.entry = entry
-  }
-}
-
-extension HouseholdEntry.Kind {
-  init(_ kind: StoredTransaction.Kind) {
-    switch kind {
-    case .card: self = .card
-    case .transfer: self = .transfer
-    case .cash: self = .cash
-    }
   }
 }

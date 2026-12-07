@@ -66,7 +66,7 @@ public func editTransaction(_ db: SQLiteConnection, _ transactionId: Int, _ edit
   try db.write {
     let row = try findTransactionKind(db, transactionId)
     try db.run("UPDATE transactions SET currency = ?, amount_minor = ? WHERE id = ?", edit.currency, edit.amountMinor, transactionId)
-    if row.kind != "card" {
+    if row.kind != .card {
       try db.run("UPDATE transactions SET merchant = ? WHERE id = ?", edit.merchant, transactionId)
       return
     }
@@ -78,7 +78,7 @@ public func editTransaction(_ db: SQLiteConnection, _ transactionId: Int, _ edit
 public func setTransactionCategory(_ db: SQLiteConnection, _ transactionId: Int, _ category: CategoryId) throws {
   try db.write {
     let row = try findTransactionKind(db, transactionId)
-    if row.kind == "card" {
+    if row.kind == .card {
       try updateMerchantProfile(db, row.merchant, .category(category))
     } else {
       try db.run("UPDATE transactions SET category = ? WHERE id = ?", category.rawValue, transactionId)
@@ -86,11 +86,11 @@ public func setTransactionCategory(_ db: SQLiteConnection, _ transactionId: Int,
   }
 }
 
-func findTransactionKind(_ db: SQLiteConnection, _ transactionId: Int) throws -> (kind: String, merchant: String) {
+func findTransactionKind(_ db: SQLiteConnection, _ transactionId: Int) throws -> (kind: TransactionKind, merchant: String) {
   guard let row = try db.first("SELECT kind, merchant FROM transactions WHERE id = ?", transactionId) else {
     throw SpentryError("That transaction no longer exists.")
   }
-  return (kind: row.string("kind"), merchant: row.string("merchant"))
+  return (kind: try transactionKind(row, transactionId), merchant: row.string("merchant"))
 }
 
 private enum MerchantProfileChange {

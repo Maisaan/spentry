@@ -201,7 +201,7 @@ public func logSlipTransfer(_ db: SQLiteConnection, _ entry: SlipTransferEntry) 
 public func setSelfTransfer(_ db: SQLiteConnection, _ transactionId: Int, _ isSelfTransfer: Bool) throws {
   try db.write {
     let row = try findTransactionKind(db, transactionId)
-    if row.kind != "transfer" { throw SpentryError("Only transfers can be self transfers.") }
+    if row.kind != .transfer { throw SpentryError("Only transfers can be self transfers.") }
     if isSelfTransfer { try db.run("DELETE FROM lendings WHERE transaction_id = ?", transactionId) }
     try db.run("UPDATE transactions SET is_self_transfer = ? WHERE id = ?", isSelfTransfer ? 1 : 0, transactionId)
   }

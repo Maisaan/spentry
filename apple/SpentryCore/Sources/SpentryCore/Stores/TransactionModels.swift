@@ -13,6 +13,21 @@ public struct Lending: Equatable, Sendable, Codable {
   }
 }
 
+/// The `kind` a transaction row and a household entry store.
+public enum TransactionKind: String, Codable, Sendable, CaseIterable {
+  case card
+  case transfer
+  case cash
+
+  init(_ kind: StoredTransaction.Kind) {
+    switch kind {
+    case .card: self = .card
+    case .transfer: self = .transfer
+    case .cash: self = .cash
+    }
+  }
+}
+
 public enum HouseholdVisibility: String, Codable, Sendable {
   case visible
   case hidden
@@ -29,7 +44,6 @@ public enum Source: String, Codable, Sendable, CaseIterable {
   }
 }
 
-/// The TS `StoredTransaction` union: shared fields plus the kind-specific ones in `kind`.
 public struct StoredTransaction: Equatable, Sendable, Identifiable {
   public var id: Int
   public var occurredAt: String

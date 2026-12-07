@@ -321,6 +321,12 @@ func passwordValidity(_ body: String, receivedAtText: String) throws -> Password
   return passwordValidity(body, receivedAt: receivedAt)
 }
 
+func transactionKind(_ row: Row, _ transactionId: Int) throws -> TransactionKind {
+  let text = row.string("kind")
+  guard let kind = TransactionKind(rawValue: text) else { throw SpentryError("Transaction \(transactionId) has an unknown kind \(text).") }
+  return kind
+}
+
 func toStoredTransaction(_ row: Row) throws -> StoredTransaction {
   let id = row.int("id")
   let amountMinor = row.int("amount_minor")
@@ -330,13 +336,40 @@ func toStoredTransaction(_ row: Row) throws -> StoredTransaction {
     guard let visibility = HouseholdVisibility(rawValue: raw) else { throw SpentryError("Transaction \(id) has an unknown household visibility.") }
     return visibility
   }
-  var transaction = StoredTransaction(
+  let chosenCategory = row.optionalString("category").flatMap(CategoryId.init(rawValue:))
+  let kind: StoredTransaction.Kind
+  let shownMerchant: String
+  let category: CategoryId
+  switch try transactionKind(row, id) {
+  case .cash:
+    (kind, shownMerchant, category) = (.cash, merchant, chosenCategory ?? .other)
+  case .transfer:
+    let bank = try transactionBank(row, id)
+    kind = .transfer(bank: bank, isNamed: !merchant.isEmpty)
+    shownMerchant = merchant.isEmpty ? "\(bank.rawValue) transfer" : merchant
+    category = chosenCategory ?? .transfers
+  case .card:
+    let merchantInSms = row.string("merchant_in_sms")
+    kind = .card(
+      StoredTransaction.Card(
+        bank: try transactionBank(row, id),
+        merchantInSms: merchantInSms,
+        merchantCountry: row.optionalString("merchant_country"),
+        referenceNo: row.optionalString("reference_no"),
+        cardLast4: row.optionalString("card_last4"),
+        approvalCode: row.optionalString("approval_code")
+      )
+    )
+    shownMerchant = merchant
+    category = chosenCategory ?? guessCategory(merchantInSms)
+  }
+  return StoredTransaction(
     id: id,
     occurredAt: row.string("occurred_at"),
     currency: row.string("currency"),
     amountMinor: amountMinor,
-    merchant: merchant,
-    category: .other,
+    merchant: shownMerchant,
+    category: category,
     lending: row.bool("is_lent")
       ? Lending(
         repaidMinor: lendingRepaidMinor,
@@ -348,33 +381,12 @@ func toStoredTransaction(_ row: Row) throws -> StoredTransaction {
     hasSms: row.bool("has_sms"),
     householdVisibility: householdVisibility,
     householdRecordName: row.optionalString("household_record_name"),
-    kind: .cash
+    kind: kind
   )
-  let chosenCategory = row.optionalString("category").flatMap(CategoryId.init(rawValue:))
-  let kind = row.string("kind")
-  if kind == "cash" {
-    transaction.category = chosenCategory ?? .other
-    return transaction
-  }
-  guard let bankText = row.optionalString("bank") else { throw SpentryError("Transaction \(id) is missing its bank.") }
-  guard let bank = Bank(rawValue: bankText) else { throw SpentryError("Transaction \(id) has an unknown bank \(bankText).") }
-  if kind == "transfer" {
-    transaction.kind = .transfer(bank: bank, isNamed: merchant != "")
-    transaction.merchant = merchant.isEmpty ? "\(bank.rawValue) transfer" : merchant
-    transaction.category = chosenCategory ?? .transfers
-    return transaction
-  }
-  let merchantInSms = row.string("merchant_in_sms")
-  transaction.kind = .card(
-    StoredTransaction.Card(
-      bank: bank,
-      merchantInSms: merchantInSms,
-      merchantCountry: row.optionalString("merchant_country"),
-      referenceNo: row.optionalString("reference_no"),
-      cardLast4: row.optionalString("card_last4"),
-      approvalCode: row.optionalString("approval_code")
-    )
-  )
-  transaction.category = chosenCategory ?? guessCategory(merchantInSms)
-  return transaction
+}
+
+private func transactionBank(_ row: Row, _ transactionId: Int) throws -> Bank {
+  guard let bankText = row.optionalString("bank") else { throw SpentryError("Transaction \(transactionId) is missing its bank.") }
+  guard let bank = Bank(rawValue: bankText) else { throw SpentryError("Transaction \(transactionId) has an unknown bank \(bankText).") }
+  return bank
 }

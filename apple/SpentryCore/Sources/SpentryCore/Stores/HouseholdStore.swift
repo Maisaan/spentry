@@ -393,9 +393,11 @@ private func planReconcile(_ activatedAt: String?, _ candidates: [HouseholdCandi
     let transaction = candidate.transaction
     let entry = transaction.householdRecordName.flatMap { liveEntryByName[$0] }
     let isEligible =
-      activatedAt != nil
-      && !transaction.isSelfTransfer
-      && isVisibleToHousehold(transaction.householdVisibility, candidate.smsReceivedAt, activatedAt!)
+      if let activatedAt {
+        !transaction.isSelfTransfer && isVisibleToHousehold(transaction.householdVisibility, candidate.smsReceivedAt, activatedAt)
+      } else {
+        false
+      }
 
     if !isEligible {
       if let recordName = transaction.householdRecordName {
@@ -493,14 +495,14 @@ private func applyReconcilePlan(
 
 private func isVisibleToHousehold(_ visibility: HouseholdVisibility?, _ smsReceivedAt: String?, _ activatedAt: String) -> Bool {
   if let visibility { return visibility == .visible }
-  // received_at and activated_at are both toISOString() text, so comparing the text compares the instants.
+  // received_at and activated_at are both fixed-width UTC ISO text, so comparing the text compares the instants.
   return smsReceivedAt.map { $0 >= activatedAt } ?? true
 }
 
 private func projectEntry(_ transaction: StoredTransaction) -> EntryProjection {
   EntryProjection(
     occurredAt: transaction.occurredAt,
-    kind: HouseholdEntry.Kind(transaction.kind),
+    kind: TransactionKind(transaction.kind),
     currency: transaction.currency,
     amountMinor: transaction.amountMinor,
     title: transaction.merchant,
