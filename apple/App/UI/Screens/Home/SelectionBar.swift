@@ -19,14 +19,18 @@ struct SelectionBar: View {
         SelectionSummaryPanel(summary: summary, isOpen: $isOpen)
         SelectionActionsMenu(picked: picked, summary: summary, selection: selection)
           .padding(.bottom, (barHeight - SelectionActionsMenu.size) / 2)
+          // Menu has no opened callback and claims the tap, so the breakdown closes on touch-down instead.
+          .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in closeBreakdown() })
       }
     }
     .padding(.horizontal, 16)
     .padding(.bottom, 4)
     // Picking another row means the reader is back in the list, so the breakdown gets out of the way.
-    .onChange(of: selection.ids) {
-      if isOpen { withAnimation(openAnimation) { isOpen = false } }
-    }
+    .onChange(of: selection.ids, closeBreakdown)
+  }
+
+  private func closeBreakdown() {
+    if isOpen { withAnimation(openAnimation) { isOpen = false } }
   }
 }
 
