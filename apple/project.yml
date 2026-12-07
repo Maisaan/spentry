@@ -82,6 +82,9 @@ targets:
       - path: TransferReply
     dependencies:
       - package: SpentryCore
+      # Linked explicitly: the code uses no UserNotificationsUI symbol, so auto-linking drops it,
+      # and the extension host then crashes looking up the content-extension context class.
+      - sdk: UserNotificationsUI.framework
     settings:
       base:
         PRODUCT_NAME: TransferReply
