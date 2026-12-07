@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// One run of the Log Bank SMS intent, started by the Shortcuts automation. Holds no SMS text.
 public struct CaptureRun: Codable, Equatable, Sendable {
@@ -45,6 +46,7 @@ public struct CaptureRunLog: Sendable {
   public static let writingProtection: Data.WritingOptions = .noFileProtection
 
   private let folder: JsonFileFolder<CaptureRun>
+  private var log: Logger { Logger(subsystem: "com.maisaan.spentry", category: folder.name) }
 
   public init(applicationSupportDirectory: URL = .applicationSupportDirectory) {
     folder = JsonFileFolder(name: "BankSmsCaptureRuns", in: applicationSupportDirectory)
@@ -61,13 +63,21 @@ public struct CaptureRunLog: Sendable {
       processAgeSeconds: processAgeSeconds
     )
     save(run)
-    try? dropOldestRuns()
+    do {
+      try dropOldestRuns()
+    } catch {
+      log.error("Couldn't drop old capture runs: \(error, privacy: .public)")
+    }
     return run
   }
 
+  // A log that can't be written must not stop the SMS from being saved.
   public func save(_ run: CaptureRun) {
-    // A log that can't be written must not stop the SMS from being saved.
-    try? folder.write(run, id: run.id, protection: Self.writingProtection)
+    do {
+      try folder.write(run, id: run.id, protection: Self.writingProtection)
+    } catch {
+      log.error("Couldn't save capture run \(run.id, privacy: .public): \(error, privacy: .public)")
+    }
   }
 
   public func runs() throws -> [CaptureRun] {

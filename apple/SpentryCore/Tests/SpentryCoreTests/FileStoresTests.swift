@@ -307,8 +307,8 @@ private func jsonObject(_ file: URL) throws -> NSDictionary {
 
   @Test func failsWithoutTheAppGroupContainer() {
     let store = TransferReplyStore(appGroupContainer: nil)
-    #expect(throws: CocoaError(.fileNoSuchFile)) { try store.entries() }
-    #expect(throws: CocoaError(.fileNoSuchFile)) { try store.append(TransferReplyEntry(smsMessage: "otp", action: .dismiss)) }
+    #expect(throws: SpentryError.missingAppGroupContainer) { try store.entries() }
+    #expect(throws: SpentryError.missingAppGroupContainer) { try store.append(TransferReplyEntry(smsMessage: "otp", action: .dismiss)) }
   }
 
   @Test func protectsRepliesUntilFirstUnlock() {

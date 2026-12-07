@@ -75,7 +75,11 @@ public struct TransferReplyStore: Sendable {
   }
 
   private func replies() throws -> JsonFileFolder<TransferReplyEntry> {
-    guard let folder else { throw CocoaError(.fileNoSuchFile) }
+    guard let folder else { throw SpentryError.missingAppGroupContainer }
     return folder
   }
+}
+
+extension SpentryError {
+  static let missingAppGroupContainer = SpentryError("Spentry's shared app group folder is missing.")
 }
