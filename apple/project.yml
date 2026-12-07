@@ -16,6 +16,10 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     SWIFT_APPROACHABLE_CONCURRENCY: YES
     STRING_CATALOG_GENERATE_SYMBOLS: YES
+settingGroups:
+  # XcodeGen's iOS target preset sets "1,2", which would override a project-level value.
+  iPhoneOnly:
+    TARGETED_DEVICE_FAMILY: "1"
 packages:
   SpentryCore:
     path: SpentryCore
@@ -29,14 +33,13 @@ targets:
       - package: SpentryCore
       - target: TransferReply
     settings:
+      groups: [iPhoneOnly]
       base:
         PRODUCT_NAME: spentry
         PRODUCT_MODULE_NAME: spentry
         PRODUCT_BUNDLE_IDENTIFIER: com.maisaan.spentry
-        # XcodeGen's iOS target preset sets "1,2", which would override a project-level value.
-        TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        # Trains Siri on the App Shortcut phrase (Metadata.appintents/nlu), as the Expo build did.
+        # Trains Siri on the App Shortcut phrase (Metadata.appintents/nlu).
         APP_SHORTCUTS_ENABLE_FLEXIBLE_MATCHING: YES
         INFOPLIST_FILE: App/Info.plist
         CODE_SIGN_ENTITLEMENTS: App/spentry.entitlements
@@ -84,11 +87,10 @@ targets:
       # and the extension host then crashes looking up the content-extension context class.
       - sdk: UserNotificationsUI.framework
     settings:
+      groups: [iPhoneOnly]
       base:
         PRODUCT_NAME: TransferReply
         PRODUCT_BUNDLE_IDENTIFIER: com.maisaan.spentry.transfer-reply
-        # XcodeGen's iOS target preset sets "1,2", which would override a project-level value.
-        TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_FILE: TransferReply/Info.plist
         CODE_SIGN_ENTITLEMENTS: TransferReply/TransferReply.entitlements
         SKIP_INSTALL: YES
@@ -118,10 +120,9 @@ targets:
     dependencies:
       - target: spentry
     settings:
+      groups: [iPhoneOnly]
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.maisaan.spentry.AppTests
-        # XcodeGen's iOS target preset sets "1,2", which would override a project-level value.
-        TARGETED_DEVICE_FAMILY: "1"
         TEST_HOST: $(BUILT_PRODUCTS_DIR)/spentry.app/spentry
         BUNDLE_LOADER: $(TEST_HOST)
         GENERATE_INFOPLIST_FILE: YES
