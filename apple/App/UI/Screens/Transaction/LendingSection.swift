@@ -101,7 +101,7 @@ struct LendingRepayments: View {
   }
 }
 
-/// `styles.track` with its `styles.fill`; VoiceOver skips it, since the row above says what's owed.
+/// A track with its fill; VoiceOver skips it, since the row above says what's owed.
 private struct RepaymentProgress: View {
   let progress: Double
 

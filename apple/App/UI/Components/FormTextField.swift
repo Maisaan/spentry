@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A borderless text field for a form row, with React Native's `autoFocus` and `selectTextOnFocus`. Style it, and set
-/// its keyboard and submit behaviour, with modifiers outside it.
+/// A borderless text field for a form row that can focus on appear and select all on focus. Style it, and set its
+/// keyboard and submit behaviour, with modifiers outside it.
 struct FormTextField: View {
   @Binding var text: String
   var placeholder: String?

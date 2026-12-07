@@ -22,7 +22,7 @@ enum IconsaxIconName: String, Sendable {
   }
 }
 
-/// `ICONSAX_TOOLBAR_ICONS`: template PNGs for toolbars and menus.
+/// Template PNGs for toolbars and menus.
 enum ToolbarIcon: String, Sendable {
   case add, arrowLeft, arrowRight, clipboardImport, edit, home, logout, moneySend, more, percentageCircle, profileCircle
   case setting, trash, userAdd
@@ -38,12 +38,11 @@ enum IconsaxSymbol: String, Sendable {
   case exportSquare = "export-square"
   case scan
 
-  /// `iconsaxAssetName(symbol)`
   var assetName: String { "iconsax-\(rawValue)" }
 }
 
 extension Image {
-  /// Tint it with `foregroundStyle`; it scales with `resizable()` like the SVG did.
+  /// Tint it with `foregroundStyle`; it scales with `resizable()`.
   init(_ icon: IconsaxIconName) {
     self = Image(icon.assetName).renderingMode(.template)
   }
@@ -57,8 +56,7 @@ extension Image {
   }
 }
 
-/// `<IconsaxIcon name size color />`: a square icon drawn on the 24-point grid, scaled to `size`. Like the SVG, it is
-/// not an accessibility element.
+/// A square icon drawn on the 24-point grid, scaled to `size`. Decorative, so VoiceOver skips it.
 struct IconsaxIcon: View {
   let name: IconsaxIconName
   let size: CGFloat

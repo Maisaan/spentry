@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// Tuned to match the swipe feel of the original app: friction 2, open threshold 40, no overshoot on the right.
+// Tuned by feel on a phone, so try the swipe on one before changing them.
 private let actionWidth: CGFloat = 88
 private let friction: CGFloat = 2
 private let openThreshold: CGFloat = 40

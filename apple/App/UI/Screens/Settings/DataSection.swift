@@ -34,7 +34,7 @@ private func exportDatabase(_ database: Database) async throws {
   if let sharingError { throw sharingError }
 }
 
-/// React Native's `Share.share({ url })`: returns once the share sheet closes.
+/// Returns once the share sheet closes.
 @MainActor
 private func share(_ file: URL) async throws {
   guard let presenter = AppServices.shared.topViewController() else {

@@ -49,7 +49,7 @@ struct AddScreen: View {
 
   var body: some View {
     // Inside a scroll view the sheet insets for the keyboard instead of lifting its content off the top, so the
-    // top bar stays put and the keyboard covers the category tray, as in Expo.
+    // top bar stays put and the keyboard covers the category tray.
     ScrollView {
       form.containerRelativeFrame(.vertical)
     }
@@ -182,7 +182,7 @@ private struct PaidToField: View {
   }
 }
 
-/// React Native's `width: '80%'`: the child takes a fraction of the width its parent offers, centred.
+/// The child takes a fraction of the width its parent offers, centred.
 private struct FractionOfWidth: Layout {
   let fraction: CGFloat
 

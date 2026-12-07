@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// React Native's `flexDirection: 'row', flexWrap: 'wrap'` with `alignItems: 'center'` and row and column gaps.
+/// Lays children out in rows that wrap, centred vertically within each row, with row and column gaps.
 struct WrappingRow: Layout {
   var columnGap: CGFloat
   var rowGap: CGFloat = 0

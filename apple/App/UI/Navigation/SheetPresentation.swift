@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension View {
-  /// Presents `router.sheets`, each inside the one below, so sheets stack like Expo's form sheets.
+  /// Presents `router.sheets`, each inside the one below, so they stack as form sheets.
   func sheetStack(_ router: Router) -> some View {
     modifier(SheetLevel(router: router, level: 0))
   }
@@ -33,7 +33,7 @@ private struct SheetContent: View {
   }
 }
 
-/// Expo's `sheetAllowedDetents: 'fitToContents'`: the sheet is as tall as what it shows.
+/// The sheet is as tall as what it shows.
 private struct FitContentDetent: ViewModifier {
   @State private var height: CGFloat = 0
 

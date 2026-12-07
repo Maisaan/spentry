@@ -42,7 +42,7 @@ struct SettingsSection<Rows: View>: View {
   }
 }
 
-/// `SettingsRow`. With `onPress` and no `role` it is a navigation row with a chevron; `control` sits after the label.
+/// With `onPress` and no `role` it is a navigation row with a chevron; `control` sits after the label.
 struct SettingsRow<Control: View>: View {
   enum TileColor {
     case green, blue, teal, gray

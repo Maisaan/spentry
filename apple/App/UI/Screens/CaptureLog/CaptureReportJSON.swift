@@ -1,7 +1,6 @@
 import SpentryCore
 
-/// `JSON.stringify(report, null, 2)` on the TS `CaptureReport`: same keys, order, numbers and indentation, so a copied
-/// log reads exactly as the Expo app's did.
+/// Two-space indented JSON with the report's keys in a fixed order, so every copied log reads the same way.
 func prettyCaptureReportJSON(_ report: CaptureReport) -> String {
   captureReportValue(report).stringified(indent: "")
 }
@@ -83,7 +82,7 @@ private func reportedRunValue(_ run: ReportedRun) -> JSONValue {
   ])
 }
 
-/// JSON.stringify's string escaping: only quotes, backslashes and control characters; everything else stays literal.
+/// Escapes only quotes, backslashes and control characters; everything else stays literal.
 private func quoted(_ text: String) -> String {
   var result = "\""
   for scalar in text.unicodeScalars {

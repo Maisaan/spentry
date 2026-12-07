@@ -127,7 +127,7 @@ private struct ReviewSectionHeader: View {
   }
 }
 
-/// react-native-keyboard-controller's `KeyboardToolbar`: previous and next field, then Done.
+/// The keyboard toolbar: previous and next field, then Done.
 private struct KeyboardToolbarButtons: View {
   let order: [ReviewField]
   var focusedField: FocusState<ReviewField?>.Binding

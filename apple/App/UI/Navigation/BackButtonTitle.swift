@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 extension View {
-  /// Screens pushed on top of this one show `title` on their back button, as react-native-screens set it.
+  /// Screens pushed on top of this one show `title` on their back button.
   /// SwiftUI leaves `backButtonTitle` unset, and iOS then shows only the chevron.
   func backButtonTitle(_ title: String) -> some View {
     background(BackButtonTitleSetter(title: title).frame(width: 0, height: 0).accessibilityHidden(true))

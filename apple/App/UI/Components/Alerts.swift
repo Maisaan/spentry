@@ -2,7 +2,6 @@ import SpentryCore
 import UIKit
 import os
 
-/// One button of `showAlert`, like a React Native `Alert.alert` button.
 struct AlertButton {
   let title: String
   var style: UIAlertAction.Style = .default
@@ -11,7 +10,7 @@ struct AlertButton {
   static let ok = AlertButton(title: "OK")
 }
 
-/// `Alert.alert(title, message, buttons)`: a system alert above whatever is on screen, sheets included.
+/// A system alert above whatever is on screen, sheets included.
 @MainActor
 func showAlert(_ title: String, _ message: String? = nil, buttons: [AlertButton] = [.ok]) {
   let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)

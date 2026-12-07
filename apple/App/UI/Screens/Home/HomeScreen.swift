@@ -25,7 +25,7 @@ struct HomeScreen: View {
 
   private var isSearching: Bool { !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
-  // Expo remounted the summary whenever it came back, closing the household breakdown.
+  // The household breakdown closes whenever the month summary goes away, so it's closed when the summary returns.
   private var isMonthSummaryShown: Bool {
     if case .ready(let loaded) = overview.state { loaded.search == nil } else { false }
   }
