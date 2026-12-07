@@ -16,7 +16,7 @@ struct AddScreen: View {
   @State private var pickedCategory: CategoryId?
   @State private var isSelfTransfer: Bool
   @State private var isSaving = false
-  @State private var lastCashCategory = LastCashCategoryQuery()
+  @State private var lastCashCategory = DatabaseQuery<LastCashCategory?> { _ in nil }
   @FocusState private var focusedField: Field?
 
   private enum Field {
@@ -33,7 +33,15 @@ struct AddScreen: View {
   }
 
   private var category: CategoryId {
-    pickedCategory ?? (slip != nil ? .transfers : (lastCashCategory.category(for: merchant) ?? guessCategory(merchant)))
+    pickedCategory ?? (slip != nil ? .transfers : (rememberedCashCategory ?? guessCategory(merchant)))
+  }
+
+  private var cashMerchantName: String { slip == nil ? merchant.trimmingCharacters(in: .whitespacesAndNewlines) : "" }
+
+  private var rememberedCashCategory: CategoryId? {
+    guard let loaded = lastCashCategory.value ?? nil, loaded.name == merchant.trimmingCharacters(in: .whitespacesAndNewlines)
+    else { return nil }
+    return loaded.category
   }
 
   private var amount: ParsedAmount? { parseAmount(amountText, defaultCurrency: currency) }
@@ -77,8 +85,11 @@ struct AddScreen: View {
         Button("Done") { focusedField = nil }
       }
     }
-    .task(id: slip == nil ? merchant.trimmingCharacters(in: .whitespacesAndNewlines) : "") {
-      await lastCashCategory.observe(session.database, name: slip == nil ? merchant.trimmingCharacters(in: .whitespacesAndNewlines) : "")
+    .task(id: cashMerchantName) {
+      let name = cashMerchantName
+      await lastCashCategory.observe(session.database) { db in
+        LastCashCategory(name: name, category: name.isEmpty ? nil : try lastCashCategoryFor(db, name))
+      }
     }
     .onAppear { if slip == nil { focusedField = .amount } }
   }
@@ -257,25 +268,8 @@ private struct AddCategoryTray: View {
   }
 }
 
-/// `useLastCashCategory`: the category last given to cash spending with this name, once it's loaded for this name.
-@Observable
-@MainActor
-private final class LastCashCategoryQuery {
-  struct Loaded: Sendable {
-    let name: String
-    let category: CategoryId?
-  }
-
-  private let query = DatabaseQuery<Loaded?> { _ in nil }
-
-  func category(for merchant: String) -> CategoryId? {
-    guard let loaded = query.value ?? nil, loaded.name == merchant.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
-    return loaded.category
-  }
-
-  func observe(_ database: Database, name: String) async {
-    await query.observe(database) { db in
-      Loaded(name: name, category: name.isEmpty ? nil : try lastCashCategoryFor(db, name))
-    }
-  }
+// Carries its name so a load for an earlier name isn't applied to what's typed now.
+private struct LastCashCategory: Sendable {
+  let name: String
+  let category: CategoryId?
 }
