@@ -28,7 +28,7 @@ public struct JsonFileFolder<Entry: Codable>: Sendable {
       do {
         return try JSONDecoder().decode(Entry.self, from: data)
       } catch {
-        Logger(subsystem: "com.maisaan.spentry", category: name)
+        Logger(category: name)
           .error("Skipped unreadable \(file.lastPathComponent, privacy: .public): \(error, privacy: .public)")
         return nil
       }

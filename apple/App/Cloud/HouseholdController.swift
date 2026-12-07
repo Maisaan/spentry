@@ -134,7 +134,7 @@ final class HouseholdController {
         invite = try await cloud.pendingInvite()
         if invite != nil { inviteArrivals += 1 }
       } catch {
-        Logger(subsystem: "com.maisaan.spentry", category: "Household")
+        Logger(category: "Household")
           .error("Couldn't read the pending invite: \(error, privacy: .public)")
       }
     }

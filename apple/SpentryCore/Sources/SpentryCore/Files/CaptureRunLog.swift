@@ -46,7 +46,7 @@ public struct CaptureRunLog: Sendable {
   static let writingProtection: Data.WritingOptions = .noFileProtection
 
   private let folder: JsonFileFolder<CaptureRun>
-  private var log: Logger { Logger(subsystem: "com.maisaan.spentry", category: folder.name) }
+  private var log: Logger { Logger(category: folder.name) }
 
   public init(applicationSupportDirectory: URL = .applicationSupportDirectory) {
     folder = JsonFileFolder(name: "BankSmsCaptureRuns", in: applicationSupportDirectory)

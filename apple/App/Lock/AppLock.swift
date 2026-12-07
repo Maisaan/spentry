@@ -85,7 +85,7 @@ final class AppLock {
     do {
       return try settings.load().requiresFaceId
     } catch {
-      Logger(subsystem: "com.maisaan.spentry", category: "AppLock")
+      Logger(category: "AppLock")
         .error("Couldn't read the Face ID setting: \(error, privacy: .public)")
       return nil
     }

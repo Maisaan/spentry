@@ -1,4 +1,5 @@
 import CloudKit
+import SpentryCore
 import SwiftUI
 import UIKit
 import os
@@ -24,7 +25,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         try await HouseholdSyncEngine.shared.startIfConfigured()
       } catch {
         // HouseholdController reads it again when it aligns with the cloud, and shows the problem then.
-        Logger(subsystem: "com.maisaan.spentry", category: "HouseholdSync")
+        Logger(category: "HouseholdSync")
           .error("Couldn't read the household settings: \(error, privacy: .public)")
       }
     }

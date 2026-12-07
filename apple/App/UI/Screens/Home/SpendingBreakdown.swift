@@ -5,7 +5,7 @@ import os
 private let iconSize: CGFloat = 32
 private let rowInset: CGFloat = 16
 private let iconGap: CGFloat = 14
-private let log = Logger(subsystem: "com.maisaan.spentry", category: "SpendingBreakdown")
+private let log = Logger(category: "SpendingBreakdown")
 
 /// The colour bar of the month's spending per group; tapping it switches between a legend and rows that open each group.
 struct SpendingBreakdown: View {

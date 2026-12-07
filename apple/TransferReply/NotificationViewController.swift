@@ -108,7 +108,7 @@ final class NotificationViewController: UIViewController, UNNotificationContentE
     do {
       try TransferReplyStore().append(TransferReplyEntry(smsMessage: smsMessage, action: action))
     } catch {
-      Logger(subsystem: "com.maisaan.spentry", category: "TransferReply").error("Couldn't save the reply: \(error, privacy: .public)")
+      Logger(category: "TransferReply").error("Couldn't save the reply: \(error, privacy: .public)")
       detailLabel.text = "Couldn’t save. Open Spentry to log it."
       detailLabel.textColor = .systemRed
       return

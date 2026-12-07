@@ -1,3 +1,4 @@
+import SpentryCore
 import UIKit
 import os
 
@@ -20,7 +21,7 @@ func showAlert(_ title: String, _ message: String? = nil, buttons: [AlertButton]
     })
   }
   guard let presenter = AppServices.shared.topViewController() else {
-    Logger(subsystem: "com.maisaan.spentry", category: "Alerts")
+    Logger(category: "Alerts")
       .error("No screen to show the alert on: \(title, privacy: .public)")
     return
   }

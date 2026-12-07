@@ -32,7 +32,7 @@ actor HouseholdSyncEngine: CKSyncEngineDelegate {
   private var config: HouseholdConfig?
   private var sentRevisions: [String: Int] = [:]
   private var lastRoster: [HouseholdRosterMember]?
-  private let log = Logger(subsystem: "com.maisaan.spentry", category: "HouseholdSync")
+  private let log = Logger(category: "HouseholdSync")
 
   /// Throws when the saved household can't be read, so that's never mistaken for having no household.
   func startIfConfigured() throws {

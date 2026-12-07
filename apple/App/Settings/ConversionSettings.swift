@@ -48,7 +48,7 @@ final class ConversionSettings {
       usdRate = settings.usdRate
       isUnread = false
     } catch {
-      Logger(subsystem: "com.maisaan.spentry", category: "Settings")
+      Logger(category: "Settings")
         .error("Couldn't read the conversion settings: \(error, privacy: .public)")
     }
   }
