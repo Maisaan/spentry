@@ -18,7 +18,7 @@ public struct CashEntry: Equatable, Sendable {
 
 public func addCashTransaction(_ db: SQLiteConnection, _ entry: CashEntry) throws {
   try db.write {
-    _ = try db.run(
+    try db.run(
       """
       INSERT INTO transactions (kind, occurred_at, currency, amount_minor, merchant, category)
              VALUES ('cash', ?, ?, ?, ?, ?)

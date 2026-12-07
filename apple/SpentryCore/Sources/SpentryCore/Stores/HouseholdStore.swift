@@ -171,7 +171,7 @@ public func setMyDisplayName(_ db: SQLiteConnection, _ displayName: String) thro
   let name = displayName.jsTrimmed
   if name.isEmpty { throw SpentryError("Enter a name.") }
   try db.write {
-    _ = try db.run(
+    try db.run(
       """
       UPDATE household_members SET display_name = ?, local_revision = local_revision + 1
              WHERE member_id = (SELECT my_member_id FROM household)

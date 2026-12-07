@@ -10,7 +10,7 @@ func exportCopyName(now: EpochMs) -> String {
 
 /// Kept beside spentry.db, in the folder excluded from iCloud and computer backups.
 public func snapshotDatabase(_ db: SQLiteConnection, name: String, in directory: URL) throws {
-  _ = try copyDatabase(db, name: name, in: directory)
+  try copyDatabase(db, name: name, in: directory)
 }
 
 /// A copy of the database to hand to the share sheet; delete it once sharing ends, however it ends.
@@ -23,6 +23,7 @@ func inProgressCopyName(_ name: String) -> String {
 }
 
 // Backs up under a temporary name and renames it into place, so a copy that exists under its real name is always whole.
+@discardableResult
 private func copyDatabase(_ db: SQLiteConnection, name: String, in directory: URL) throws -> URL {
   let copy = directory.appending(path: name, directoryHint: .notDirectory)
   guard copy.standardizedFileURL.path(percentEncoded: false) != URL(filePath: db.path).standardizedFileURL.path(percentEncoded: false) else {

@@ -24,7 +24,7 @@ public func markAsLent(_ db: SQLiteConnection, _ transactionId: Int) throws {
 /// Its repayments go with it.
 public func unmarkLent(_ db: SQLiteConnection, _ transactionId: Int) throws {
   try db.write {
-    _ = try db.run("DELETE FROM lendings WHERE transaction_id = ?", transactionId)
+    try db.run("DELETE FROM lendings WHERE transaction_id = ?", transactionId)
   }
 }
 
@@ -67,7 +67,7 @@ public func addRepayment(_ db: SQLiteConnection, _ lendingId: Int, _ entry: Repa
 
 public func deleteRepayment(_ db: SQLiteConnection, _ repaymentId: Int) throws {
   try db.write {
-    _ = try db.run("DELETE FROM lending_repayments WHERE id = ?", repaymentId)
+    try db.run("DELETE FROM lending_repayments WHERE id = ?", repaymentId)
   }
 }
 

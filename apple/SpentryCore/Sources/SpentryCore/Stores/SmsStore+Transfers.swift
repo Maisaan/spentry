@@ -55,7 +55,6 @@ private func passwordIssuedTimestamp(_ sms: Row) throws -> String {
 
 // Fresh slips state times to the minute, and a transfer logged from its password SMS is timed when the password was issued.
 private let sameTransferWindowMs: EpochMs = 3 * 60_000
-private let slipTimeRoundingMs: EpochMs = 60_000
 
 /// What a slip is matched against logged transfers by.
 public struct TransferToMatch: Equatable, Sendable {
@@ -239,7 +238,7 @@ private func findPasswordSmsForTransfer(_ db: SQLiteConnection, _ bank: Bank, _ 
   let password = try listUnrecognizedSms(db).first { sms in
     if sms.possibleTransferBank != bank { return false }
     let validity = try passwordValidity(sms.body, receivedAtText: sms.receivedAt)
-    return occurredAt >= validity.issuedAt - slipTimeRoundingMs && occurredAt <= validity.expiresAt
+    return occurredAt >= validity.issuedAt - minuteRoundingMs && occurredAt <= validity.expiresAt
   }
   return password?.id
 }

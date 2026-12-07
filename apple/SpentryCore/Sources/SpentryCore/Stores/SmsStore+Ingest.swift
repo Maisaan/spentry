@@ -67,8 +67,8 @@ private func deleteCardPasswordsWithPurchase(_ db: SQLiteConnection) throws {
   }
 }
 
-// MIB states purchase times to the minute, so a purchase can read up to 59 seconds before the password.
-let purchaseTimeRoundingMs: EpochMs = 60_000
+// Bank SMSes and slips state times to the minute, so a stated time can read up to 59 seconds early.
+let minuteRoundingMs: EpochMs = 60_000
 
 private func hasPurchaseForCardPassword(_ db: SQLiteConnection, _ password: CardPassword, _ validity: PasswordValidity) throws -> Bool {
   let row = try db.first(
@@ -81,7 +81,7 @@ private func hasPurchaseForCardPassword(_ db: SQLiteConnection, _ password: Card
     """,
     password.currency,
     password.amountMinor,
-    isoString(validity.issuedAt - purchaseTimeRoundingMs),
+    isoString(validity.issuedAt - minuteRoundingMs),
     isoString(validity.expiresAt)
   )
   return row?.bool("found") ?? false
@@ -104,7 +104,7 @@ func reparseUnrecognizedSms(_ db: SQLiteConnection, _ parse: SmsParser = parseCa
 
 public func deleteUnrecognizedSms(_ db: SQLiteConnection, _ smsId: Int) throws {
   try db.write {
-    _ = try db.run(
+    try db.run(
       "DELETE FROM sms_messages WHERE id = ? AND NOT EXISTS (SELECT 1 FROM transactions WHERE sms_id = ?)",
       smsId,
       smsId
@@ -159,7 +159,7 @@ private func findPurchaseLoggedFromPassword(_ db: SQLiteConnection, _ purchase: 
     let body = candidate.string("body")
     if parseCardPasswordSms(body) == nil { return false }
     let validity = try passwordValidity(body, receivedAtText: candidate.string("receivedAt"))
-    return purchasedAt >= validity.issuedAt - purchaseTimeRoundingMs && purchasedAt <= validity.expiresAt
+    return purchasedAt >= validity.issuedAt - minuteRoundingMs && purchasedAt <= validity.expiresAt
   }
   return match.map { (id: $0.int("id"), passwordSmsId: $0.int("passwordSmsId")) }
 }
