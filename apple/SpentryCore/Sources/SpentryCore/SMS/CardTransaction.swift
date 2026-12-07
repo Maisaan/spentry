@@ -49,28 +49,14 @@ public struct SmsTransfer: Equatable, Sendable {
   }
 }
 
-// Bank SMS timestamps are Maldives local time, which has no DST.
-private let maldivesUtcOffset = "+05:00"
-
 let amountPattern = #"(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\.[0-9]{2}"#
 
 func toMaldivesIsoTime(twoDigitYear: String, month: String, day: String, time: String) -> String? {
-  let yearNumber = jsNumber(twoDigitYear)
-  let monthNumber = jsNumber(month)
-  let dayNumber = jsNumber(day)
-  guard [yearNumber, monthNumber, dayNumber].allSatisfy({ $0.isFinite && $0 == $0.rounded(.towardZero) && abs($0) < 1e6 }) else { return nil }
-  let year = 2000 + Int(yearNumber)
-  let monthIndex = Int(monthNumber) - 1
-  let calendarDate = utcParts(utcEpochMs(year: year, monthIndex: monthIndex, day: Int(dayNumber)))
-  let isRealDate = calendarDate.year == year && calendarDate.month - 1 == monthIndex && Double(calendarDate.day) == dayNumber
-
-  // Like `const [hours, minutes, seconds] = time.split(':').map(Number)`: extra parts are ignored, missing ones are NaN.
-  let parts = time.split(separator: ":", omittingEmptySubsequences: false).map { jsNumber(String($0)) }
-  let part = { (index: Int) in index < parts.count ? parts[index] : .nan }
-  let isRealTime = part(0) <= 23 && part(1) <= 59 && part(2) <= 59
-
-  guard isRealDate, isRealTime else { return nil }
-  return "20\(twoDigitYear)-\(month)-\(day)T\(time)\(maldivesUtcOffset)"
+  let clock = time.split(separator: ":").compactMap { Int($0) }
+  guard let year = Int(twoDigitYear), let month = Int(month), let day = Int(day), clock.count == 3,
+    let instant = maldivesInstant(year: 2000 + year, month: month, day: day, hour: clock[0], minute: clock[1], second: clock[2])
+  else { return nil }
+  return maldivesIsoTimestamp(instant)
 }
 
 func toMinorUnits(_ amount: String) -> Int? {

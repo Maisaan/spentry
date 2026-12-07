@@ -32,6 +32,6 @@ public func listSmsPurchasesSince(_ db: SQLiteConnection, _ since: EpochMs) thro
          WHERE t.kind = 'card' AND julianday(t.occurred_at) >= julianday(?)
          ORDER BY julianday(t.occurred_at) DESC, t.id DESC
     """,
-    isoString(since)
+    utcIsoTimestamp(since)
   )
 }

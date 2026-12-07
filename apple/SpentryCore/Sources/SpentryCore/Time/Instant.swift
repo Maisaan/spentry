@@ -1,23 +1,24 @@
 import Foundation
 
-/// Milliseconds since the Unix epoch, the unit JS `Date` uses. Calendar maths here is proleptic Gregorian UTC,
-/// matching `Date.UTC` and `toISOString`, without Foundation's calendar or formatters.
+/// Milliseconds since the Unix epoch.
 public typealias EpochMs = Int64
 
-struct UTCParts: Equatable, Sendable {
-  var year: Int
-  var month: Int
-  var day: Int
-  var hour: Int
-  var minute: Int
-  var second: Int
-  var millisecond: Int
-  /// 0 = Sunday, like `getUTCDay`.
-  var weekday: Int
-}
+// Transaction times are Maldives local time, which has no DST.
+let maldivesTimeZone = TimeZone(secondsFromGMT: 5 * 60 * 60)!
+
+let maldivesCalendar: Calendar = {
+  var calendar = Calendar(identifier: .gregorian)
+  calendar.timeZone = maldivesTimeZone
+  calendar.locale = Locale(identifier: "en_US_POSIX")
+  return calendar
+}()
+
+private let utcDateTimeFormat = Date.ISO8601FormatStyle(timeZone: .gmt).year().month().day()
+  .dateTimeSeparator(.standard).time(includingFractionalSeconds: false)
+private let maldivesDateTimeFormat = Date.ISO8601FormatStyle(timeZoneSeparator: .colon, timeZone: maldivesTimeZone)
 
 public func nowMs() -> EpochMs {
-  EpochMs((Date().timeIntervalSince1970 * 1000).rounded(.down))
+  epochMs(Date())
 }
 
 public func epochMs(_ date: Date) -> EpochMs {
@@ -28,64 +29,34 @@ public func date(fromEpochMs ms: EpochMs) -> Date {
   Date(timeIntervalSince1970: Double(ms) / 1000)
 }
 
-/// `Date.UTC(year, monthIndex, day, …)`: out-of-range months, days and times roll over.
-func utcEpochMs(year: Int, monthIndex: Int, day: Int, hour: Int = 0, minute: Int = 0, second: Int = 0, millisecond: Int = 0) -> EpochMs {
-  let normalizedYear = year + floorDiv(monthIndex, 12)
-  let normalizedMonth = floorMod(monthIndex, 12) + 1
-  let days = daysFromCivil(year: normalizedYear, month: normalizedMonth, day: 1) + Int64(day - 1)
-  return days * 86_400_000 + Int64(hour) * 3_600_000 + Int64(minute) * 60_000 + Int64(second) * 1000 + Int64(millisecond)
+// A Date's Double seconds can sit just under the stored millisecond, so formatting only ever sees whole seconds.
+func wholeSecond(_ ms: EpochMs) -> (date: Date, millisecond: EpochMs) {
+  let millisecond = (ms % 1000 + 1000) % 1000
+  return (Date(timeIntervalSince1970: TimeInterval((ms - millisecond) / 1000)), millisecond)
 }
 
-func utcParts(_ ms: EpochMs) -> UTCParts {
-  let days = floorDiv(ms, 86_400_000)
-  let msOfDay = Int(ms - days * 86_400_000)
-  let (year, month, day) = civilFromDays(days)
-  return UTCParts(
-    year: year, month: month, day: day,
-    hour: msOfDay / 3_600_000, minute: msOfDay / 60_000 % 60, second: msOfDay / 1000 % 60, millisecond: msOfDay % 1000,
-    weekday: Int(floorMod(days + 4, 7))
+/// How received times are stored: `2026-11-21T14:00:21.123Z`.
+func utcIsoTimestamp(_ ms: EpochMs) -> String {
+  let (second, millisecond) = wholeSecond(ms)
+  return second.formatted(utcDateTimeFormat) + String(format: ".%03lldZ", millisecond)
+}
+
+/// How transaction times are stored, matching the timestamps parsed from bank SMS: `2026-11-21T19:00:21+05:00`.
+public func maldivesIsoTimestamp(_ ms: EpochMs) -> String {
+  wholeSecond(ms).date.formatted(maldivesDateTimeFormat)
+}
+
+/// The instant of a stored timestamp in either form, to the exact millisecond.
+public func parseInstant(_ text: String) -> EpochMs? {
+  guard let date = try? Date(text, strategy: .iso8601) else { return nil }
+  return EpochMs((date.timeIntervalSince1970 * 1000).rounded())
+}
+
+/// The instant of a Maldives wall-clock time, or nil when no such time exists.
+func maldivesInstant(year: Int, month: Int, day: Int, hour: Int = 0, minute: Int = 0, second: Int = 0) -> EpochMs? {
+  let components = DateComponents(
+    calendar: maldivesCalendar, year: year, month: month, day: day, hour: hour, minute: minute, second: second
   )
-}
-
-/// `new Date(ms).toISOString()`: `2026-11-21T14:00:21.000Z`.
-public func isoString(_ ms: EpochMs) -> String {
-  let p = utcParts(ms)
-  return "\(pad(p.year, 4))-\(pad(p.month))-\(pad(p.day))T\(pad(p.hour)):\(pad(p.minute)):\(pad(p.second)).\(pad(p.millisecond, 3))Z"
-}
-
-func pad(_ value: Int, _ width: Int = 2) -> String {
-  (value < 0 ? "-" : "") + String(abs(value)).jsPadStart(width, "0")
-}
-
-func floorDiv<T: BinaryInteger>(_ a: T, _ b: T) -> T {
-  let quotient = a / b
-  return (a % b != 0 && (a < 0) != (b < 0)) ? quotient - 1 : quotient
-}
-
-func floorMod<T: BinaryInteger>(_ a: T, _ b: T) -> T {
-  a - floorDiv(a, b) * b
-}
-
-// Howard Hinnant's days_from_civil / civil_from_days.
-private func daysFromCivil(year: Int, month: Int, day: Int) -> Int64 {
-  let y = Int64(month <= 2 ? year - 1 : year)
-  let era = floorDiv(y, 400)
-  let yearOfEra = y - era * 400
-  let m = Int64(month)
-  let dayOfYear = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + Int64(day) - 1
-  let dayOfEra = yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear
-  return era * 146_097 + dayOfEra - 719_468
-}
-
-private func civilFromDays(_ days: Int64) -> (Int, Int, Int) {
-  let z = days + 719_468
-  let era = floorDiv(z, 146_097)
-  let dayOfEra = z - era * 146_097
-  let yearOfEra = (dayOfEra - dayOfEra / 1460 + dayOfEra / 36_524 - dayOfEra / 146_096) / 365
-  let dayOfYear = dayOfEra - (365 * yearOfEra + yearOfEra / 4 - yearOfEra / 100)
-  let mp = (5 * dayOfYear + 2) / 153
-  let day = Int(dayOfYear - (153 * mp + 2) / 5 + 1)
-  let month = Int(mp < 10 ? mp + 3 : mp - 9)
-  let year = Int(yearOfEra + era * 400) + (month <= 2 ? 1 : 0)
-  return (year, month, day)
+  guard components.isValidDate, let date = components.date else { return nil }
+  return epochMs(date)
 }

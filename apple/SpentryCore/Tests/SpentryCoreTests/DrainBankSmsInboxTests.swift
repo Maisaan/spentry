@@ -18,7 +18,7 @@ private final class FakeInbox: BankSmsInbox {
 
   init(_ messages: [String]) {
     stored = messages.enumerated().map { index, message in
-      BankSmsInboxEntry(id: "entry-\(index)", message: message, receivedAt: utcEpochMs(year: 2026, monthIndex: 10, day: 21, hour: 14, minute: index))
+      BankSmsInboxEntry(id: "entry-\(index)", message: message, receivedAt: parseInstant("2026-11-21T14:00:00Z")! + EpochMs(index) * 60_000)
     }
   }
 

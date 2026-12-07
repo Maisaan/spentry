@@ -40,13 +40,10 @@ import Testing
     #expect(items == [Item(id: 1, name: "a", note: nil)])
   }
 
-  @Test func formatsInstantsLikeToISOString() {
-    #expect(isoString(0) == "1970-01-01T00:00:00.000Z")
-    #expect(isoString(1_763_733_621_123) == "2025-11-21T14:00:21.123Z")
-    #expect(isoString(-1) == "1969-12-31T23:59:59.999Z")
-    #expect(utcEpochMs(year: 2026, monthIndex: 12, day: 1) == utcEpochMs(year: 2027, monthIndex: 0, day: 1))
-    #expect(utcEpochMs(year: 2026, monthIndex: 0, day: 0) == utcEpochMs(year: 2025, monthIndex: 11, day: 31))
-    #expect(utcParts(0).weekday == 4)
+  @Test func formatsInstantsAsUtcTimestamps() {
+    #expect(utcIsoTimestamp(0) == "1970-01-01T00:00:00.000Z")
+    #expect(utcIsoTimestamp(1_763_733_621_123) == "2025-11-21T14:00:21.123Z")
+    #expect(utcIsoTimestamp(-1) == "1969-12-31T23:59:59.999Z")
   }
 
   @Test func trimsLikeJavaScript() {

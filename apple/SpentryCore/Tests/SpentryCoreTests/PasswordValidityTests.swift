@@ -8,20 +8,20 @@ private let cardOtp =
 
 @Suite("passwordValidity") struct PasswordValidityTests {
   // 2026-11-11T05:10:00Z
-  let loggedAt = utcEpochMs(year: 2026, monthIndex: 10, day: 11, hour: 5, minute: 10)
+  let loggedAt = parseInstant("2026-11-11T05:10:00Z")!
 
   @Test("reads the expiry from the SMS and counts back 2 minutes") func readsExpiry() {
     #expect(
       passwordValidity(bmlOtp, receivedAt: loggedAt)
         == PasswordValidity(
-          issuedAt: utcEpochMs(year: 2026, monthIndex: 10, day: 11, hour: 5, minute: 9, second: 8),
-          expiresAt: utcEpochMs(year: 2026, monthIndex: 10, day: 11, hour: 5, minute: 11, second: 8)
+          issuedAt: parseInstant("2026-11-11T05:09:08Z")!,
+          expiresAt: parseInstant("2026-11-11T05:11:08Z")!
         )
     )
   }
 
   @Test("reads the expiry from a card payment password") func readsCardExpiry() {
-    #expect(passwordValidity(cardOtp, receivedAt: loggedAt).expiresAt == utcEpochMs(year: 2026, monthIndex: 11, day: 2, hour: 5, minute: 35, second: 25))
+    #expect(passwordValidity(cardOtp, receivedAt: loggedAt).expiresAt == parseInstant("2026-12-02T05:35:25Z")!)
   }
 
   @Test("falls back to when the SMS was logged if it states no valid expiry") func fallsBack() {
@@ -30,7 +30,7 @@ private let cardOtp =
     for body in [noExpiry, impossibleExpiry] {
       #expect(
         passwordValidity(body, receivedAt: loggedAt)
-          == PasswordValidity(issuedAt: loggedAt, expiresAt: utcEpochMs(year: 2026, monthIndex: 10, day: 11, hour: 5, minute: 12))
+          == PasswordValidity(issuedAt: loggedAt, expiresAt: parseInstant("2026-11-11T05:12:00Z")!)
       )
     }
   }

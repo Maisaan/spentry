@@ -25,7 +25,7 @@ private struct SeededGenerator: RandomNumberGenerator {
     (4_107_542_400_001, "2100-03-01T00:00:00.001Z"),
   ])
   func writesUtcTimes(instant: EpochMs, text: String) {
-    #expect(isoString(instant) == text)
+    #expect(utcIsoTimestamp(instant) == text)
   }
 
   @Test("writes local times with the Maldives offset, dropping milliseconds", arguments: [
@@ -56,7 +56,7 @@ private struct SeededGenerator: RandomNumberGenerator {
     var generator = SeededGenerator(state: 20_261_207)
     for _ in 0..<5000 {
       let instant = EpochMs.random(in: 946_684_800_000..<4_102_444_800_000, using: &generator)
-      let utc = isoString(instant)
+      let utc = utcIsoTimestamp(instant)
       #expect(utc.wholeMatch(of: utcStoredTime) != nil)
       #expect(parseInstant(utc) == instant)
       let local = maldivesIsoTimestamp(instant)

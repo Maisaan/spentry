@@ -366,7 +366,7 @@ private func activateIfReady(_ db: SQLiteConnection, _ now: EpochMs) throws {
   guard let household = try householdRow(db), household.activatedAt == nil else { return }
   let active = try db.first("SELECT COUNT(*) AS count FROM household_members WHERE is_active = 1")
   if (active?.int("count") ?? 0) < 2 { return }
-  try db.run("UPDATE household SET activated_at = ?", isoString(now))
+  try db.run("UPDATE household SET activated_at = ?", utcIsoTimestamp(now))
   try db.run("UPDATE transactions SET household_visibility = 'hidden' WHERE household_visibility IS NULL")
 }
 

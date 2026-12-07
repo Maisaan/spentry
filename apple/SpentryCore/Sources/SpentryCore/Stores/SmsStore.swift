@@ -293,7 +293,7 @@ public func listSmsToReview(_ db: SQLiteConnection) throws -> [SmsToReview] {
     let validity = try passwordValidity(sms.body, receivedAtText: sms.receivedAt)
     return SmsToReview(
       sms,
-      passwordIssuedAt: isoString(validity.issuedAt),
+      passwordIssuedAt: utcIsoTimestamp(validity.issuedAt),
       nearbyCardPurchase: try sms.possibleTransferBank.flatMap { bank in try findCardPurchaseWhileValid(db, bank, validity) }
     )
   }
@@ -309,8 +309,8 @@ private func findCardPurchaseWhileValid(_ db: SQLiteConnection, _ bank: Bank, _ 
          LIMIT 1
     """,
     bank.rawValue,
-    isoString(validity.issuedAt),
-    isoString(validity.expiresAt)
+    utcIsoTimestamp(validity.issuedAt),
+    utcIsoTimestamp(validity.expiresAt)
   )
   guard let transaction = try row.map(toStoredTransaction), case .card = transaction.kind else { return nil }
   return transaction

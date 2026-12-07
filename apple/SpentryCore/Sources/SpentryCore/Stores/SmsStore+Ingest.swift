@@ -29,7 +29,7 @@ private func storeSms(_ db: SQLiteConnection, body: String, receivedAt: EpochMs,
     let inserted = try db.run(
       "INSERT INTO sms_messages (body, received_at, was_pasted) VALUES (?, ?, ?) ON CONFLICT (body) DO NOTHING",
       text,
-      isoString(receivedAt),
+      utcIsoTimestamp(receivedAt),
       wasPasted ? 1 : 0
     )
     guard inserted.changes > 0 else { return false }
@@ -49,8 +49,8 @@ private func storeSms(_ db: SQLiteConnection, body: String, receivedAt: EpochMs,
 private func deleteScanToPayPasswords(_ db: SQLiteConnection, _ bank: Bank, _ purchaseReceivedAt: EpochMs) throws {
   let recentUnrecognized = try db.rows(
     "SELECT s.id, s.body \(unrecognizedSms) AND s.received_at BETWEEN ? AND ?",
-    isoString(purchaseReceivedAt - scanToPayWindowMs),
-    isoString(purchaseReceivedAt)
+    utcIsoTimestamp(purchaseReceivedAt - scanToPayWindowMs),
+    utcIsoTimestamp(purchaseReceivedAt)
   )
   for sms in recentUnrecognized where possibleTransferBank(sms.string("body")) == bank {
     try db.run("DELETE FROM sms_messages WHERE id = ?", sms.int("id"))
@@ -81,8 +81,8 @@ private func hasPurchaseForCardPassword(_ db: SQLiteConnection, _ password: Card
     """,
     password.currency,
     password.amountMinor,
-    isoString(validity.issuedAt - minuteRoundingMs),
-    isoString(validity.expiresAt)
+    utcIsoTimestamp(validity.issuedAt - minuteRoundingMs),
+    utcIsoTimestamp(validity.expiresAt)
   )
   return row?.bool("found") ?? false
 }

@@ -6,7 +6,7 @@ private let bmlSms =
   "Transaction from 2207 on 21/11/26 at 19:00:21 for MVR300.00 at STOCKMAN was processed. Reference No:xxxx, Approval Code:xxx."
 private let mibTransferSms =
   "Fund Transfer from your account 90103***91000 for MVR 1.00 was processed on 04/12/2026 18:08:29. Ref. no. 123-456"
-private let activatedAt = utcEpochMs(year: 2026, monthIndex: 11, day: 1)
+private let activatedAt = parseInstant("2026-12-01T00:00:00Z")!
 private let bothJoined = InboundChange.roster(members: [
   RosterMember(memberId: "a", isHead: true, isActive: true),
   RosterMember(memberId: "b", isHead: false, isActive: true),
@@ -31,7 +31,7 @@ private final class Fixture {
       db,
       CashEntry(
         merchant: merchant, currency: "MVR", amountMinor: amountMinor, category: .groceries,
-        occurredAt: utcEpochMs(year: 2026, monthIndex: 11, day: 2, hour: 10)
+        occurredAt: parseInstant("2026-12-02T10:00:00Z")!
       )
     )
     return try db.first("SELECT MAX(id) AS id FROM transactions")!.int("id")
@@ -54,7 +54,7 @@ private final class Fixture {
     let after = try f.addCash("Groceries", 60000)
     try reconcileHousehold(f.db, newRecordName: f.nextName)
 
-    #expect(try getHousehold(f.db)?.activatedAt == isoString(activatedAt))
+    #expect(try getHousehold(f.db)?.activatedAt == utcIsoTimestamp(activatedAt))
     #expect(try transactionHouseholdState(f.db, before) == TransactionHouseholdState(isVisible: false, entry: nil))
     let state = try #require(try transactionHouseholdState(f.db, after))
     #expect(state.isVisible)
@@ -73,10 +73,10 @@ private final class Fixture {
     let f = try Fixture()
     try f.startAsHead()
     try applyInbound(f.db, [bothJoined], now: activatedAt)
-    try ingestSms(f.db, bmlSms, utcEpochMs(year: 2026, monthIndex: 10, day: 21, hour: 14, second: 30))
+    try ingestSms(f.db, bmlSms, parseInstant("2026-11-21T14:00:30Z")!)
     try ingestSms(
       f.db, bmlSms.replacingOccurrences(of: "19:00:21", with: "19:05:00"),
-      utcEpochMs(year: 2026, monthIndex: 11, day: 3, hour: 14, second: 30)
+      parseInstant("2026-12-03T14:00:30Z")!
     )
     try reconcileHousehold(f.db, newRecordName: f.nextName)
 
@@ -88,7 +88,7 @@ private final class Fixture {
     try f.startAsHead()
     try applyInbound(f.db, [bothJoined], now: activatedAt)
     try ingestSms(
-      f.db, bmlSms.replacingOccurrences(of: "21/11/26", with: "03/12/26"), utcEpochMs(year: 2026, monthIndex: 11, day: 3, hour: 14)
+      f.db, bmlSms.replacingOccurrences(of: "21/11/26", with: "03/12/26"), parseInstant("2026-12-03T14:00:00Z")!
     )
     try reconcileHousehold(f.db, newRecordName: f.nextName)
 
@@ -140,7 +140,7 @@ private final class Fixture {
     let f = try Fixture()
     try f.startAsHead()
     try applyInbound(f.db, [bothJoined], now: activatedAt)
-    try ingestSms(f.db, mibTransferSms, utcEpochMs(year: 2026, monthIndex: 11, day: 4, hour: 13, minute: 8, second: 35))
+    try ingestSms(f.db, mibTransferSms, parseInstant("2026-12-04T13:08:35Z")!)
     try reconcileHousehold(f.db, newRecordName: f.nextName)
     #expect(try listHouseholdEntries(f.db).map { [$0.title, $0.kind.rawValue] } == [["MIB transfer", "transfer"]])
 
@@ -182,7 +182,7 @@ private final class Fixture {
     try setShared(f.db, loan, true)
 
     try markAsLent(f.db, loan)
-    try addRepayment(f.db, loan, RepaymentEntry(amountMinor: 4000, repaidAt: utcEpochMs(year: 2026, monthIndex: 11, day: 3, hour: 10)))
+    try addRepayment(f.db, loan, RepaymentEntry(amountMinor: 4000, repaidAt: parseInstant("2026-12-03T10:00:00Z")!))
     try reconcileHousehold(f.db, newRecordName: f.nextName)
     let entry = try #require(try transactionHouseholdState(f.db, loan)?.entry)
     #expect(entry.split == nil)
@@ -263,7 +263,7 @@ private final class Fixture {
           name: "Home",
           myMemberId: "b",
           isHead: false,
-          activatedAt: isoString(activatedAt),
+          activatedAt: utcIsoTimestamp(activatedAt),
           members: [
             HouseholdMember(memberId: "a", displayName: "Aisha", isHead: true, isActive: true),
             HouseholdMember(memberId: "b", displayName: "Bilal", isHead: false, isActive: true),

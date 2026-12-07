@@ -112,7 +112,7 @@ public func buildCaptureReport(_ runs: [CaptureRun], _ purchases: [SmsPurchase])
 }
 
 private func reportRun(_ run: CaptureRun, _ purchaseByReceivedAt: [String: SmsPurchase]) -> ReportedRun {
-  let purchase = run.inboxReceivedAt.flatMap { purchaseByReceivedAt[isoString($0)] }
+  let purchase = run.inboxReceivedAt.flatMap { purchaseByReceivedAt[utcIsoTimestamp($0)] }
   return ReportedRun(
     id: run.id,
     startedAt: run.startedAt,

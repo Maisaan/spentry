@@ -956,7 +956,7 @@ private struct ParserCrashed: Error, LocalizedError {
 
   @Test("keeps transactions, lendings and repayments when transfers can come from slips") func migratesFromV7() throws {
     let v7 = try databaseAtVersion(7)
-    try v7.run("INSERT INTO sms_messages (id, body, received_at) VALUES (1, ?, ?)", BML_SMS, isoString(RECEIVED_AT))
+    try v7.run("INSERT INTO sms_messages (id, body, received_at) VALUES (1, ?, ?)", BML_SMS, utcIsoTimestamp(RECEIVED_AT))
     try reparseUnrecognizedSms(v7)
     try addCashTransaction(v7, CashEntry(merchant: "Ali", currency: "MVR", amountMinor: 5000, category: .food, occurredAt: RECEIVED_AT))
     try v7.run("INSERT INTO loans (transaction_id) VALUES (1)")
@@ -1062,7 +1062,7 @@ private struct ParserCrashed: Error, LocalizedError {
 
   @Test("keeps every SMS and marks none as pasted when the pasted flag is added") func migratesFromV6() throws {
     let v6 = try databaseAtVersion(6)
-    try v6.run("INSERT INTO sms_messages VALUES (1, ?, ?)", BML_SMS, isoString(RECEIVED_AT))
+    try v6.run("INSERT INTO sms_messages VALUES (1, ?, ?)", BML_SMS, utcIsoTimestamp(RECEIVED_AT))
     try reparseUnrecognizedSms(v6)
     try v6.run("INSERT INTO loans (transaction_id) VALUES (1)")
     let before = try transactionRows(v6)
@@ -1075,14 +1075,14 @@ private struct ParserCrashed: Error, LocalizedError {
     #expect(transactions.first?.lending?.owedMinor == 30000)
     #expect(
       try v6.rows("SELECT id, body, received_at, was_pasted FROM sms_messages") == [
-        Row(names: ["id", "body", "received_at", "was_pasted"], values: [.integer(1), .text(BML_SMS), .text(isoString(RECEIVED_AT)), .integer(0)])
+        Row(names: ["id", "body", "received_at", "was_pasted"], values: [.integer(1), .text(BML_SMS), .text(utcIsoTimestamp(RECEIVED_AT)), .integer(0)])
       ]
     )
   }
 
   @Test("renames loans to lendings and keeps every lending, repayment and cascade") func migratesFromV9() throws {
     let v9 = try databaseAtVersion(9)
-    try v9.run("INSERT INTO sms_messages VALUES (1, ?, ?, 0)", BML_SMS, isoString(RECEIVED_AT))
+    try v9.run("INSERT INTO sms_messages VALUES (1, ?, ?, 0)", BML_SMS, utcIsoTimestamp(RECEIVED_AT))
     try reparseUnrecognizedSms(v9)
     try addCashTransaction(v9, CashEntry(merchant: "Ali", currency: "MVR", amountMinor: 5000, category: .food, occurredAt: RECEIVED_AT))
     try addCashTransaction(v9, CashEntry(merchant: "Sam", currency: "USD", amountMinor: 2000, category: .other, occurredAt: RECEIVED_AT))
@@ -1119,7 +1119,7 @@ private struct ParserCrashed: Error, LocalizedError {
 
   @Test("adds the household columns and tables without touching existing transactions") func migratesFromV10() throws {
     let v10 = try databaseAtVersion(10)
-    try v10.run("INSERT INTO sms_messages VALUES (1, ?, ?, 0)", BML_SMS, isoString(RECEIVED_AT))
+    try v10.run("INSERT INTO sms_messages VALUES (1, ?, ?, 0)", BML_SMS, utcIsoTimestamp(RECEIVED_AT))
     try reparseUnrecognizedSms(v10)
     try addCashTransaction(v10, CashEntry(merchant: "Ali", currency: "MVR", amountMinor: 5000, category: .food, occurredAt: RECEIVED_AT))
     try v10.execute("INSERT INTO lendings (transaction_id) VALUES (2)")

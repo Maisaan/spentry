@@ -15,7 +15,7 @@ private func run(
 }
 
 private func purchase(_ merchant: String, _ time: String, _ loggedBy: SmsPurchase.LoggedBy, receivedTime: String? = nil) -> SmsPurchase {
-  SmsPurchase(merchant: merchant, occurredAt: "2026-12-03T\(time)+05:00", receivedAt: isoString(at(receivedTime ?? time)), loggedBy: loggedBy)
+  SmsPurchase(merchant: merchant, occurredAt: "2026-12-03T\(time)+05:00", receivedAt: utcIsoTimestamp(at(receivedTime ?? time)), loggedBy: loggedBy)
 }
 
 @Suite struct CaptureReportTests {

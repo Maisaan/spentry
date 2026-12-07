@@ -3,8 +3,8 @@ import Testing
 
 @Suite("calendar") struct CalendarTests {
   @Test("uses the Maldives date, which runs five hours ahead of UTC") func usesMaldivesDate() {
-    #expect(maldivesToday(utcEpochMs(year: 2026, monthIndex: 10, day: 30, hour: 18, minute: 59, second: 59)) == "2026-11-30")
-    #expect(maldivesToday(utcEpochMs(year: 2026, monthIndex: 10, day: 30, hour: 19)) == "2026-12-01")
+    #expect(maldivesToday(parseInstant("2026-11-30T18:59:59Z")!) == "2026-11-30")
+    #expect(maldivesToday(parseInstant("2026-11-30T19:00:00Z")!) == "2026-12-01")
   }
 
   @Test("shifts months across year boundaries") func shiftsMonths() {
