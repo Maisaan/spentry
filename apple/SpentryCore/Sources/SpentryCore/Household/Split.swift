@@ -63,39 +63,9 @@ private func distribute(_ total: Int, _ weights: [String: Int]) -> [String: Int]
 
 func parseSplit(_ json: String?) throws -> Split? {
   guard let json else { return nil }
-  return try splitFromJSONValue(try JSONSerialization.jsonObject(with: Data(json.utf8), options: .fragmentsAllowed))
-}
-
-func splitFromJSONValue(_ value: Any) throws -> Split {
-  guard let split = splitFrom(value) else { throw SpentryError("A shared expense has a split this version can’t read.") }
-  return split
-}
-
-private func splitFrom(_ value: Any) -> Split? {
-  guard
-    let object = value as? [String: Any],
-    let ratio = object["ratio"].flatMap(integerRecord),
-    let shares = object["shares"].flatMap(integerRecord),
-    let paid = object["paid"] as? [Any]
-  else { return nil }
-  let paidIds = paid.compactMap { $0 as? String }
-  return paidIds.count == paid.count ? Split(ratio: ratio, shares: shares, paid: paidIds) : nil
-}
-
-// JS treats an array as an object keyed by index, so `isNumberRecord` accepts one too.
-func integerRecord(_ value: Any) -> [String: Int]? {
-  let entries: [(String, Any)]
-  if let object = value as? [String: Any] {
-    entries = Array(object)
-  } else if let array = value as? [Any] {
-    entries = array.enumerated().map { (String($0.offset), $0.element) }
-  } else {
-    return nil
+  do {
+    return try JSONDecoder().decode(Split.self, from: Data(json.utf8))
+  } catch {
+    throw SpentryError("A shared expense has a split this version can’t read.")
   }
-  var record: [String: Int] = [:]
-  for (key, element) in entries {
-    guard let integer = jsonInteger(element) else { return nil }
-    record[key] = integer
-  }
-  return record
 }

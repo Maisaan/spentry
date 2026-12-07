@@ -82,103 +82,116 @@ struct HouseholdRow {
   }
 }
 
-// MARK: - Writing, byte for byte what JSON.stringify gives the TS objects
+// MARK: - Writing
 
-func splitJSON(_ split: Split) -> String {
-  jsonObject([
-    ("ratio", integerRecordJSON(split.ratio)),
-    ("shares", integerRecordJSON(split.shares)),
-    ("paid", jsonStringArray(split.paid)),
-  ])
+func splitJSON(_ split: Split) throws -> String {
+  try payloadText(split)
 }
 
 func entryPayloadJSON(_ row: EntryRow) throws -> String {
-  jsonObject([
-    ("v", String(payloadVersion)),
-    ("memberId", jsonStringLiteral(row.memberId)),
-    ("occurredAt", jsonStringLiteral(row.occurredAt)),
-    ("kind", jsonStringLiteral(row.kind.rawValue)),
-    ("currency", jsonStringLiteral(row.currency)),
-    ("amountMinor", String(row.amountMinor)),
-    ("title", jsonStringLiteral(row.title)),
-    ("category", jsonStringLiteral(row.category)),
-    ("split", try parseSplit(row.splitJson).map(splitJSON) ?? "null"),
-    ("lentRepaidMinor", row.lentRepaidMinor.map { String($0) } ?? "null"),
-  ])
+  try payloadText(
+    EntryPayloadFields(
+      v: payloadVersion, memberId: row.memberId, occurredAt: row.occurredAt, kind: row.kind, currency: row.currency,
+      amountMinor: row.amountMinor, title: row.title, category: row.category, split: try parseSplit(row.splitJson),
+      lentRepaidMinor: row.lentRepaidMinor
+    )
+  )
 }
 
-func memberPayloadJSON(memberId: String, displayName: String) -> String {
-  jsonObject([
-    ("v", String(payloadVersion)),
-    ("memberId", jsonStringLiteral(memberId)),
-    ("displayName", jsonStringLiteral(displayName)),
-  ])
+func memberPayloadJSON(memberId: String, displayName: String) throws -> String {
+  try payloadText(MemberPayloadFields(v: payloadVersion, memberId: memberId, displayName: displayName))
 }
 
-func settingsPayloadJSON(name: String, ratio: Ratio) -> String {
-  jsonObject([
-    ("v", String(payloadVersion)),
-    ("name", jsonStringLiteral(name)),
-    ("ratio", integerRecordJSON(ratio)),
-  ])
+func settingsPayloadJSON(name: String, ratio: Ratio) throws -> String {
+  try payloadText(SettingsPayloadFields(v: payloadVersion, name: name, ratio: ratio))
 }
 
-private func integerRecordJSON(_ record: [String: Int]) -> String {
-  jsonObject(jsObjectKeyOrder(record.keys).map { ($0, String(record[$0]!)) })
+private func payloadText(_ value: some Encodable) throws -> String {
+  let encoder = JSONEncoder()
+  encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+  return String(decoding: try encoder.encode(value), as: UTF8.self)
 }
 
 // MARK: - Reading what other phones send
 
 func parseEntryPayload(_ payload: String) throws -> EntryPayload {
-  let value = try parsePayload(payload)
-  guard
-    let memberId = value["memberId"] as? String,
-    let occurredAt = value["occurredAt"] as? String,
-    let kind = (value["kind"] as? String).flatMap(HouseholdEntry.Kind.init(rawValue:)),
-    let currency = value["currency"] as? String,
-    let amountMinor = value["amountMinor"].flatMap(jsonInteger),
-    let title = value["title"] as? String,
-    let category = value["category"] as? String,
-    let lentRepaid = value["lentRepaidMinor"], lentRepaid is NSNull || jsonInteger(lentRepaid) != nil
-  else { throw SpentryError(unreadableRecordMessage) }
-  var split: Split?
-  if let splitValue = value["split"], !(splitValue is NSNull) {
-    split = try splitFromJSONValue(splitValue)
-  }
+  let fields = try decodePayload(EntryPayloadFields.self, payload)
   return EntryPayload(
-    memberId: memberId,
+    memberId: fields.memberId,
     projection: EntryProjection(
-      occurredAt: occurredAt, kind: kind, currency: currency, amountMinor: amountMinor, title: title, category: category,
-      lentRepaidMinor: jsonInteger(lentRepaid)
+      occurredAt: fields.occurredAt, kind: fields.kind, currency: fields.currency, amountMinor: fields.amountMinor, title: fields.title,
+      category: fields.category, lentRepaidMinor: fields.lentRepaidMinor
     ),
-    split: split
+    split: fields.split
   )
 }
 
 func parseMemberPayload(_ payload: String) throws -> (memberId: String, displayName: String) {
-  let value = try parsePayload(payload)
-  guard let memberId = value["memberId"] as? String, let displayName = value["displayName"] as? String else {
-    throw SpentryError(unreadableRecordMessage)
-  }
-  return (memberId, displayName)
+  let fields = try decodePayload(MemberPayloadFields.self, payload)
+  return (fields.memberId, fields.displayName)
 }
 
 func parseSettingsPayload(_ payload: String) throws -> (name: String, ratio: Ratio) {
-  let value = try parsePayload(payload)
-  guard let name = value["name"] as? String, let ratio = value["ratio"].flatMap(integerRecord) else {
-    throw SpentryError(unreadableRecordMessage)
-  }
-  return (name, ratio)
+  let fields = try decodePayload(SettingsPayloadFields.self, payload)
+  return (fields.name, fields.ratio)
 }
 
-private func parsePayload(_ payload: String) throws -> [String: Any] {
-  let value = try JSONSerialization.jsonObject(with: Data(payload.utf8), options: .fragmentsAllowed)
-  // JS calls an array an object too; its `v` is then missing, which reads as a newer version.
-  guard let record = value as? [String: Any] ?? (value is [Any] ? [:] : nil) else {
+private struct PayloadVersion: Decodable {
+  var v: Double?
+}
+
+private func decodePayload<Fields: Decodable>(_ type: Fields.Type, _ payload: String) throws -> Fields {
+  let data = Data(payload.utf8)
+  let version: Double?
+  do {
+    version = try JSONDecoder().decode(PayloadVersion.self, from: data).v
+  } catch {
     throw SpentryError(unreadableRecordMessage)
   }
-  guard let version = record["v"].flatMap(jsonNumber), version <= Double(payloadVersion) else {
-    throw SpentryError(newerVersionMessage)
+  guard let version, version <= Double(payloadVersion) else { throw SpentryError(newerVersionMessage) }
+  do {
+    return try JSONDecoder().decode(type, from: data)
+  } catch {
+    throw SpentryError(unreadableRecordMessage)
   }
-  return record
+}
+
+// Optional fields are written as null rather than left out, so phones reading every key still accept them.
+private struct EntryPayloadFields: Codable {
+  var v: Int
+  var memberId: String
+  var occurredAt: String
+  var kind: HouseholdEntry.Kind
+  var currency: String
+  var amountMinor: Int
+  var title: String
+  var category: String
+  var split: Split?
+  var lentRepaidMinor: Int?
+
+  func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(v, forKey: .v)
+    try container.encode(memberId, forKey: .memberId)
+    try container.encode(occurredAt, forKey: .occurredAt)
+    try container.encode(kind, forKey: .kind)
+    try container.encode(currency, forKey: .currency)
+    try container.encode(amountMinor, forKey: .amountMinor)
+    try container.encode(title, forKey: .title)
+    try container.encode(category, forKey: .category)
+    try container.encode(split, forKey: .split)
+    try container.encode(lentRepaidMinor, forKey: .lentRepaidMinor)
+  }
+}
+
+private struct MemberPayloadFields: Codable {
+  var v: Int
+  var memberId: String
+  var displayName: String
+}
+
+private struct SettingsPayloadFields: Codable {
+  var v: Int
+  var name: String
+  var ratio: Ratio
 }

@@ -34,4 +34,10 @@ import Testing
     #expect(try parseSplit(nil) == nil)
     #expect(throws: (any Error).self) { try parseSplit(#"{"ratio":{"a":"half"},"shares":{},"paid":[]}"#) }
   }
+
+  @Test("writes a split it reads back the same") func writesSplit() throws {
+    let split = Split(ratio: ["a": 5000, "b": 5000], shares: ["a": 50, "b": 50], paid: ["b"])
+    #expect(try splitJSON(split) == #"{"paid":["b"],"ratio":{"a":5000,"b":5000},"shares":{"a":50,"b":50}}"#)
+    #expect(try parseSplit(try splitJSON(split)) == split)
+  }
 }

@@ -226,7 +226,7 @@ private final class Fixture {
     ])
     #expect(
       outgoing[0].payload
-        == #"{"v":1,"memberId":"a","occurredAt":"2026-12-02T15:00:00+05:00","kind":"cash","currency":"MVR","amountMinor":60000,"title":"Groceries","category":"groceries","split":null,"lentRepaidMinor":null}"#
+        == #"{"amountMinor":60000,"category":"groceries","currency":"MVR","kind":"cash","lentRepaidMinor":null,"memberId":"a","occurredAt":"2026-12-02T15:00:00+05:00","split":null,"title":"Groceries","v":1}"#
     )
     try markHandedOff(f.db, outgoing)
     #expect(try collectOutgoing(f.db) == [])
@@ -234,7 +234,7 @@ private final class Fixture {
     try setMyDisplayName(f.db, " Aish ")
     #expect(try collectOutgoing(f.db) == [
       OutgoingRecord(
-        recordType: .Member, recordName: "Member-a", revision: 2, payload: #"{"v":1,"memberId":"a","displayName":"Aish"}"#
+        recordType: .Member, recordName: "Member-a", revision: 2, payload: #"{"displayName":"Aish","memberId":"a","v":1}"#
       )
     ])
   }

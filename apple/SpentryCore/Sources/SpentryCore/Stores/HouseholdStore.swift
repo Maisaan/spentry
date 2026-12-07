@@ -126,7 +126,7 @@ public func setShared(_ db: SQLiteConnection, _ transactionId: Int, _ isShared: 
       : nil
     try db.run(
       "UPDATE household_entries SET split_json = ?, local_revision = local_revision + 1 WHERE record_name = ?",
-      split.map(splitJSON),
+      try split.map(splitJSON),
       entry.recordName
     )
   }
@@ -147,7 +147,7 @@ public func setSharePaid(_ db: SQLiteConnection, _ recordName: String, _ memberI
     split.paid = paid.sorted(by: jsStringPrecedes)
     try db.run(
       "UPDATE household_entries SET split_json = ?, local_revision = local_revision + 1 WHERE record_name = ?",
-      splitJSON(split),
+      try splitJSON(split),
       recordName
     )
   }
@@ -219,7 +219,7 @@ public func collectOutgoing(_ db: SQLiteConnection) throws -> [OutgoingRecord] {
         recordType: .Member,
         recordName: memberRecordName(household.myMemberId),
         revision: me.int("revision"),
-        payload: memberPayloadJSON(memberId: household.myMemberId, displayName: me.string("displayName"))
+        payload: try memberPayloadJSON(memberId: household.myMemberId, displayName: me.string("displayName"))
       )
     )
   }
@@ -229,7 +229,7 @@ public func collectOutgoing(_ db: SQLiteConnection) throws -> [OutgoingRecord] {
         recordType: .Settings,
         recordName: settingsRecordName,
         revision: household.settingsRevision,
-        payload: settingsPayloadJSON(name: household.name, ratio: try loadSavedRatio(db))
+        payload: try settingsPayloadJSON(name: household.name, ratio: try loadSavedRatio(db))
       )
     )
   }
@@ -314,7 +314,7 @@ private func applyEntry(_ db: SQLiteConnection, _ recordName: String, _ payload:
     entry.projection.amountMinor,
     entry.projection.title,
     entry.projection.category,
-    entry.split.map(splitJSON),
+    try entry.split.map(splitJSON),
     entry.projection.lentRepaidMinor
   )
 }
@@ -485,7 +485,7 @@ private func applyReconcilePlan(
       projection.title,
       projection.category,
       projection.lentRepaidMinor,
-      split.map(splitJSON),
+      try split.map(splitJSON),
       recordName
     )
   }
@@ -567,8 +567,8 @@ private func loadSavedRatio(_ db: SQLiteConnection) throws -> Ratio {
 
 private func replaceRatio(_ db: SQLiteConnection, _ ratio: Ratio) throws {
   try db.run("DELETE FROM household_ratios")
-  for memberId in jsObjectKeyOrder(ratio.keys) {
-    try db.run("INSERT INTO household_ratios (member_id, basis_points) VALUES (?, ?)", memberId, ratio[memberId]!)
+  for (memberId, basisPoints) in ratio {
+    try db.run("INSERT INTO household_ratios (member_id, basis_points) VALUES (?, ?)", memberId, basisPoints)
   }
 }
 
