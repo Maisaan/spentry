@@ -75,14 +75,3 @@ public struct JsonFileFolder<Entry: Codable>: Sendable {
     return directory
   }
 }
-
-extension KeyedDecodingContainer {
-  /// Times the Swift side wrote as `Double` milliseconds; JS `new Date(ms)` drops any fraction the same way.
-  func decodeEpochMs(forKey key: Key) throws -> EpochMs {
-    EpochMs(try decode(Double.self, forKey: key).rounded(.towardZero))
-  }
-
-  func decodeEpochMsIfPresent(forKey key: Key) throws -> EpochMs? {
-    try decodeIfPresent(Double.self, forKey: key).map { EpochMs($0.rounded(.towardZero)) }
-  }
-}

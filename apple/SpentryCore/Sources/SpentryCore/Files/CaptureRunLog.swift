@@ -1,7 +1,6 @@
 import Foundation
 
 /// One run of the Log Bank SMS intent, started by the Shortcuts automation. Holds no SMS text.
-/// On disk the times are `startedAtMs` and `inboxReceivedAtMs`, as the Expo build reads them.
 public struct CaptureRun: Codable, Equatable, Sendable {
   public enum Outcome: String, Codable, Sendable {
     /// `started` and `stored` mean iOS stopped the run before it finished.
@@ -37,18 +36,6 @@ public struct CaptureRun: Codable, Equatable, Sendable {
     case startedAt = "startedAtMs"
     case messageLength, deviceWasLocked, processAgeSeconds, outcome, failure
     case inboxReceivedAt = "inboxReceivedAtMs"
-  }
-
-  public init(from decoder: any Decoder) throws {
-    let container = try decoder.container(keyedBy: CodingKeys.self)
-    id = try container.decode(String.self, forKey: .id)
-    startedAt = try container.decodeEpochMs(forKey: .startedAt)
-    messageLength = try container.decode(Int.self, forKey: .messageLength)
-    deviceWasLocked = try container.decode(Bool.self, forKey: .deviceWasLocked)
-    processAgeSeconds = try container.decodeIfPresent(Double.self, forKey: .processAgeSeconds)
-    outcome = try container.decode(Outcome.self, forKey: .outcome)
-    failure = try container.decodeIfPresent(String.self, forKey: .failure)
-    inboxReceivedAt = try container.decodeEpochMsIfPresent(forKey: .inboxReceivedAt)
   }
 }
 

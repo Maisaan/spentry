@@ -1,6 +1,5 @@
 import Foundation
 
-/// On disk the time is `receivedAtMs`, as the Expo build wrote it.
 public struct BankSmsInboxEntry: Codable, Equatable, Sendable {
   public let id: String
   public let message: String
@@ -15,13 +14,6 @@ public struct BankSmsInboxEntry: Codable, Equatable, Sendable {
   private enum CodingKeys: String, CodingKey {
     case id, message
     case receivedAt = "receivedAtMs"
-  }
-
-  public init(from decoder: any Decoder) throws {
-    let container = try decoder.container(keyedBy: CodingKeys.self)
-    id = try container.decode(String.self, forKey: .id)
-    message = try container.decode(String.self, forKey: .message)
-    receivedAt = try container.decodeEpochMs(forKey: .receivedAt)
   }
 }
 

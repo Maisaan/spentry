@@ -27,33 +27,6 @@ private func jsonObject(_ file: URL) throws -> NSDictionary {
   try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? NSDictionary)
 }
 
-// The types the Expo build's Swift decoded these files with, for files it left on the phone.
-private struct OldBankSmsInboxEntry: Codable, Equatable {
-  let id: String
-  let message: String
-  let receivedAtMs: Double
-}
-
-private struct OldCaptureRun: Codable, Equatable {
-  enum Outcome: String, Codable { case started, stored, completed, failed }
-  let id: String
-  let startedAtMs: Double
-  let messageLength: Int
-  let deviceWasLocked: Bool
-  let processAgeSeconds: Double?
-  var outcome: Outcome = .started
-  var failure: String?
-  var inboxReceivedAtMs: Double?
-}
-
-private struct OldTransferReply: Codable, Equatable {
-  enum Action: String, Codable { case log, dismiss }
-  var id: String
-  let smsMessage: String
-  let action: Action
-  let text: String?
-}
-
 @Suite struct BankSmsInboxStoreTests {
   @Test func appendsListsOldestFirstAndRemoves() throws {
     let support = try temporaryFolder()
@@ -72,27 +45,25 @@ private struct OldTransferReply: Codable, Equatable {
     #expect(try store.entries() == [later])
   }
 
-  @Test func writesTheShapeTheExpoBuildReads() throws {
+  @Test func writesTheTimeAsReceivedAtMs() throws {
     let support = try temporaryFolder()
     defer { try? FileManager.default.removeItem(at: support) }
     let entry = try BankSmsInboxStore(applicationSupportDirectory: support).append(message: "Transaction from 2207", receivedAt: 1_765_000_000_123)
     let file = support.appendingPathComponent("BankSmsInbox").appendingPathComponent(entry.id + ".json")
 
     #expect(try jsonObject(file) == ["id": entry.id, "message": "Transaction from 2207", "receivedAtMs": 1_765_000_000_123] as NSDictionary)
-    #expect(try JSONDecoder().decode(OldBankSmsInboxEntry.self, from: Data(contentsOf: file))
-      == OldBankSmsInboxEntry(id: entry.id, message: "Transaction from 2207", receivedAtMs: 1_765_000_000_123))
   }
 
-  @Test func readsWhatTheExpoBuildWrote() throws {
+  @Test func readsATimeStoredAsAWholeDouble() throws {
     let support = try temporaryFolder()
     defer { try? FileManager.default.removeItem(at: support) }
     let folder = support.appendingPathComponent("BankSmsInbox")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let old = OldBankSmsInboxEntry(id: "1765000000123-4F1C6D52-0B7E-4E0B-9C61-2D1B5A1E2F30", message: "hello", receivedAtMs: 1_765_000_000_123)
-    try JSONEncoder().encode(old).write(to: folder.appendingPathComponent(old.id + ".json"))
+    let id = "1765000000123-4F1C6D52-0B7E-4E0B-9C61-2D1B5A1E2F30"
+    try Data(#"{"id":"\#(id)","message":"hello","receivedAtMs":1765000000123.0}"#.utf8).write(to: folder.appendingPathComponent(id + ".json"))
 
     #expect(try BankSmsInboxStore(applicationSupportDirectory: support).entries()
-      == [BankSmsInboxEntry(id: old.id, message: "hello", receivedAt: 1_765_000_000_123)])
+      == [BankSmsInboxEntry(id: id, message: "hello", receivedAt: 1_765_000_000_123)])
   }
 
   @Test func skipsAnUndecodableFileAndLeavesItInPlace() throws {
@@ -169,7 +140,7 @@ private struct OldTransferReply: Codable, Equatable {
     #expect(runs.last == newest)
   }
 
-  @Test func writesTheShapeTheExpoBuildReads() throws {
+  @Test func writesTheTimesAsMilliseconds() throws {
     let support = try temporaryFolder()
     defer { try? FileManager.default.removeItem(at: support) }
     let log = CaptureRunLog(applicationSupportDirectory: support)
@@ -184,10 +155,6 @@ private struct OldTransferReply: Codable, Equatable {
       "id": started.id, "startedAtMs": 1_765_000_000_000, "messageLength": 3, "deviceWasLocked": true,
       "processAgeSeconds": 0.75, "outcome": "completed", "inboxReceivedAtMs": 1_765_000_000_010,
     ] as NSDictionary)
-    #expect(try JSONDecoder().decode(OldCaptureRun.self, from: Data(contentsOf: file)) == OldCaptureRun(
-      id: started.id, startedAtMs: 1_765_000_000_000, messageLength: 3, deviceWasLocked: true, processAgeSeconds: 0.75,
-      outcome: .completed, failure: nil, inboxReceivedAtMs: 1_765_000_000_010
-    ))
   }
 
   @Test func leavesOutUnsetOptionalFields() throws {
@@ -198,19 +165,20 @@ private struct OldTransferReply: Codable, Equatable {
     #expect(try jsonObject(file) == ["id": run.id, "startedAtMs": 1, "messageLength": 0, "deviceWasLocked": false, "outcome": "started"] as NSDictionary)
   }
 
-  @Test func readsWhatTheExpoBuildWrote() throws {
+  @Test func readsTimesStoredAsWholeDoubles() throws {
     let support = try temporaryFolder()
     defer { try? FileManager.default.removeItem(at: support) }
     let folder = support.appendingPathComponent("BankSmsCaptureRuns")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let old = OldCaptureRun(
-      id: "1765000000000-4F1C6D52-0B7E-4E0B-9C61-2D1B5A1E2F30", startedAtMs: 1_765_000_000_000, messageLength: 120, deviceWasLocked: true,
-      processAgeSeconds: 1.25, outcome: .stored, failure: "The file couldn't be saved.", inboxReceivedAtMs: 1_765_000_000_004
-    )
-    try JSONEncoder().encode(old).write(to: folder.appendingPathComponent(old.id + ".json"))
+    let id = "1765000000000-4F1C6D52-0B7E-4E0B-9C61-2D1B5A1E2F30"
+    let json = #"""
+      {"id":"\#(id)","startedAtMs":1765000000000.0,"messageLength":120,"deviceWasLocked":true,"processAgeSeconds":1.25,
+       "outcome":"stored","failure":"The file couldn't be saved.","inboxReceivedAtMs":1765000000004.0}
+      """#
+    try Data(json.utf8).write(to: folder.appendingPathComponent(id + ".json"))
 
     #expect(try CaptureRunLog(applicationSupportDirectory: support).runs() == [CaptureRun(
-      id: old.id, startedAt: 1_765_000_000_000, messageLength: 120, deviceWasLocked: true, processAgeSeconds: 1.25,
+      id: id, startedAt: 1_765_000_000_000, messageLength: 120, deviceWasLocked: true, processAgeSeconds: 1.25,
       outcome: .stored, failure: "The file couldn't be saved.", inboxReceivedAt: 1_765_000_000_004
     )])
   }
@@ -273,7 +241,7 @@ private struct OldTransferReply: Codable, Equatable {
     #expect(UUID(uuidString: String(parts[1])) != nil)
   }
 
-  @Test func writesTheShapeTheExpoBuildReads() throws {
+  @Test func writesTextOnlyForLogReplies() throws {
     let container = try temporaryFolder()
     defer { try? FileManager.default.removeItem(at: container) }
     let store = TransferReplyStore(appGroupContainer: container)
@@ -287,11 +255,9 @@ private struct OldTransferReply: Codable, Equatable {
       == ["id": "1765000000000-A", "smsMessage": "otp 1", "action": "log", "text": "Ali, 100"] as NSDictionary)
     #expect(try jsonObject(folder.appendingPathComponent("1765000000500-B.json"))
       == ["id": "1765000000500-B", "smsMessage": "otp 2", "action": "dismiss"] as NSDictionary)
-    #expect(try JSONDecoder().decode(OldTransferReply.self, from: Data(contentsOf: folder.appendingPathComponent("1765000000000-A.json")))
-      == OldTransferReply(id: "1765000000000-A", smsMessage: "otp 1", action: .log, text: "Ali, 100"))
   }
 
-  @Test func readsWhatTheOldExtensionWrote() throws {
+  @Test func readsARepliesFileWrittenByJSONSerialization() throws {
     let container = try temporaryFolder()
     defer { try? FileManager.default.removeItem(at: container) }
     let folder = container.appendingPathComponent("TransferReplies")
