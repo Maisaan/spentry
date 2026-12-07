@@ -12,7 +12,7 @@ func parseBmlCardTransactionSms(_ text: String) -> CardTransaction? {
   guard let groups = bmlCardPurchasePattern.firstMatch(in: text) else { return nil }
 
   let occurredAt = toMaldivesIsoTime(twoDigitYear: groups["year"]!, month: groups["month"]!, day: groups["day"]!, time: groups["time"]!)
-  let amountMinor = toMinorUnits(groups["amount"]!)
+  let amountMinor = hundredths(groups["amount"]!)
   let merchant = groups["merchant"]!.jsTrimmed
   guard let occurredAt, let amountMinor, !merchant.isEmpty else { return nil }
 

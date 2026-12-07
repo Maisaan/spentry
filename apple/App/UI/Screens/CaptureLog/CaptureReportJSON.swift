@@ -9,12 +9,12 @@ func prettyCaptureReportJSON(_ report: CaptureReport) -> String {
 private indirect enum JSValue {
   case null
   case bool(Bool)
-  case number(Double)
+  case number(Int64)
   case string(String)
   case array([JSValue])
   case object([(key: String, value: JSValue)])
 
-  static func integer(_ value: some BinaryInteger) -> JSValue { .number(Double(value)) }
+  static func integer(_ value: some BinaryInteger) -> JSValue { .number(Int64(value)) }
 
   static func optional(_ value: JSValue?) -> JSValue { value ?? .null }
 
@@ -23,7 +23,7 @@ private indirect enum JSValue {
     switch self {
     case .null: return "null"
     case .bool(let value): return value ? "true" : "false"
-    case .number(let value): return value.isFinite ? jsNumberString(value) : "null"
+    case .number(let value): return String(value)
     case .string(let value): return quoted(value)
     case .array(let items):
       if items.isEmpty { return "[]" }
@@ -60,7 +60,7 @@ private func missedPurchaseValue(_ purchase: MissedPurchase) -> JSValue {
     ("merchant", .string(purchase.merchant)),
     ("occurredAt", .string(purchase.occurredAt)),
     ("loggedBy", .string(purchase.loggedBy.rawValue)),
-    ("nearestRunOffsetSeconds", .number(purchase.nearestRunOffsetSeconds)),
+    ("nearestRunOffsetSeconds", .integer(purchase.nearestRunOffsetSeconds)),
   ])
 }
 
@@ -76,7 +76,7 @@ private func reportedRunValue(_ run: ReportedRun) -> JSValue {
       .optional(run.purchase.map { purchase in
         .object([
           ("merchant", .string(purchase.merchant)),
-          ("secondsAfterPurchase", .number(purchase.secondsAfterPurchase)),
+          ("secondsAfterPurchase", .integer(purchase.secondsAfterPurchase)),
         ])
       })
     ),

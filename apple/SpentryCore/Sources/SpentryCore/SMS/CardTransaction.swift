@@ -58,11 +58,3 @@ func toMaldivesIsoTime(twoDigitYear: String, month: String, day: String, time: S
   else { return nil }
   return maldivesIsoTimestamp(instant)
 }
-
-func toMinorUnits(_ amount: String) -> Int? {
-  let pieces = amount.replacingOccurrences(of: ",", with: "").split(separator: ".", omittingEmptySubsequences: false)
-  let whole = jsNumber(String(pieces[0]))
-  let fraction = pieces.count > 1 ? jsNumber(String(pieces[1])) : .nan
-  let minorUnits = whole * 100 + fraction
-  return jsSafeInteger(minorUnits)
-}

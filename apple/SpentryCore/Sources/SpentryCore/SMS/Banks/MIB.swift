@@ -19,7 +19,7 @@ func parseMibTransferSms(_ text: String) -> SmsTransfer? {
   guard let groups = mibTransferPattern.firstMatch(in: text) else { return nil }
 
   let occurredAt = toMaldivesIsoTime(twoDigitYear: groups["year"]!, month: groups["month"]!, day: groups["day"]!, time: groups["time"]!)
-  let amountMinor = toMinorUnits(groups["amount"]!)
+  let amountMinor = hundredths(groups["amount"]!)
   guard let occurredAt, let amountMinor else { return nil }
   return SmsTransfer(bank: .MIB, occurredAt: occurredAt, currency: groups["currency"]!, amountMinor: amountMinor, referenceNo: groups["reference"])
 }
@@ -28,7 +28,7 @@ func parseMibCardTransactionSms(_ text: String) -> CardTransaction? {
   guard let groups = mibPosPurchasePattern.firstMatch(in: text) else { return nil }
 
   let occurredAt = toMaldivesIsoTime(twoDigitYear: groups["year"]!, month: groups["month"]!, day: groups["day"]!, time: "\(groups["time"]!):00")
-  let amountMinor = toMinorUnits(groups["amount"]!)
+  let amountMinor = hundredths(groups["amount"]!)
   let merchant = groups["merchant"]!.jsTrimmed
   guard let occurredAt, let amountMinor, !merchant.isEmpty else { return nil }
 

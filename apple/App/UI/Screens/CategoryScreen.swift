@@ -64,7 +64,7 @@ private struct CategoryTransactions: View {
     let shown = inCategory.filter(fromSource)
     let categoryTotal = homeCurrencyTotal(shown, rates: rates)
     let monthTotal = homeCurrencyTotal(spendingOf(monthTransactions.filter(fromSource)), rates: rates)
-    let share = monthTotal > 0 ? Int(jsRound(Double(categoryTotal) / Double(monthTotal) * 100)) : 0
+    let share = monthTotal > 0 ? Int((Double(categoryTotal) / Double(monthTotal) * 100).roundedHalfUp()) : 0
     let count = shown.count == 1 ? "1 transaction" : "\(shown.count) transactions"
     let sections = groupByDay(shown)
 

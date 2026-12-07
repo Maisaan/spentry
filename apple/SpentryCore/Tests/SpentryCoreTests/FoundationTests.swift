@@ -49,8 +49,6 @@ import Testing
   @Test func trimsLikeJavaScript() {
     #expect("\u{FEFF} hi \n".jsTrimmed == "hi")
     #expect("\u{85}hi".jsTrimmed == "\u{85}hi")
-    #expect(jsRound(-2.5) == -2)
-    #expect(jsRound(2.5) == 3)
   }
 
   @Test func readsEmptyTextAndBlobsWithoutCrashing() throws {

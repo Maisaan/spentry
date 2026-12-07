@@ -20,13 +20,18 @@ public struct CurrencyTotal: CurrencyAmount, Equatable, Hashable, Sendable {
 
 extension StoredTransaction: CurrencyAmount {}
 
+private let amountFormat = FloatingPointFormatStyle<Double>.number
+  .rounded(rule: .toNearestOrAwayFromZero).locale(Locale(identifier: "en_US"))
+
 public func formatAmount(_ amountMinor: Int) -> String {
-  formatLikeIntl(Double(amountMinor) / 100, fractionDigits: 2)
+  (Double(amountMinor) / 100).formatted(amountFormat.precision(.fractionLength(2)))
 }
 
 /// To the nearest whole unit, for compact summaries.
 public func formatRoundedAmount(_ amountMinor: Int) -> String {
-  formatLikeIntl(jsRound(Double(amountMinor) / 100), fractionDigits: 0)
+  let units = (Double(amountMinor) / 100).roundedHalfUp()
+  let sign = units == 0 && amountMinor < 0 ? "-" : ""
+  return sign + units.formatted(amountFormat.precision(.fractionLength(0)))
 }
 
 /// Home-currency amounts go unlabelled; every other currency is named.
@@ -54,8 +59,8 @@ let noConversionRates: ConversionRates = [:]
 func toHomeCurrency(_ total: some CurrencyAmount, rates: ConversionRates) -> Int? {
   if total.currency == homeCurrency { return total.amountMinor }
   guard let rate = rates[total.currency] else { return nil }
-  // JS keeps going with Infinity or numbers past 2^53; an Int can't hold them, so an absurd rate leaves the total unconverted.
-  return jsSafeInteger(jsRound(Double(total.amountMinor) * rate))
+  // An absurd rate leaves the total unconverted rather than overflowing.
+  return Int(exactly: (Double(total.amountMinor) * rate).roundedHalfUp())
 }
 
 /// Spending in the home currency plus every foreign currency that has a conversion rate.
@@ -105,6 +110,22 @@ public func summarizeInHomeCurrency(_ transactions: [some CurrencyAmount], rates
 }
 
 private let conversionRatePattern = JSRegex.compile(#"^[0-9]+(\.[0-9]+)?\z"#)
+
+/// A saved rate as it was typed: `15.42`, `15`.
+public func formatConversionRate(_ rate: Double) -> String {
+  rate.formatted(.number.grouping(.never).precision(.fractionLength(0...20)).locale(Locale(identifier: "en_US_POSIX")))
+}
+
+/// `1,234.5` → 123450: digits with optional thousands commas and at most two decimals, as a count of hundredths.
+func hundredths(_ text: some StringProtocol) -> Int? {
+  let parts = String(text).filter { $0 != "," }.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
+  guard (1...2).contains(parts.count), parts.allSatisfy({ $0.allSatisfy { ("0"..."9").contains($0) } }) else { return nil }
+  let fraction = parts.count == 2 ? parts[1] : ""
+  guard fraction.count <= 2, let whole = Int(parts[0]), let fractionValue = Int(fraction.padding(toLength: 2, withPad: "0", startingAt: 0))
+  else { return nil }
+  let (scaledWhole, overflowed) = whole.multipliedReportingOverflow(by: 100)
+  return overflowed ? nil : scaledWhole + fractionValue
+}
 
 public func parseConversionRate(_ text: String) -> Double? {
   let trimmed = text.jsTrimmed

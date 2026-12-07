@@ -226,7 +226,7 @@ private struct SignedAmount {
 private func readAmount(_ text: String) -> SignedAmount? {
   guard let match = signedAmount.firstMatch(in: text) else { return nil }
   let currency = match[2] ?? match[6]
-  guard let currency, let amountMinor = toMinorUnits("\(match[4]!).\(match[5]!)"), amountMinor != 0 else { return nil }
+  guard let currency, let amountMinor = hundredths("\(match[4]!).\(match[5]!)"), amountMinor != 0 else { return nil }
   return SignedAmount(currency: currency, amountMinor: amountMinor, isNegative: (match[1] ?? match[3]) != nil)
 }
 

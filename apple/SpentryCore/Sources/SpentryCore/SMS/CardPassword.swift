@@ -19,6 +19,6 @@ public struct CardPassword: Equatable, Sendable {
 }
 
 public func parseCardPasswordSms(_ body: String) -> CardPassword? {
-  guard let groups = cardPasswordSms.firstMatch(in: body.jsTrimmed), let amountMinor = toMinorUnits(groups["amount"]!) else { return nil }
+  guard let groups = cardPasswordSms.firstMatch(in: body.jsTrimmed), let amountMinor = hundredths(groups["amount"]!) else { return nil }
   return CardPassword(currency: groups["currency"]!, amountMinor: amountMinor, merchant: groups["merchant"]!.jsTrimmed)
 }

@@ -2,7 +2,7 @@ import Foundation
 
 /// Basis points as a percentage, dropping trailing zeros: 5000 → "50", 3333 → "33.33".
 public func formatPercent(_ basisPoints: Int) -> String {
-  jsNumberString(jsNumber(jsToFixed((Double(basisPoints) / Double(fullRatio)) * 100, fractionDigits: 2)))
+  (Decimal(basisPoints) / 100).formatted(.number.grouping(.never).precision(.fractionLength(0...2)).locale(Locale(identifier: "en_US_POSIX")))
 }
 
 private let percentText = JSRegex.compile(#"^[0-9]{1,3}(\.[0-9]{1,2})?\z"#)
@@ -12,8 +12,8 @@ public func parsePercent(_ text: String) -> Int? {
   var trimmed = text.jsTrimmed
   if trimmed.hasSuffix("%") { trimmed.removeLast() }
   guard percentText.matches(trimmed) else { return nil }
-  let basisPoints = Int(jsRound(jsNumber(trimmed) * 100))
-  return basisPoints <= fullRatio ? basisPoints : nil
+  guard let basisPoints = hundredths(trimmed), basisPoints <= fullRatio else { return nil }
+  return basisPoints
 }
 
 public func describeRatio(members: [HouseholdMember], ratio: Ratio) -> String {

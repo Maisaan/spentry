@@ -5,7 +5,7 @@ struct CurrencySection: View {
   @State private var rateText: String
 
   init() {
-    _rateText = State(initialValue: ConversionSettings.shared.usdRate.map(jsNumberString) ?? "")
+    _rateText = State(initialValue: ConversionSettings.shared.usdRate.map(formatConversionRate) ?? "")
   }
 
   private var isInvalid: Bool {

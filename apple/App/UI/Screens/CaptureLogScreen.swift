@@ -208,9 +208,13 @@ private func describeSavedPurchase(_ purchase: ReportedRun.SavedPurchase) -> Str
   return "\(purchase.merchant) · arrived \(formatDuration(purchase.secondsAfterPurchase)) after the purchase"
 }
 
-private func formatDuration(_ seconds: Double) -> String {
-  if seconds < 90 { return "\(jsNumberString(seconds)) s" }
-  if seconds < 90 * 60 { return "\(jsNumberString(jsRound(seconds / 60))) min" }
-  if seconds < 48 * 3600 { return "\(jsNumberString(jsRound(seconds / 3600))) h" }
-  return "\(jsNumberString(jsRound(seconds / 86_400))) days"
+private func formatDuration(_ seconds: Int) -> String {
+  if seconds < 90 { return "\(seconds) s" }
+  if seconds < 90 * 60 { return "\(wholeUnits(seconds, of: 60)) min" }
+  if seconds < 48 * 3600 { return "\(wholeUnits(seconds, of: 3600)) h" }
+  return "\(wholeUnits(seconds, of: 86_400)) days"
+}
+
+private func wholeUnits(_ seconds: Int, of unitSeconds: Int) -> Int {
+  Int((Double(seconds) / Double(unitSeconds)).roundedHalfUp())
 }

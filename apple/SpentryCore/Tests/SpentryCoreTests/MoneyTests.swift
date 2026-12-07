@@ -82,12 +82,11 @@ private let usdAt15_42: ConversionRates = ["USD": 15.42]
     (1234567.891, "1234567.891"), (0.30000000000000004, "0.30000000000000004"),
   ])
   func showsASavedRate(rate: Double, text: String) {
-    #expect(jsNumberString(rate) == text)
+    #expect(formatConversionRate(rate) == text)
   }
 }
 
-// Expected strings come from Node's Intl.NumberFormat('en', …) and String(number).
-@Suite struct JSNumberFormattingTests {
+@Suite struct NumberFormattingTests {
   @Test(arguments: [
     (0, "0.00", "0"), (1, "0.01", "0"), (-1, "-0.01", "-0"), (5, "0.05", "0"), (99, "0.99", "1"), (100, "1.00", "1"),
     (-147601, "-1,476.01", "-1,476"), (147601, "1,476.01", "1,476"), (100000, "1,000.00", "1,000"),
@@ -98,39 +97,16 @@ private let usdAt15_42: ConversionRates = ["USD": 15.42]
     (-50, "-0.50", "-0"), (-49, "-0.49", "-0"), (-51, "-0.51", "-1"), (50, "0.50", "1"), (149, "1.49", "1"),
     (150, "1.50", "2"), (-150, "-1.50", "-1"), (-250, "-2.50", "-2"), (250, "2.50", "3"),
   ])
-  func formatsAmountsLikeIntl(amountMinor: Int, amount: String, rounded: String) {
+  func formatsAmounts(amountMinor: Int, amount: String, rounded: String) {
     #expect(formatAmount(amountMinor) == amount)
     #expect(formatRoundedAmount(amountMinor) == rounded)
   }
 
-  @Test(arguments: [
-    (1.005, "1.01", "1"), (-1.005, "-1.01", "-1"), (0.125, "0.13", "0"), (-0.001, "-0.00", "-0"), (-0.0, "-0.00", "-0"),
-    (0.0, "0.00", "0"), (0.015, "0.02", "0"), (2.675, "2.68", "3"), (1.045, "1.05", "1"), (-0.005, "-0.01", "-0"),
-    (1e-7, "0.00", "0"), (0.995, "1.00", "1"), (9.995, "10.00", "10"), (999.995, "1,000.00", "1,000"),
-    (999999.995, "1,000,000.00", "1,000,000"), (0.5, "0.50", "1"), (5e-324, "0.00", "0"), (123.456, "123.46", "123"),
-    (1e21, "1,000,000,000,000,000,000,000.00", "1,000,000,000,000,000,000,000"),
-  ])
-  func roundsHalfwayDecimalsAwayFromZero(value: Double, twoDecimals: String, noDecimals: String) {
-    #expect(formatLikeIntl(value, fractionDigits: 2) == twoDecimals)
-    #expect(formatLikeIntl(value, fractionDigits: 0) == noDecimals)
-  }
-
-  @Test(arguments: [
-    (15.42, "15.42"), (15, "15"), (1e21, "1e+21"), (1e-7, "1e-7"), (0.000001, "0.000001"), (1.5e300, "1.5e+300"),
-    (1.2345678901234568e20, "123456789012345680000"), (0.1, "0.1"), (100, "100"), (1e20, "100000000000000000000"),
-    (1.2345e-7, "1.2345e-7"), (5e-324, "5e-324"), (1.7976931348623157e308, "1.7976931348623157e+308"), (4.35, "4.35"),
-    (0.30000000000000004, "0.30000000000000004"), (0, "0"), (-2.5, "-2.5"),
-  ])
-  func writesNumbersLikeJSString(value: Double, text: String) {
-    #expect(jsNumberString(value) == text)
-  }
-
-  @Test func roundsLikeMathRound() {
-    #expect(jsRound(0.49999999999999994) == 0)
-    #expect(jsRound(2.5) == 3)
-    #expect(jsRound(-2.5) == -2)
-    #expect(jsRound(-0.4).sign == .minus)
-    #expect(jsRound(4503599627370497) == 4503599627370497)
+  @Test func roundsHalvesUp() {
+    #expect(0.49999999999999994.roundedHalfUp() == 0)
+    #expect(2.5.roundedHalfUp() == 3)
+    #expect((-2.5).roundedHalfUp() == -2)
+    #expect(4503599627370497.0.roundedHalfUp() == 4503599627370497)
   }
 
   @Test func leavesATotalUnconvertedWhenTheRateIsTooLargeForAnAmount() {

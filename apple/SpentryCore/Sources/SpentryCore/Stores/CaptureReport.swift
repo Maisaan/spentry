@@ -6,9 +6,9 @@ private let appJustLaunchedSeconds: Double = 10
 public struct ReportedRun: Equatable, Sendable, Identifiable {
   public struct SavedPurchase: Equatable, Sendable {
     public var merchant: String
-    public var secondsAfterPurchase: Double
+    public var secondsAfterPurchase: Int
 
-    public init(merchant: String, secondsAfterPurchase: Double) {
+    public init(merchant: String, secondsAfterPurchase: Int) {
       self.merchant = merchant
       self.secondsAfterPurchase = secondsAfterPurchase
     }
@@ -37,9 +37,9 @@ public struct MissedPurchase: Equatable, Sendable {
   /// `pasted` or `password`.
   public var loggedBy: SmsPurchase.LoggedBy
   /// Negative when the nearest run came before the purchase.
-  public var nearestRunOffsetSeconds: Double
+  public var nearestRunOffsetSeconds: Int
 
-  public init(merchant: String, occurredAt: String, loggedBy: SmsPurchase.LoggedBy, nearestRunOffsetSeconds: Double) {
+  public init(merchant: String, occurredAt: String, loggedBy: SmsPurchase.LoggedBy, nearestRunOffsetSeconds: Int) {
     self.merchant = merchant
     self.occurredAt = occurredAt
     self.loggedBy = loggedBy
@@ -122,7 +122,7 @@ private func reportRun(_ run: CaptureRun, _ purchaseByReceivedAt: [String: SmsPu
     purchase: purchase.flatMap { purchase in
       guard purchase.loggedBy == .automation, let purchasedAt = parseInstant(purchase.occurredAt) else { return nil }
       return ReportedRun.SavedPurchase(
-        merchant: purchase.merchant, secondsAfterPurchase: jsRound(Double(run.startedAt - purchasedAt) / 1000)
+        merchant: purchase.merchant, secondsAfterPurchase: wholeSeconds(run.startedAt - purchasedAt)
       )
     }
   )
@@ -136,6 +136,10 @@ private func problemWith(_ run: CaptureRun) -> String? {
   return nil
 }
 
-private func nearestRunOffsetSeconds(_ runs: [CaptureRun], _ purchaseAt: EpochMs) -> Double? {
-  runs.map { $0.startedAt - purchaseAt }.min { abs($0) < abs($1) }.map { jsRound(Double($0) / 1000) }
+private func nearestRunOffsetSeconds(_ runs: [CaptureRun], _ purchaseAt: EpochMs) -> Int? {
+  runs.map { $0.startedAt - purchaseAt }.min { abs($0) < abs($1) }.map(wholeSeconds)
+}
+
+private func wholeSeconds(_ milliseconds: EpochMs) -> Int {
+  Int((Double(milliseconds) / 1000).roundedHalfUp())
 }

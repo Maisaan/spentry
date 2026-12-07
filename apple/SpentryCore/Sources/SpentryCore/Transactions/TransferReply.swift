@@ -45,9 +45,6 @@ public func parseAmount(_ text: String, defaultCurrency: String = homeCurrency) 
   let (currencyBefore, amount, currencyAfter) = (match[1], match[2]!, match[3])
   if currencyBefore != nil && currencyAfter != nil { return nil }
 
-  let pieces = amount.split(separator: ".", omittingEmptySubsequences: false)
-  let fraction = pieces.count > 1 ? String(pieces[1]) : ""
-  let paddedFraction = fraction + String(repeating: "0", count: max(0, 2 - fraction.count))
-  guard let amountMinor = toMinorUnits("\(pieces[0]).\(paddedFraction)"), amountMinor != 0 else { return nil }
+  guard let amountMinor = hundredths(amount), amountMinor != 0 else { return nil }
   return ParsedAmount(currency: (currencyBefore ?? currencyAfter ?? defaultCurrency).uppercased(), amountMinor: amountMinor)
 }
