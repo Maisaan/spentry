@@ -42,8 +42,7 @@ private struct SelectionSummaryPanel: View {
       }
       header
     }
-    // Open, it holds a table over a busy list, so the glass is frosted enough to read through.
-    .glassEffect(isOpen ? .regular.tint(Colors.background.opacity(0.75)) : .regular, in: .rect(cornerRadius: barHeight / 2))
+    .glassEffect(.regular, in: .rect(cornerRadius: barHeight / 2))
   }
 
   private var header: some View {
