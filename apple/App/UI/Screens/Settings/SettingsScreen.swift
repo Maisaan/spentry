@@ -31,7 +31,6 @@ struct SettingsScreen: View {
     }
     .scrollDismissesKeyboard(.interactively)
     .navigationTitle("Settings")
-    .backButtonTitle("Settings")
     .navigationBarTitleDisplayMode(.large)
     .task { await lastCapture.observe(session.database) }
   }

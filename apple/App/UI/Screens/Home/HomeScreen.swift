@@ -41,7 +41,6 @@ struct HomeScreen: View {
     let title = monthTitle(overview.value?.month ?? month, today: today)
     content(today: today)
       .navigationTitle(title)
-      .backButtonTitle(title)
       .navigationBarTitleDisplayMode(.large)
       .toolbar {
         if selection.isActive {
