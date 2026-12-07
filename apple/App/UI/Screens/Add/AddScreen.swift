@@ -121,7 +121,8 @@ struct AddScreen: View {
       if slip != nil {
         HStack(spacing: 10) {
           Text("Self transfer").appFont(size: 15).foregroundStyle(Colors.secondaryLabel)
-          NativeSwitch(label: "Self transfer", isOn: $isSelfTransfer)
+          Toggle("Self transfer", isOn: $isSelfTransfer)
+            .labelsHidden()
         }
         .padding(.top, 16)
       }

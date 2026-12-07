@@ -45,9 +45,11 @@ struct HouseholdSection: View {
       DetailGroup {
         DetailField(spacing: 10) {
           HouseholdLabel(text: "Visible to household")
-          NativeSwitch(label: "Visible to household", value: state.isVisible) { isOn in
-            change { try setHouseholdVisibility($0, id, isOn) }
-          }
+          Toggle(
+            "Visible to household",
+            isOn: Binding(get: { state.isVisible }, set: { isOn in change { try setHouseholdVisibility($0, id, isOn) } })
+          )
+          .labelsHidden()
         }
         if let entry, transaction.lending == nil {
           SwitchRow(label: "Shared", value: entry.split != nil) { isOn in
@@ -92,10 +94,14 @@ private struct ShareRows: View {
         } else {
           HStack(spacing: 8) {
             ShareValue(text: "Paid")
-            NativeSwitch(label: "\(household.memberLabel(memberId)) paid", value: split.paid.contains(memberId)) { isOn in
-              let recordName = entry.recordName
-              change { try setSharePaid($0, recordName, memberId, isOn) }
-            }
+            Toggle(
+              "\(household.memberLabel(memberId)) paid",
+              isOn: Binding(get: { split.paid.contains(memberId) }, set: { isOn in
+                let recordName = entry.recordName
+                change { try setSharePaid($0, recordName, memberId, isOn) }
+              })
+            )
+            .labelsHidden()
           }
         }
       }

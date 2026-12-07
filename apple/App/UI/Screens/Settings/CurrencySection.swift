@@ -15,9 +15,14 @@ struct CurrencySection: View {
   var body: some View {
     SettingsSection(title: "Currency", footer: isInvalid ? "Enter a number like 15.42." : nil, isFooterError: true) {
       SettingsRow("Convert USD to \(homeCurrency)", icon: .dollarCircle, iconColor: .green) {
-        NativeSwitch(label: "Convert USD to \(homeCurrency)", value: ConversionSettings.shared.convertsUsd) { converts in
-          saveSetting { try ConversionSettings.shared.setConvertsUsd(converts) }
-        }
+        Toggle(
+          "Convert USD to \(homeCurrency)",
+          isOn: Binding(
+            get: { ConversionSettings.shared.convertsUsd },
+            set: { converts in saveSetting { try ConversionSettings.shared.setConvertsUsd(converts) } }
+          )
+        )
+        .labelsHidden()
       }
       if ConversionSettings.shared.convertsUsd {
         SettingsRow("1 USD", icon: .arrowSwapHorizontal, iconColor: .teal, value: homeCurrency) {

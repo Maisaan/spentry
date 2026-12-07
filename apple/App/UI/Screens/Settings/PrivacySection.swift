@@ -13,12 +13,12 @@ struct PrivacySection: View {
       isFooterError: true
     ) {
       SettingsRow("Require Face ID", icon: .lock, iconColor: .gray) {
-        NativeSwitch(
-          label: "Require Face ID",
-          value: appLock.state.isRequired,
-          isDisabled: isConfirmingFaceId,
-          onValueChange: changeFaceIdRequirement
+        Toggle(
+          "Require Face ID",
+          isOn: Binding(get: { appLock.state.isRequired }, set: { changeFaceIdRequirement($0) })
         )
+        .labelsHidden()
+        .disabled(isConfirmingFaceId)
       }
     }
   }
