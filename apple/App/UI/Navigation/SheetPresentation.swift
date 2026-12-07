@@ -40,15 +40,16 @@ private struct SheetBackground: ViewModifier {
   }
 }
 
-/// The sheet is as tall as what it shows.
+/// The sheet is as tall as what it shows, and scrolls once that's taller than the screen allows.
 private struct FitContentDetent: ViewModifier {
   @State private var height: CGFloat = 0
 
   func body(content: Content) -> some View {
-    content
-      .fixedSize(horizontal: false, vertical: true)
-      .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-      .presentationDetents(height > 0 ? [.height(height)] : [.medium])
+    ScrollView {
+      content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+    }
+    .scrollBounceBehavior(.basedOnSize)
+    .presentationDetents(height > 0 ? [.height(height)] : [.medium])
   }
 }
 
