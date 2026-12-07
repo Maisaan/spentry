@@ -122,7 +122,7 @@ private func layOut(_ lines: [RecognizedLine]) -> (header: [String], fields: [Fi
     labels.insert(index)
     fields.append(Field(name: name, label: label, center: centerOf(line)))
   }
-  fields = stableSorted(fields) { $0.center - $1.center }
+  fields.sort { $0.center < $1.center }
   if fields.isEmpty { return (toRows(lines).map(\.text), fields) }
 
   let rowGap = medianGap(fields.map(\.center))
@@ -156,7 +156,7 @@ private func fieldFor(_ center: Double, _ fields: [Field], _ rowGap: Double) -> 
 }
 
 private func toRows(_ lines: [RecognizedLine]) -> [SlipRow] {
-  let sorted = stableSorted(lines) { centerOf($0) - centerOf($1) }
+  let sorted = lines.sorted { centerOf($0) < centerOf($1) }
   var rows: [[RecognizedLine]] = []
   for line in sorted {
     if let row = rows.last, abs(centerOf(row[0]) - centerOf(line)) < min(row[0].height, line.height) / 2 {
@@ -167,17 +167,9 @@ private func toRows(_ lines: [RecognizedLine]) -> [SlipRow] {
   }
   return rows.map { row in
     // The TS sorts the row in place before reading its center, so the center is the leftmost line's.
-    let byLeft = stableSorted(row) { $0.left - $1.left }
+    let byLeft = row.sorted { $0.left < $1.left }
     return SlipRow(text: byLeft.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }.joined(separator: " "), center: centerOf(byLeft[0]))
   }
-}
-
-/// `Array.prototype.sort` with a numeric comparator: stable, so equal elements keep their order.
-private func stableSorted<T>(_ elements: [T], by compare: (T, T) -> Double) -> [T] {
-  elements.enumerated().sorted { a, b in
-    let order = compare(a.element, b.element)
-    return order != 0 ? order < 0 : a.offset < b.offset
-  }.map(\.element)
 }
 
 private func centerOf(_ line: RecognizedLine) -> Double {
@@ -258,7 +250,7 @@ private func nameIn(_ rows: [String]) -> String? {
 private func isSamePerson(_ from: String?, _ to: String?) -> Bool {
   let normalize = { (name: String) in name.lowercased().replacing(/\s+/, with: " ").trimmingCharacters(in: .whitespacesAndNewlines) }
   guard let from, let to else { return false }
-  return normalize(from).utf16.elementsEqual(normalize(to).utf16)
+  return normalize(from) == normalize(to)
 }
 
 private func readRecipient(_ to: [String], _ description: [String]) -> String? {

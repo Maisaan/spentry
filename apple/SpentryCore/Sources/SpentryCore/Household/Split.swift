@@ -34,25 +34,22 @@ func splitAmount(_ amountMinor: Int, _ ratio: Ratio) -> Shares {
 
 /// Largest remainder, ties to the lower member id, so every device arrives at the same shares.
 private func distribute(_ total: Int, _ weights: [String: Int]) -> [String: Int] {
-  let ids = weights.keys.sorted()
-  let weightSum = ids.reduce(0.0) { $0 + Double(weights[$1]!) }
-  if weightSum == 0 { return Dictionary(uniqueKeysWithValues: ids.map { ($0, 0) }) }
+  let byId = weights.sorted { $0.key < $1.key }
+  let weightSum = byId.reduce(0.0) { $0 + Double($1.value) }
+  if weightSum == 0 { return weights.mapValues { _ in 0 } }
 
   // The same Double arithmetic as JS numbers, so remainders and their order match the TS app exactly.
-  let exact = ids.map { id in (id: id, value: Double(total) * Double(weights[id]!) / weightSum) }
-  var result = Dictionary(uniqueKeysWithValues: exact.map { ($0.id, Int($0.value.rounded(.down))) })
-  var left = total - ids.reduce(0) { $0 + result[$1]! }
-  let byRemainder = exact.enumerated().sorted { a, b in
-    let remainderA = a.element.value - a.element.value.rounded(.down)
-    let remainderB = b.element.value - b.element.value.rounded(.down)
-    return remainderA != remainderB ? remainderA > remainderB : a.offset < b.offset
+  var shares = byId.map { id, weight in
+    let exact = Double(total) * Double(weight) / weightSum
+    return (id: id, share: Int(exact.rounded(.down)), remainder: exact - exact.rounded(.down))
   }
-  for (_, entry) in byRemainder {
+  var left = total - shares.reduce(0) { $0 + $1.share }
+  for index in shares.indices.sorted(by: { shares[$0].remainder > shares[$1].remainder }) {
     if left == 0 { break }
-    result[entry.id]! += 1
+    shares[index].share += 1
     left -= 1
   }
-  return result
+  return Dictionary(uniqueKeysWithValues: shares.map { ($0.id, $0.share) })
 }
 
 func parseSplit(_ json: String?) throws -> Split? {

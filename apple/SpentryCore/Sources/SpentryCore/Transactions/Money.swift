@@ -40,15 +40,15 @@ public func formatMoney(_ total: some CurrencyAmount) -> String {
 }
 
 func totalsByCurrency(_ transactions: [some CurrencyAmount]) -> [CurrencyTotal] {
-  var currencies: [String] = []
-  var totals: [String: Int] = [:]
+  var totals: [CurrencyTotal] = []
   for transaction in transactions {
-    if totals[transaction.currency] == nil { currencies.append(transaction.currency) }
-    totals[transaction.currency, default: 0] += transaction.amountMinor
+    if let index = totals.firstIndex(where: { $0.currency == transaction.currency }) {
+      totals[index].amountMinor += transaction.amountMinor
+    } else {
+      totals.append(CurrencyTotal(currency: transaction.currency, amountMinor: transaction.amountMinor))
+    }
   }
-  return currencies
-    .map { CurrencyTotal(currency: $0, amountMinor: totals[$0]!) }
-    .sorted { homeCurrencyFirst($0.currency, $1.currency) }
+  return totals.sorted { homeCurrencyFirst($0.currency, $1.currency) }
 }
 
 /// Home-currency units per one unit of each foreign currency.

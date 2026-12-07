@@ -79,16 +79,15 @@ public struct GroupTotal: Equatable, Hashable, Sendable {
 
 /// Spending per group in the home currency, largest first; currencies without a rate are left out.
 public func homeCurrencyTotalsByGroup(_ spending: [Spending], rates: ConversionRates) -> [GroupTotal] {
-  var groups: [SpendingGroupId] = []
-  var totals: [SpendingGroupId: Int] = [:]
+  var totals: [GroupTotal] = []
   for entry in spending {
     guard let homeAmountMinor = toHomeCurrency(entry, rates: rates) else { continue }
-    if totals[entry.group] == nil { groups.append(entry.group) }
-    totals[entry.group, default: 0] += homeAmountMinor
+    if let index = totals.firstIndex(where: { $0.group == entry.group }) {
+      totals[index].amountMinor += homeAmountMinor
+    } else {
+      totals.append(GroupTotal(group: entry.group, amountMinor: homeAmountMinor))
+    }
   }
-  // Equal totals keep the order their groups first appeared in, as JS's stable sort does.
-  return groups.enumerated()
-    .map { (order: $0.offset, total: GroupTotal(group: $0.element, amountMinor: totals[$0.element]!)) }
-    .sorted { $0.total.amountMinor != $1.total.amountMinor ? $0.total.amountMinor > $1.total.amountMinor : $0.order < $1.order }
-    .map(\.total)
+  // Swift's sort is stable, so equal totals keep the order their groups first appeared in.
+  return totals.sorted { $0.amountMinor > $1.amountMinor }
 }

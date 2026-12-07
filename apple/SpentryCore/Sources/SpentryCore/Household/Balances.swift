@@ -34,8 +34,7 @@ public func outstandingBalances(_ entries: [SplitEntry], me: String) -> [MemberB
   for entry in entries {
     guard let split = entry.split else { continue }
     let payer = entry.memberId
-    for memberId in split.shares.keys.sorted() {
-      let share = split.shares[memberId]!
+    for (memberId, share) in split.shares.sorted(by: { $0.key < $1.key }) {
       if memberId == payer || share == 0 || split.paid.contains(memberId) { continue }
       if payer == me {
         balances[balanceIndex(memberId, entry.currency)].owedToMeMinor += share
