@@ -2,12 +2,12 @@ import SpentryCore
 import SwiftUI
 import os
 
-private let iconSize: CGFloat = 32
 private let rowInset: CGFloat = 16
-private let iconGap: CGFloat = 14
+private let shareFillOpacity = 0.28
+private let openAnimation = Animation.smooth(duration: 0.45)
 private let log = Logger(category: "SpendingBreakdown")
 
-/// The colour bar of the month's spending per group; tapping it shows rows that open each group.
+/// The month's spending per group: a colour bar that opens into a row per group, each tinted to its share.
 struct SpendingBreakdown: View {
   let spending: [Spending]
   let rates: ConversionRates
@@ -22,21 +22,25 @@ struct SpendingBreakdown: View {
   var body: some View {
     let totals = homeCurrencyTotalsByGroup(spending, rates: rates)
     if !totals.isEmpty {
-      VStack(alignment: .leading, spacing: 12) {
-        barToggle(totals)
-        if isOpen && convertedTotals.contains(where: { $0.currency != homeCurrency }) {
-          BreakdownGroup {
-            ForEach(Array(convertedTotals.enumerated()), id: \.element.currency) { index, total in
-              CurrencyRow(total: total, hasDivider: index > 0)
-            }
-          }
-        }
+      VStack(alignment: .leading, spacing: 0) {
         if isOpen {
-          BreakdownGroup {
-            ForEach(Array(totals.enumerated()), id: \.element.group) { index, total in
-              GroupRow(total: total, largestMinor: totals[0].amountMinor, hasDivider: index > 0) { open(total.group) }
+          VStack(alignment: .leading, spacing: 6) {
+            header
+            VStack(spacing: 12) {
+              if convertedTotals.contains(where: { $0.currency != homeCurrency }) {
+                BreakdownGroup {
+                  ForEach(Array(convertedTotals.enumerated()), id: \.element.currency) { index, total in
+                    CurrencyRow(total: total, hasDivider: index > 0)
+                  }
+                }
+              }
+              GroupRows(totals: totals, open: open)
             }
           }
+          .transition(RevealTransition())
+        } else {
+          barToggle(totals)
+            .transition(.opacity)
         }
       }
       .padding(.top, 16)
@@ -47,7 +51,7 @@ struct SpendingBreakdown: View {
     Button(action: toggle) {
       HStack(spacing: 10) {
         SpendingBar(totals: totals)
-        Chevron(direction: isOpen ? .up : .down, size: 13)
+        Chevron(direction: .down, size: 13)
       }
       .padding(.vertical, 8)
       .contentShape(Rectangle())
@@ -55,7 +59,25 @@ struct SpendingBreakdown: View {
     .buttonStyle(UnstyledButtonStyle())
     .padding(.vertical, -8)
     .accessibilityLabel("Spending breakdown")
-    .accessibilityValue(isOpen ? "expanded" : "collapsed")
+    .accessibilityValue("collapsed")
+  }
+
+  private var header: some View {
+    Button(action: toggle) {
+      HStack {
+        Text("Spending by category")
+          .appFont(size: 13, weight: .semibold)
+          .foregroundStyle(Colors.secondaryLabel)
+        Spacer(minLength: 0)
+        Chevron(direction: .up, size: 13)
+      }
+      .padding(.vertical, 8)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(UnstyledButtonStyle())
+    .padding(.vertical, -8)
+    .accessibilityLabel("Spending breakdown")
+    .accessibilityValue("expanded")
   }
 
   private func toggle() {
@@ -64,7 +86,7 @@ struct SpendingBreakdown: View {
     } catch {
       log.error("Couldn't save the breakdown's open state: \(error, privacy: .public)")
     }
-    isOpen.toggle()
+    withAnimation(openAnimation) { isOpen.toggle() }
   }
 
   private func open(_ group: SpendingGroupId) {
@@ -81,6 +103,20 @@ func isSpendingBreakdownSavedOpen(_ settings: SettingsStore) -> Bool {
   } catch {
     log.error("Couldn't read the breakdown's open state: \(error, privacy: .public)")
     return false
+  }
+}
+
+extension EnvironmentValues {
+  @Entry fileprivate var isBreakdownRevealed = true
+}
+
+/// Fades the open breakdown in and tells its rows, which stagger their own entrance off it.
+/// A transition only runs on an animated insertion, so rows already open at launch or scrolled back into view stay still.
+private struct RevealTransition: Transition {
+  func body(content: Content, phase: TransitionPhase) -> some View {
+    content
+      .opacity(phase.isIdentity ? 1 : 0)
+      .environment(\.isBreakdownRevealed, phase.isIdentity)
   }
 }
 
@@ -118,91 +154,110 @@ private struct BreakdownGroup<Content: View>: View {
   }
 }
 
+/// The home currency's own spending, then each converted currency with its original amount beside the code;
+/// the right column is all home currency, so it adds up to the month's total.
 private struct CurrencyRow: View {
   let total: ConvertedTotal
   let hasDivider: Bool
 
   var body: some View {
-    let label = total.currency == homeCurrency
-      ? "Spent in \(homeCurrency)"
-      : "\(total.currency) \(formatAmount(total.amountMinor))"
+    let isHome = total.currency == homeCurrency
+    let original = formatAmount(total.amountMinor)
     let amount = formatAmount(total.homeAmountMinor)
-    HStack {
-      Text(label)
-        .appFont(size: 17, lineHeight: 22)
+    HStack(spacing: 8) {
+      Text(total.currency)
+        .appFont(size: 17, weight: .semibold, lineHeight: 22)
         .foregroundStyle(Colors.label)
+      if !isHome {
+        Text(original)
+          .appFont(size: 17, lineHeight: 22)
+          .monospacedDigit()
+          .foregroundStyle(Colors.secondaryLabel)
+      }
       Spacer(minLength: 0)
       Text(amount)
         .appFont(size: 17, lineHeight: 22)
         .monospacedDigit()
-        .foregroundStyle(Colors.secondaryLabel)
+        .foregroundStyle(Colors.label)
     }
     .padding(.horizontal, rowInset)
-    .padding(.vertical, 12)
+    .padding(.vertical, 11)
     .overlay(alignment: .top) {
       if hasDivider { Hairline().padding(.leading, rowInset) }
     }
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel("\(label), \(homeCurrency) \(amount)")
+    .accessibilityLabel(isHome ? "Spent in \(homeCurrency), \(amount)" : "\(total.currency) \(original), \(homeCurrency) \(amount)")
   }
 }
 
-private struct GroupRow: View {
-  let total: GroupTotal
-  let largestMinor: Int
-  let hasDivider: Bool
-  let onPress: () -> Void
+private struct GroupRows: View {
+  let totals: [GroupTotal]
+  let open: (SpendingGroupId) -> Void
 
   var body: some View {
-    let label = spendingGroupById(total.group).label
+    let sum = totals.reduce(0) { $0 + $1.amountMinor }
+    BreakdownGroup {
+      ForEach(Array(totals.enumerated()), id: \.element.group) { index, total in
+        GroupRow(total: total, sumMinor: sum, largestMinor: totals[0].amountMinor, index: index) { open(total.group) }
+      }
+    }
+  }
+}
+
+/// A row tinted behind its text to the group's share of the largest group, so the rows read as a bar chart.
+private struct GroupRow: View {
+  let total: GroupTotal
+  let sumMinor: Int
+  let largestMinor: Int
+  let index: Int
+  let onPress: () -> Void
+
+  @Environment(\.isBreakdownRevealed) private var isRevealed
+
+  var body: some View {
+    let group = spendingGroupById(total.group)
+    let color = categoryColor(total.group)
     let amount = formatRoundedAmount(total.amountMinor)
+    let share = formatShare(total.amountMinor, of: sumMinor)
+    let fraction = CGFloat(total.amountMinor) / CGFloat(largestMinor)
     Button(action: onPress) {
-      HStack(spacing: iconGap) {
-        CategoryIcon(group: total.group, size: iconSize)
-        VStack(spacing: 8) {
-          HStack {
-            Text(label)
-              .appFont(size: 17, lineHeight: 22)
-              .foregroundStyle(Colors.label)
-            Spacer(minLength: 0)
-            HStack(spacing: 6) {
-              Text(amount)
-                .appFont(size: 17, lineHeight: 22)
-                .monospacedDigit()
-                .foregroundStyle(Colors.secondaryLabel)
-              Chevron(size: 13)
-            }
-          }
-          Meter(fraction: CGFloat(total.amountMinor) / CGFloat(largestMinor), color: categoryColor(total.group))
+      HStack(spacing: 10) {
+        IconsaxIcon(name: IconsaxIconName(group.icon), size: 18, color: color)
+        Text(group.label)
+          .appFont(size: 17, lineHeight: 22)
+          .foregroundStyle(Colors.label)
+        Spacer(minLength: 0)
+        Text(amount)
+          .appFont(size: 17, lineHeight: 22)
+          .monospacedDigit()
+          .foregroundStyle(Colors.label)
+        Text(share)
+          .appFont(size: 13)
+          .monospacedDigit()
+          .foregroundStyle(Colors.secondaryLabel)
+          .frame(minWidth: 32, alignment: .trailing)
+      }
+      .opacity(isRevealed ? 1 : 0)
+      .offset(y: isRevealed ? 0 : -3)
+      .animation(revealAnimation(after: 0.08), value: isRevealed)
+      .padding(.horizontal, 14)
+      .padding(.vertical, 11)
+      .background(alignment: .leading) {
+        GeometryReader { geometry in
+          color.opacity(shareFillOpacity)
+            .frame(width: geometry.size.width * (isRevealed ? fraction : 0))
+            .animation(revealAnimation(after: 0.12), value: isRevealed)
         }
       }
-      .padding(.horizontal, rowInset)
-      // Extra bottom padding offsets the space above the label's capitals.
-      .padding(.top, 11)
-      .padding(.bottom, 16)
       .overlay(alignment: .top) {
-        if hasDivider { Hairline().padding(.leading, rowInset + iconSize + iconGap) }
+        if index > 0 { Hairline() }
       }
     }
     .buttonStyle(PressHighlightButtonStyle(pressed: Colors.fill))
-    .accessibilityLabel("\(label), \(amount)")
+    .accessibilityLabel("\(group.label), \(amount), \(share)")
   }
-}
 
-private struct Meter: View {
-  let fraction: CGFloat
-  let color: Color
-
-  var body: some View {
-    Colors.fill
-      .frame(height: 4)
-      .overlay(alignment: .leading) {
-        GeometryReader { geometry in
-          color
-            .frame(width: geometry.size.width * fraction)
-            .clipShape(RoundedRectangle(cornerRadius: 2))
-        }
-      }
-      .clipShape(RoundedRectangle(cornerRadius: 2))
+  private func revealAnimation(after delay: Double) -> Animation {
+    isRevealed ? .smooth(duration: 0.5).delay(delay + Double(index) * 0.022) : .smooth(duration: 0.2)
   }
 }

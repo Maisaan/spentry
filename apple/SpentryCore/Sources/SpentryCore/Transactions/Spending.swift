@@ -91,3 +91,10 @@ public func homeCurrencyTotalsByGroup(_ spending: [Spending], rates: ConversionR
   // Swift's sort is stable, so equal totals keep the order their groups first appeared in.
   return totals.sorted { $0.amountMinor > $1.amountMinor }
 }
+
+/// A part's share of a whole as a whole percentage, with a sliver above zero shown as "<1%" rather than "0%".
+public func formatShare(_ partMinor: Int, of wholeMinor: Int) -> String {
+  guard wholeMinor > 0, partMinor > 0 else { return "0%" }
+  let percent = Double(partMinor) / Double(wholeMinor) * 100
+  return percent < 1 ? "<1%" : "\(Int(percent.roundedHalfUp()))%"
+}

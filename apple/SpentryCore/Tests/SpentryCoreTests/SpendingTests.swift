@@ -116,3 +116,20 @@ private func owing(_ owedMinor: Int, _ repaidMinor: Int) -> Lending {
     #expect(SpendingGroupId(rawValue: "nope") == nil)
   }
 }
+
+@Suite("formatShare") struct FormatShareTests {
+  @Test func roundsToWholePercent() {
+    #expect(formatShare(1210000, of: 3102600) == "39%")
+    #expect(formatShare(50, of: 200) == "25%")
+    #expect(formatShare(3, of: 200) == "2%")
+  }
+
+  @Test func showsASliverAsLessThanOnePercent() {
+    #expect(formatShare(8500, of: 3102600) == "<1%")
+  }
+
+  @Test func showsNothingAsZero() {
+    #expect(formatShare(0, of: 200) == "0%")
+    #expect(formatShare(100, of: 0) == "0%")
+  }
+}
