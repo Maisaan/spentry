@@ -19,7 +19,7 @@ private func migratedDatabase() throws -> SQLiteConnection {
   return db
 }
 
-/// A database at schema version `version`, with migrations run as plain statements like the TS tests do.
+/// A database at schema version `version`, built by running that many migrations directly.
 private func databaseAtVersion(_ version: Int) throws -> SQLiteConnection {
   let db = try SQLiteConnection.inMemory()
   try db.execute("PRAGMA foreign_keys = ON;")

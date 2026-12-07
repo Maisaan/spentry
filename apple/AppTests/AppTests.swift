@@ -93,7 +93,7 @@ struct StartupTests {
     var directories = try temporaryAppDirectories(database: parent.appendingPathComponent("Database"))
     directories.legacyDatabase = parent.appendingPathComponent("SQLite")
     try FileManager.default.createDirectory(
-      at: directories.legacyDatabase.appendingPathComponent("ExpoSQLiteStorage"), withIntermediateDirectories: true
+      at: directories.legacyDatabase.appendingPathComponent(legacySettingsFileName), withIntermediateDirectories: true
     )
 
     let services = AppServices(directories: directories, householdCloud: OfflineCloud())
@@ -327,7 +327,7 @@ struct ConversionSettingsTests {
     (UIApplication.didBecomeActiveNotification, .active, .active),
     (UIApplication.didBecomeActiveNotification, .inactive, .inactive),
   ])
-  func reportsWhatReactNativesAppStateDid(
+  func reportsTheActivityEachNotificationMeans(
     notification: Notification.Name, applicationState: UIApplication.State, activity: AppActivity
   ) {
     #expect(appActivity(after: notification, applicationState: applicationState) == activity)
