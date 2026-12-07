@@ -2,13 +2,12 @@ import Foundation
 import SpentryCore
 
 let usage = """
-  Usage: spentry-verify <command> <db> [--now <ISO instant>] [--out <file>] [--work-dir <dir>]
+  Usage: spentry-verify <command> <db> [--out <file>] [--work-dir <dir>]
 
   Every command works on a copy made with SQLite's backup API; the input and its -wal/-shm are never opened.
     fingerprint <db>         integrity, foreign keys, user_version, journal mode, per-table row counts and SHA-256
     launch <db>              runs the app's bootstrap (openAppDatabase) on a copy and reports every row it changed
     parity <db>              parses every stored SMS with the Swift parsers and compares with what is stored
-    dump <db> --now <ISO>    golden JSON of what the Swift stores show; diff with src/db/golden-dump.verify.ts
     make-fixture <out.db>    writes a synthetic schema-v11 database through the Swift stores
   Exit status: 0 pass, 1 a check failed, 2 usage or runtime error.
   """
@@ -16,7 +15,6 @@ let usage = """
 struct Options {
   var command = ""
   var path = ""
-  var now: EpochMs?
   var out: String?
   var workDir: URL?
 }
@@ -33,10 +31,6 @@ func parseOptions(_ arguments: [String]) throws -> Options {
   while index < arguments.count {
     let argument = arguments[index]
     switch argument {
-    case "--now":
-      let text = try value(after: argument)
-      guard let now = parseInstant(text) else { throw SpentryError("--now must be an ISO instant, like 2026-12-07T06:00:00Z.") }
-      options.now = now
     case "--out": options.out = try value(after: argument)
     case "--work-dir": options.workDir = URL(fileURLWithPath: try value(after: argument), isDirectory: true)
     default: positional.append(argument)
@@ -105,18 +99,6 @@ func run(_ options: Options) throws -> Bool {
       let report = try parity(db)
       return (report.json, report.mismatchCount == 0)
     }
-  case "dump":
-    guard let now = options.now else { throw SpentryError("dump needs --now <ISO instant> so its output is deterministic.") }
-    let filesBefore = try InputFiles(options.path)
-    let work = try WorkFolder(parent: options.workDir)
-    defer { work.remove() }
-    let copy = try safeCopy(options.path, to: try work.folder("copy"), work: work)
-    let db = try SQLiteConnection(path: copy.path)
-    defer { db.close() }
-    // The dump is only what the stores show, so the TS dump can print exactly the same text.
-    try emit(try goldenDump(db, now: now), to: options.out)
-    guard try InputFiles(options.path) == filesBefore else { throw SpentryError("The input files changed during the dump.") }
-    return true
   case "make-fixture":
     try makeFixture(at: options.path, workDir: options.workDir)
     FileHandle.standardError.write(Data("Wrote \(options.path)\n".utf8))

@@ -25,7 +25,7 @@ public enum SpendingGroupId: Hashable, Sendable, RawRepresentable, Codable {
 public struct SpendingGroup: Equatable, Sendable, Identifiable {
   public let id: SpendingGroupId
   public let label: String
-  /// The iconsax bulk icon's name in the Expo app (`src/components/iconsax-bulk-paths.ts`).
+  /// An `IconsaxIcon` raw value.
   public let icon: String
   public let lightColor: String
   public let darkColor: String

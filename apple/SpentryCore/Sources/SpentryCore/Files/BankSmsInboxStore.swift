@@ -1,6 +1,6 @@
 import Foundation
 
-/// The TS `BankSmsInboxEntry`; on disk the time is `receivedAtMs`, as the Expo build reads it.
+/// On disk the time is `receivedAtMs`, as the Expo build wrote it.
 public struct BankSmsInboxEntry: Codable, Equatable, Sendable {
   public let id: String
   public let message: String

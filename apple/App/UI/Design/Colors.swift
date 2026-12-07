@@ -2,7 +2,7 @@ import SpentryCore
 import SwiftUI
 import UIKit
 
-/// `src/constants/colors.ts`: iOS system colors plus the app's own light/dark pairs.
+/// iOS system colors plus the app's own light/dark pairs.
 enum Colors {
   static let label = Color(uiColor: .label)
   static let secondaryLabel = Color(uiColor: .secondaryLabel)
@@ -21,7 +21,7 @@ enum Colors {
   static let tint = Color(uiColor: .link)
   static let accent = Color(uiColor: .systemBlue)
 
-  /// `iconHex` in colors.ts: the fixed hex pairs the Expo app drew SVG icons with.
+  /// Fixed hex pairs for icon tints.
   enum IconHex {
     static let repaid = dynamicColor(light: "#248A3D", dark: "#30D158")
     static let tint = dynamicColor(light: "#007AFF", dark: "#0A84FF")

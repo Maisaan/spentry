@@ -1,7 +1,7 @@
 import SpentryCore
 import SwiftUI
 
-/// The month's spending, or a search across every month. `index.tsx`.
+/// The month's spending, or a search across every month.
 struct HomeScreen: View {
   @Environment(AppSession.self) private var session
   @Environment(Router.self) private var router

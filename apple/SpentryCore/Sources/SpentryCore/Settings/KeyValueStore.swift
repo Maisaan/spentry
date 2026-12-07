@@ -1,8 +1,8 @@
 import Foundation
 import Synchronization
 
-/// The settings file Expo's `expo-sqlite/kv-store` keeps (`Documents/SQLite/ExpoSQLiteStorage`), read and written
-/// the way `SQLiteStorage` in expo-sqlite/src/Storage.ts does, so the Expo build still reads it after a rollback.
+/// The settings file expo-sqlite's kv-store created on the phone (`Documents/SQLite/ExpoSQLiteStorage`), read and
+/// written in its format so existing settings carry over.
 public final class KeyValueStore: Sendable {
   public let fileURL: URL
   private let connection = Mutex<SQLiteConnection?>(nil)

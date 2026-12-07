@@ -1,8 +1,6 @@
 import Foundation
 import SpentryCore
 
-/// A JSON value printed the same way `src/db/golden-dump.verify.ts` prints it, so the two dumps diff cleanly.
-/// Only integers: a double in a dump would need JS number formatting to match.
 indirect enum JSONValue: Equatable {
   case null
   case bool(Bool)

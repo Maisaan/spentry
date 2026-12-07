@@ -1,7 +1,7 @@
 import SpentryCore
 import SwiftUI
 
-/// One category's spending in a month, leaving out lendings and self transfers. `category/[id].tsx`.
+/// One category's spending in a month, leaving out lendings and self transfers.
 struct CategoryScreen: View {
   private let category: CategoryId
   private let month: Month

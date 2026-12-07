@@ -14,7 +14,7 @@ private struct StoredSms {
   let transaction: Row?
 }
 
-/// One SMS whose stored transaction differs from a fresh Swift parse, in a way `src/db/sms-store.ts` explains.
+/// One SMS whose stored transaction differs from a fresh Swift parse, for a known reason.
 private struct Expected {
   let reason: String
   let fields: [String]

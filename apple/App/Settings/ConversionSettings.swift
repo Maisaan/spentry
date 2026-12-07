@@ -2,7 +2,7 @@ import Observation
 import SpentryCore
 import os
 
-/// src/settings/conversion-rates.ts: the USD switch and rate, kept in the kv-store and observed by every screen that
+/// The USD switch and rate, kept in the kv-store and observed by every screen that
 /// converts amounts. Reading `rates` in a view body re-renders it when either setting changes.
 @Observable
 @MainActor

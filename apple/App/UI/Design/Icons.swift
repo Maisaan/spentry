@@ -1,10 +1,8 @@
 import SpentryCore
 import SwiftUI
 
-// Asset names come from apple/scripts/make-icon-assets.py, which builds the catalog from the Expo app's icons.
-
-/// The icons `IconsaxIcon` drew with react-native-svg: bulk two-tone (`iconsax-bulk-paths.ts`) and outline
-/// (`iconsax-outline-paths.ts`). Raw values are the TS names, which Core's categories and spending groups carry.
+/// Iconsax icons in the asset catalog, bulk two-tone and outline. Raw values are stored in Core's categories and
+/// spending groups, so they must not change.
 enum IconsaxIconName: String, Sendable {
   case cart, reserve, bag, health, car, receipt, videoPlay, swap, happyEmoji, brush, category
   case moneySend, moneyReceive, addCircle, sms, clipboardText, dollarCircle, arrowSwapHorizontal, lock, export
@@ -32,7 +30,7 @@ enum ToolbarIcon: String, Sendable {
   var assetName: String { "iconsax-\(kebabCase(rawValue))" }
 }
 
-/// `IconsaxSymbol` (`iconsax-symbol.ts`): custom SF Symbols, for buttons and labels next to text.
+/// Custom SF Symbols, for buttons and labels next to text.
 enum IconsaxSymbol: String, Sendable {
   case addCircle = "add-circle"
   case arrowDown = "arrow-down"

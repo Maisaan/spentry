@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// ReanimatedSwipeable as transaction-row.tsx configures it: friction 2, rightThreshold 40, no overshoot on the right.
+// Tuned to match the swipe feel of the original app: friction 2, open threshold 40, no overshoot on the right.
 private let actionWidth: CGFloat = 88
 private let friction: CGFloat = 2
 private let openThreshold: CGFloat = 40

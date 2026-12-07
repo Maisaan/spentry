@@ -7,7 +7,7 @@ public enum CategoryId: String, Codable, Sendable, CaseIterable {
 public struct Category: Equatable, Sendable, Identifiable {
   public let id: CategoryId
   public let label: String
-  /// The iconsax bulk icon's name in the Expo app (`src/components/iconsax-bulk-paths.ts`).
+  /// An `IconsaxIcon` raw value.
   public let icon: String
   public let lightColor: String
   public let darkColor: String

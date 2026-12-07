@@ -27,7 +27,7 @@ private func jsonObject(_ file: URL) throws -> NSDictionary {
   try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? NSDictionary)
 }
 
-// The types the Expo build's Swift decodes these files with (app-intents/, modules/transfer-notifications/ios/).
+// The types the Expo build's Swift decoded these files with, for files it left on the phone.
 private struct OldBankSmsInboxEntry: Codable, Equatable {
   let id: String
   let message: String

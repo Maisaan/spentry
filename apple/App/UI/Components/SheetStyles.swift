@@ -1,7 +1,5 @@
 import SwiftUI
 
-// src/household/sheet-styles.ts as building blocks for the small form sheets.
-
 extension View {
   func sheetPadding() -> some View {
     padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 24)
