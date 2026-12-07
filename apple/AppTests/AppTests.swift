@@ -288,9 +288,9 @@ struct HouseholdControllerTests {
     controller.start()
     await waitUntil { controller.inviteArrivals == 1 }
 
-    cloud.send(.onInvite)
+    cloud.send(.inviteReceived)
     await waitUntil { controller.inviteArrivals == 2 }
-    cloud.send(.onInvite)
+    cloud.send(.inviteReceived)
     await waitUntil { controller.inviteArrivals == 3 }
     #expect(controller.invite == HouseholdInvite(householdName: "Home", ownerName: "Aisha"))
   }
@@ -403,7 +403,7 @@ private func waitUntil(_ condition: @escaping @MainActor () -> Bool) async {
   }
 }
 
-/// A household cloud that never reaches iCloud: no household, and an optional invite that `send(.onInvite)` announces.
+/// A household cloud that never reaches iCloud: no household, and an optional invite that `send(.inviteReceived)` announces.
 private final class OfflineCloud: HouseholdCloud {
   private let invite: HouseholdInvite?
   private let listeners = Mutex<[AsyncStream<HouseholdCloudEvent>.Continuation]>([])

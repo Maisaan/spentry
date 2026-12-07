@@ -1,6 +1,6 @@
 import Foundation
 
-public enum CloudAccountStatus: String, Sendable, Codable, CaseIterable {
+public enum CloudAccountStatus: Sendable {
   case available
   case noAccount
   case restricted
@@ -8,7 +8,7 @@ public enum CloudAccountStatus: String, Sendable, Codable, CaseIterable {
   case couldNotDetermine
 }
 
-public enum HouseholdRole: String, Sendable, Codable {
+public enum HouseholdRole: Sendable {
   case owner
   case participant
 }
@@ -64,9 +64,9 @@ public struct JoinedHousehold: Equatable, Sendable {
   }
 }
 
-public enum HouseholdCloudEvent: String, Sendable {
-  case onInboxChange
-  case onInvite
+public enum HouseholdCloudEvent: Sendable {
+  case inboxChanged
+  case inviteReceived
 }
 
 /// The part of the cloud that sync uses: its outbox, its inbox, and whether this phone is in a household.

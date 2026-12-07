@@ -1,6 +1,6 @@
 import Foundation
 
-public enum CategoryId: String, Codable, Sendable, CaseIterable {
+public enum CategoryId: String, Sendable {
   case groceries, food, shopping, health, toiletries, baby, transport, bills, subscriptions, transfers, other
 }
 

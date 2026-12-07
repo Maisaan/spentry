@@ -1,6 +1,6 @@
 import Foundation
 
-public enum SpendingGroupId: Hashable, Sendable, RawRepresentable, Codable {
+public enum SpendingGroupId: Hashable, Sendable, RawRepresentable {
   case category(CategoryId)
   case lending
 

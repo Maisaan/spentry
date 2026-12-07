@@ -44,8 +44,8 @@ final class HouseholdController {
         for await event in events {
           guard let self else { return }
           switch event {
-          case .onInboxChange: run { try await drainHouseholdInbox(self.database, self.cloud) }
-          case .onInvite: refreshInvite()
+          case .inboxChanged: run { try await drainHouseholdInbox(self.database, self.cloud) }
+          case .inviteReceived: refreshInvite()
           }
         }
       },

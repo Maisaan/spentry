@@ -1,6 +1,6 @@
 import Foundation
 
-public enum Bank: String, Codable, Sendable, CaseIterable {
+public enum Bank: String, Sendable {
   case BML
   case MIB
 }

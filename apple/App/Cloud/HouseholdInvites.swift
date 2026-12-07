@@ -9,7 +9,7 @@ enum HouseholdInvites {
 
   static func receive(_ metadata: CKShare.Metadata) {
     pending.withLock { $0 = metadata }
-    CloudKitHousehold.eventBroadcast.send(.onInvite)
+    CloudKitHousehold.eventBroadcast.send(.inviteReceived)
   }
 
   static func current() -> CKShare.Metadata? {

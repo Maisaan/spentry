@@ -119,7 +119,7 @@ actor HouseholdSyncEngine: CKSyncEngineDelegate {
     do {
       try await leave()
       try HouseholdSyncStore.addToInbox { HouseholdInboxEntry(id: $0, kind: .ended) }
-      CloudKitHousehold.eventBroadcast.send(.onInboxChange)
+      CloudKitHousehold.eventBroadcast.send(.inboxChanged)
     } catch {
       log.error("Couldn't end the household after sharing stopped: \(error, privacy: .public)")
     }
@@ -204,7 +204,7 @@ actor HouseholdSyncEngine: CKSyncEngineDelegate {
     try HouseholdSyncStore.clearHousehold()
     if notifyApp {
       try HouseholdSyncStore.addToInbox { HouseholdInboxEntry(id: $0, kind: .ended) }
-      CloudKitHousehold.eventBroadcast.send(.onInboxChange)
+      CloudKitHousehold.eventBroadcast.send(.inboxChanged)
     }
   }
 
@@ -254,7 +254,7 @@ actor HouseholdSyncEngine: CKSyncEngineDelegate {
       }
       received = true
     }
-    if received { CloudKitHousehold.eventBroadcast.send(.onInboxChange) }
+    if received { CloudKitHousehold.eventBroadcast.send(.inboxChanged) }
   }
 
   private func handleSent(
@@ -336,7 +336,7 @@ actor HouseholdSyncEngine: CKSyncEngineDelegate {
     lastRoster = members
     do {
       try HouseholdSyncStore.addToInbox { HouseholdInboxEntry(id: $0, kind: .roster, members: members) }
-      CloudKitHousehold.eventBroadcast.send(.onInboxChange)
+      CloudKitHousehold.eventBroadcast.send(.inboxChanged)
     } catch {
       log.error("Couldn't save the household members: \(error, privacy: .public)")
     }

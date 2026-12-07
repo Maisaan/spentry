@@ -1,6 +1,6 @@
 import Foundation
 
-public enum HouseholdRecordType: String, Codable, Sendable, CaseIterable {
+public enum HouseholdRecordType: String, Sendable {
   case Entry
   case Member
   case Settings
