@@ -25,22 +25,34 @@ final class LockWindow {
   }
 }
 
+/// The launch screen's mark on a dark ink wash, with Unlock in thumb reach. Shows nothing of the user's data.
 struct LockScreen: View {
   let appLock: AppLock
 
   var body: some View {
-    VStack(spacing: 20) {
-      IconsaxIcon(name: .lock, size: 48, color: Colors.secondaryLabel)
+    ZStack {
+      LinearGradient(stops: lockWashStops, startPoint: .top, endPoint: .bottom)
+      // At its own size and dead centre, like the launch screen, so a cold start lands here without a jump.
+      Image("SplashIcon")
+        .accessibilityHidden(true)
+    }
+    .ignoresSafeArea()
+    .overlay(alignment: .bottom) {
       if appLock.mode == .locked {
-        Text("Spentry is locked")
-          .font(.system(size: 20, weight: .semibold))
-          .foregroundStyle(Colors.label)
-        GlassButton("Unlock", prominent: true, size: .large, isDisabled: appLock.state.isAuthenticating, icon: .scan) {
+        GlassButton("Unlock", size: .large, isDisabled: appLock.state.isAuthenticating, icon: .scan) {
           appLock.unlock()
         }
+        .padding(.bottom, 24)
       }
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Colors.background)
+    .environment(\.colorScheme, .dark)
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel("Spentry is locked")
   }
 }
+
+private let lockWashStops: [Gradient.Stop] = [
+  .init(color: Color(uiColor: UIColor(hex: "#13201F")), location: 0),
+  .init(color: Color(uiColor: UIColor(hex: "#111418")), location: 0.3),
+  .init(color: Color(uiColor: UIColor(hex: "#0E1114")), location: 1),
+]
