@@ -11,7 +11,7 @@ private let snapshotName = "spentry-v4.db"
     return directory
   }
 
-  @Test func namesCopiesLikeTheExpoBuild() {
+  @Test func namesSnapshotsByVersionAndExportsByMaldivesDate() {
     #expect(migrationSnapshotName(appliedCount: 7) == "spentry-v7.db")
     #expect(exportCopyName(now: parseInstant("2026-12-05T19:30:00Z")!) == "spentry-2026-12-06.db")
   }
@@ -76,25 +76,20 @@ private let snapshotName = "spentry-v4.db"
     #expect(try snapshot.rows("SELECT body FROM sms_messages").map { $0.string("body") } == ["Your OTP is 123456"])
   }
 
-  @Test func deletesACopyWithItsSidecarsAndRefusesAMissingOne() throws {
+  @Test func exportsAWholeCopyNamedForTheDay() throws {
     let directory = try temporaryDirectory()
     defer { try? FileManager.default.removeItem(at: directory) }
     let db = try SQLiteConnection.inMemory()
     try migrateDatabase(db)
+    try ingestSms(db, "Your OTP is 123456", 0)
+
     let copy = try copyDatabaseForExport(db, in: directory, now: 0)
+
     #expect(copy.lastPathComponent == "spentry-1970-01-01.db")
-    for suffix in ["-wal", "-shm", "-journal"] {
-      FileManager.default.createFile(atPath: copy.path(percentEncoded: false) + suffix, contents: Data())
-    }
-    let untouched = directory.appending(path: "spentry.db")
-    FileManager.default.createFile(atPath: untouched.path(percentEncoded: false), contents: Data())
-
-    try deleteDatabaseCopy(name: copy.lastPathComponent, in: directory)
-
-    let remaining = try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false))
-    #expect(remaining == ["spentry.db"])
-    let missingPath = copy.path(percentEncoded: false)
-    #expect(throws: SpentryError("Database \(missingPath) not found")) { try deleteDatabaseCopy(name: copy.lastPathComponent, in: directory) }
+    #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false)) == ["spentry-1970-01-01.db"])
+    let exported = try SQLiteConnection(path: copy.path(percentEncoded: false))
+    defer { exported.close() }
+    #expect(try exported.rows("SELECT body FROM sms_messages").map { $0.string("body") } == ["Your OTP is 123456"])
   }
 }
 

@@ -3,7 +3,6 @@ import SwiftUI
 import UIKit
 
 struct DataSection: View {
-  @Environment(AppServices.self) private var services
   @Environment(AppSession.self) private var session
   @State private var isExporting = false
 
@@ -18,7 +17,7 @@ struct DataSection: View {
     Task {
       defer { isExporting = false }
       do {
-        try await exportDatabase(session.database, directory: services.directories.database)
+        try await exportDatabase(session.database)
       } catch {
         showAlert("Couldn’t export", describeError(error))
       }
@@ -28,7 +27,8 @@ struct DataSection: View {
 
 /// Opens the share sheet with a copy of the database, then deletes the copy however sharing ended.
 @MainActor
-private func exportDatabase(_ database: Database, directory: URL) async throws {
+private func exportDatabase(_ database: Database) async throws {
+  let directory = FileManager.default.temporaryDirectory
   let copy = try await database.run { try copyDatabaseForExport($0, in: directory, now: nowMs()) }
   var sharingError: (any Error)?
   do {
@@ -36,7 +36,7 @@ private func exportDatabase(_ database: Database, directory: URL) async throws {
   } catch {
     sharingError = error
   }
-  try deleteDatabaseCopy(name: copy.lastPathComponent, in: directory)
+  try FileManager.default.removeItem(at: copy)
   if let sharingError { throw sharingError }
 }
 
