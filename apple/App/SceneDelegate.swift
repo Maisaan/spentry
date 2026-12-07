@@ -32,6 +32,18 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     UIApplication.shared.registerForRemoteNotifications()
   }
 
+  func sceneDidBecomeActive(_ scene: UIScene) {
+    AppServices.shared.appLock.sceneDidBecomeActive()
+  }
+
+  func sceneWillResignActive(_ scene: UIScene) {
+    AppServices.shared.appLock.sceneWillResignActive()
+  }
+
+  func sceneDidEnterBackground(_ scene: UIScene) {
+    AppServices.shared.appLock.sceneDidEnterBackground()
+  }
+
   func windowScene(_ windowScene: UIWindowScene, userDidAcceptCloudKitShareWith cloudKitShareMetadata: CKShare.Metadata) {
     HouseholdInvites.receive(cloudKitShareMetadata)
   }

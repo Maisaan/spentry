@@ -319,18 +319,21 @@ struct ConversionSettingsTests {
   }
 }
 
-@Suite struct AppActivityTests {
-  @Test(arguments: [
-    (UIApplication.willResignActiveNotification, UIApplication.State.active, AppActivity.inactive),
-    (UIApplication.didEnterBackgroundNotification, .background, .background),
-    (UIApplication.willEnterForegroundNotification, .background, .background),
-    (UIApplication.didBecomeActiveNotification, .active, .active),
-    (UIApplication.didBecomeActiveNotification, .inactive, .inactive),
-  ])
-  func reportsTheActivityEachNotificationMeans(
-    notification: Notification.Name, applicationState: UIApplication.State, activity: AppActivity
-  ) {
-    #expect(appActivity(after: notification, applicationState: applicationState) == activity)
+@MainActor
+@Suite struct AppLockActivityTests {
+  @Test func reportsTheActivityEachSceneCallbackMeans() throws {
+    let folder = try makeTemporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = SettingsStore(fileURL: folder.appendingPathComponent(SettingsStore.fileName))
+    try store.update { $0.requiresFaceId = false }
+    let appLock = AppLock(settings: store, activity: .background)
+
+    appLock.sceneDidBecomeActive()
+    #expect(appLock.state.activity == .active)
+    appLock.sceneWillResignActive()
+    #expect(appLock.state.activity == .inactive)
+    appLock.sceneDidEnterBackground()
+    #expect(appLock.state.activity == .background)
   }
 }
 

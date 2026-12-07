@@ -23,7 +23,7 @@ public struct LockState: Equatable, Sendable {
   public private(set) var isRequired: Bool
   public private(set) var isLocked: Bool
   public private(set) var isAuthenticating = false
-  private var activity: AppActivity
+  public private(set) var activity: AppActivity
   private var isAutoPromptPending: Bool
   private var isOwnerPromptClosing = false
 

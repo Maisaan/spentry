@@ -13,7 +13,6 @@ final class AppLock {
   private let settings: SettingsStore
   @ObservationIgnored private var isRequirementUnread: Bool
   @ObservationIgnored private var reportedActivity: AppActivity?
-  @ObservationIgnored private var activityObservers: [any NSObjectProtocol] = []
 
   var mode: LockScreenMode { state.screenMode }
   var isLocked: Bool { state.isLocked }
@@ -26,22 +25,9 @@ final class AppLock {
     state = LockState(isRequired: requirement ?? true, activity: activity)
   }
 
-  func watchAppActivity() {
-    let notifications: [Notification.Name] = [
-      UIApplication.didBecomeActiveNotification,
-      UIApplication.willResignActiveNotification,
-      UIApplication.didEnterBackgroundNotification,
-      UIApplication.willEnterForegroundNotification,
-    ]
-    activityObservers = notifications.map { name in
-      NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-        MainActor.assumeIsolated {
-          self?.reportActivityIfChanged(appActivity(after: name, applicationState: UIApplication.shared.applicationState))
-        }
-      }
-    }
-    reportActivity(currentAppActivity())
-  }
+  func sceneDidBecomeActive() { reportActivityIfChanged(.active) }
+  func sceneWillResignActive() { reportActivityIfChanged(.inactive) }
+  func sceneDidEnterBackground() { reportActivityIfChanged(.background) }
 
   func unlock() {
     if state.canPromptForUnlock { promptForUnlock() }
@@ -78,7 +64,7 @@ final class AppLock {
     }
   }
 
-  // React Native's AppState only reported a change when the app's state really changed.
+  // Repeating an unchanged activity would clear the closing-prompt state and flash the privacy cover.
   private func reportActivityIfChanged(_ activity: AppActivity) {
     if activity != reportedActivity { reportActivity(activity) }
   }
@@ -109,17 +95,6 @@ final class AppLock {
 @MainActor
 func currentAppActivity() -> AppActivity {
   appActivity(UIApplication.shared.applicationState)
-}
-
-/// What React Native's AppState reported for each notification (RCTAppState.mm). The two "will" notifications arrive
-/// before `applicationState` changes: willResignActive reports the state being entered, willEnterForeground the
-/// state being left.
-func appActivity(after notification: Notification.Name, applicationState: UIApplication.State) -> AppActivity {
-  switch notification {
-  case UIApplication.willResignActiveNotification: .inactive
-  case UIApplication.willEnterForegroundNotification: .background
-  default: appActivity(applicationState)
-  }
 }
 
 private func appActivity(_ applicationState: UIApplication.State) -> AppActivity {

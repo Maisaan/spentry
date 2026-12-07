@@ -74,7 +74,6 @@ final class AppServices {
 
   func start() {
     notificationResponder.install()
-    appLock.watchAppActivity()
     // A database that couldn't open before the first unlock, or while the app was away, opens once it can.
     reopenObservers = [
       NotificationCenter.default.addObserver(of: UIApplication.self, for: .didBecomeActive) { [weak self] _ in
