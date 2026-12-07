@@ -13,7 +13,7 @@ struct CurrencyAmountText: View {
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   var body: some View {
-    let scale = reactNativeFontScale(dynamicTypeSize)
+    let scale = textSizeScale(dynamicTypeSize)
     let currencyText = Text("\(currency) ")
       .font(.system(size: currencySize * scale, weight: .medium))
       .foregroundStyle(Colors.secondaryLabel)

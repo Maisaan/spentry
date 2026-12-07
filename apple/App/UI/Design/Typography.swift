@@ -2,8 +2,7 @@ import SwiftUI
 import UIKit
 
 extension View {
-  /// React Native's `fontSize`/`fontWeight`/`lineHeight`: the system font at a point size that follows Dynamic Type
-  /// the way RN scales text, so sizes match the Expo app at every text size setting.
+  /// The system font at a point size scaled by the app's own text-size table rather than a text style.
   func appFont(size: CGFloat, weight: Font.Weight = .regular, lineHeight: CGFloat? = nil) -> some View {
     modifier(AppFont(size: size, weight: weight, lineHeight: lineHeight))
   }
@@ -16,7 +15,7 @@ private struct AppFont: ViewModifier {
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   func body(content: Content) -> some View {
-    let scale = reactNativeFontScale(dynamicTypeSize)
+    let scale = textSizeScale(dynamicTypeSize)
     let fontSize = size * scale
     let extraLeading = lineHeight.map { max(0, $0 * scale - UIFont.systemFont(ofSize: fontSize).lineHeight) } ?? 0
     content
@@ -26,8 +25,8 @@ private struct AppFont: ViewModifier {
   }
 }
 
-/// RCTFontSizeMultiplier: the factor React Native applies to `fontSize` for each content size category.
-func reactNativeFontScale(_ size: DynamicTypeSize) -> CGFloat {
+/// The factor the app applies to a point size at each Dynamic Type setting.
+func textSizeScale(_ size: DynamicTypeSize) -> CGFloat {
   switch size {
   case .xSmall: 0.823
   case .small: 0.882
@@ -45,7 +44,7 @@ func reactNativeFontScale(_ size: DynamicTypeSize) -> CGFloat {
   }
 }
 
-/// `StyleSheet.hairlineWidth`: one physical pixel.
+/// One physical pixel tall.
 struct Hairline: View {
   var color: Color = Colors.separator
   @Environment(\.displayScale) private var displayScale
