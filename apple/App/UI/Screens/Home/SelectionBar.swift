@@ -46,6 +46,8 @@ private struct SelectionSummaryPanel: View {
       }
       header
     }
+    // A stronger fill than the detail sheet's, so the share bars behind each category stay distinct.
+    .environment(\.cardFill, Colors.secondaryFill)
     .glassEffect(.regular, in: .rect(cornerRadius: barHeight / 2))
   }
 

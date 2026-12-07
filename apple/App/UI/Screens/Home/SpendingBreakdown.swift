@@ -147,9 +147,11 @@ struct SpendingBar: View {
 struct BreakdownGroup<Content: View>: View {
   @ViewBuilder let content: Content
 
+  @Environment(\.cardFill) private var cardFill
+
   var body: some View {
     VStack(spacing: 0) { content }
-      .background(Colors.groupedFill)
+      .background(cardFill)
       .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
   }
 }

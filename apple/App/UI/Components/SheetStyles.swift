@@ -53,6 +53,8 @@ struct SheetTopBar<Leading: View, Trailing: View>: View {
 struct SheetGroup<Fields: View>: View {
   @ViewBuilder let fields: Fields
 
+  @Environment(\.cardFill) private var cardFill
+
   var body: some View {
     VStack(spacing: 0) {
       Group(subviews: fields) { subviews in
@@ -63,7 +65,7 @@ struct SheetGroup<Fields: View>: View {
       }
     }
     .padding(.leading, 14)
-    .background(Colors.groupedFill, in: RoundedRectangle(cornerRadius: 12))
+    .background(cardFill, in: RoundedRectangle(cornerRadius: 12))
     .padding(.top, 16)
   }
 }

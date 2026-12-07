@@ -9,10 +9,12 @@ extension View {
 struct DetailGroup<Rows: View>: View {
   @ViewBuilder let rows: Rows
 
+  @Environment(\.cardFill) private var cardFill
+
   var body: some View {
     VStack(spacing: 0) { rows }
       .padding(.leading, 14)
-      .background(Colors.groupedFill, in: RoundedRectangle(cornerRadius: 12))
+      .background(cardFill, in: RoundedRectangle(cornerRadius: 12))
   }
 }
 

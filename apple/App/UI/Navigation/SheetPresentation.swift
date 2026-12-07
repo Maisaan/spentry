@@ -39,9 +39,10 @@ private struct SheetBackground: ViewModifier {
 
   func body(content: Content) -> some View {
     if case .transaction = sheet {
-      content
+      content.environment(\.cardFill, Colors.fill)
     } else {
-      content.presentationBackground(Colors.background)
+      // Set again here, since a sheet opened from the glass one would otherwise inherit its translucent cards.
+      content.presentationBackground(Colors.background).environment(\.cardFill, Colors.groupedFill)
     }
   }
 }

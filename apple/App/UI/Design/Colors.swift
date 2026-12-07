@@ -10,6 +10,7 @@ enum Colors {
   static let separator = Color(uiColor: .separator)
   static let background = Color(uiColor: .systemBackground)
   static let fill = Color(uiColor: .tertiarySystemFill)
+  static let secondaryFill = Color(uiColor: .secondarySystemFill)
   static let groupedFill = Color(uiColor: .secondarySystemBackground)
   static let warning = Color(uiColor: .systemOrange)
   static let success = Color(uiColor: .systemGreen)
@@ -53,4 +54,9 @@ extension UIColor {
       alpha: 1
     )
   }
+}
+
+extension EnvironmentValues {
+  /// Grouped cards are opaque on a plain background; on Liquid Glass they take a translucent fill so the glass shows through.
+  @Entry var cardFill: Color = Colors.groupedFill
 }
