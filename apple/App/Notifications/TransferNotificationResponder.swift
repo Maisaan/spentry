@@ -1,5 +1,6 @@
 import SpentryCore
 import UserNotifications
+import os
 
 @MainActor
 final class TransferNotificationResponder: NSObject, UNUserNotificationCenterDelegate {
@@ -14,7 +15,11 @@ final class TransferNotificationResponder: NSObject, UNUserNotificationCenterDel
     let center = UNUserNotificationCenter.current()
     center.delegate = self
     PossibleTransferNotifications.registerCategory()
-    center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    center.requestAuthorization(options: [.alert, .sound]) { _, error in
+      if let error {
+        PossibleTransferNotifications.log.error("Couldn't ask to send notifications: \(error, privacy: .public)")
+      }
+    }
   }
 
   func userNotificationCenter(
@@ -43,12 +48,17 @@ final class TransferNotificationResponder: NSObject, UNUserNotificationCenterDel
     do {
       try replies.append(reply)
     } catch {
+      PossibleTransferNotifications.log.error("Couldn't save the transfer reply: \(error, privacy: .public)")
       let content = UNMutableNotificationContent()
       content.title = "Couldn’t save your reply"
       content.body = "Open Spentry to log it from Review."
-      try? await UNUserNotificationCenter.current().add(
-        UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
-      )
+      do {
+        try await UNUserNotificationCenter.current().add(
+          UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+        )
+      } catch {
+        PossibleTransferNotifications.log.error("Couldn't show that the reply wasn't saved: \(error, privacy: .public)")
+      }
     }
   }
 }

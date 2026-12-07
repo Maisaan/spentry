@@ -1,8 +1,11 @@
 import Foundation
 import SpentryCore
 import UserNotifications
+import os
 
 enum PossibleTransferNotifications {
+  static let log = Logger(category: "Notifications")
+
   static func notifyIfPossibleTransfer(smsMessage: String) async {
     let message = smsMessage.trimmingCharacters(in: .whitespacesAndNewlines)
     guard possibleTransferBank(message) != nil else { return }
@@ -15,7 +18,11 @@ enum PossibleTransferNotifications {
     content.userInfo = [PossibleTransferNotificationIds.smsMessageUserInfoKey: message]
     let trigger = UNTimeIntervalNotificationTrigger(timeInterval: TimeInterval(scanToPayWindowMs) / 1000, repeats: false)
     let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: trigger)
-    try? await UNUserNotificationCenter.current().add(request)
+    do {
+      try await UNUserNotificationCenter.current().add(request)
+    } catch {
+      log.error("Couldn't schedule the possible-transfer notification: \(error, privacy: .public)")
+    }
   }
 
   static func cancelIfScanToPay(smsMessage: String) async {
