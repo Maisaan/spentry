@@ -48,7 +48,7 @@ final class NotificationViewController: UIViewController, UNNotificationContentE
     stack.spacing = 8
     stack.setCustomSpacing(2, after: titleLabel)
     stack.setCustomSpacing(14, after: detailLabel)
-    stack.setCustomSpacing(6, after: amountField)
+    stack.setCustomSpacing(16, after: amountField)
     stack.translatesAutoresizingMaskIntoConstraints = false
     view.addSubview(stack)
     NSLayoutConstraint.activate([
