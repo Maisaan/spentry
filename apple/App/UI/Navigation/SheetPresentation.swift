@@ -15,7 +15,7 @@ private struct SheetLevel: ViewModifier {
     content.sheet(item: router.sheetBinding(at: level)) { sheet in
       SheetContent(sheet: sheet)
         .presentationDragIndicator(.visible)
-        .presentationBackground(Colors.background)
+        .modifier(SheetBackground(sheet: sheet))
         .modifier(SheetLevel(router: router, level: level + 1))
     }
   }
@@ -29,6 +29,19 @@ private struct SheetContent: View {
       sheet.screen.modifier(FitContentDetent())
     } else {
       sheet.screen.presentationDetents([.large])
+    }
+  }
+}
+
+/// A transaction's detail floats on the system's Liquid Glass, like the home screen's selection bar; other sheets stay opaque.
+private struct SheetBackground: ViewModifier {
+  let sheet: Sheet
+
+  func body(content: Content) -> some View {
+    if case .transaction = sheet {
+      content
+    } else {
+      content.presentationBackground(Colors.background)
     }
   }
 }
