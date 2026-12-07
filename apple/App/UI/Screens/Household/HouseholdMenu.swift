@@ -8,6 +8,8 @@ struct HouseholdMenu: View {
   @Environment(AppSession.self) private var session
   @Environment(HouseholdController.self) private var controller
   @Environment(Router.self) private var router
+  @State private var isRenamingMe = false
+  @State private var draftName = ""
 
   var body: some View {
     Menu {
@@ -34,6 +36,13 @@ struct HouseholdMenu: View {
       Image(ToolbarIcon.more)
     }
     .accessibilityLabel("Manage household")
+    .alert("Your Name", isPresented: $isRenamingMe) {
+      TextField("", text: $draftName)
+      Button("Cancel", role: .cancel) {}
+      Button("OK", action: saveMyName)
+    } message: {
+      Text("How others in the household see you.")
+    }
   }
 
   private func menuLabel(_ title: String, subtitle: String = "", icon: ToolbarIcon) -> some View {
@@ -46,12 +55,14 @@ struct HouseholdMenu: View {
   }
 
   private func renameMe() {
-    let myName = household.myDisplayName
-    let database = session.database
-    showTextPrompt("Your Name", "How others in the household see you.", defaultValue: myName) { name in
-      guard name.trimmingCharacters(in: .whitespacesAndNewlines) != myName else { return }
-      startWrite(database, failureTitle: "Couldn’t save your name") { try setMyDisplayName($0, name) }
-    }
+    draftName = household.myDisplayName
+    isRenamingMe = true
+  }
+
+  private func saveMyName() {
+    let name = draftName
+    guard name.trimmingCharacters(in: .whitespacesAndNewlines) != household.myDisplayName else { return }
+    startWrite(session.database, failureTitle: "Couldn’t save your name") { try setMyDisplayName($0, name) }
   }
 
   private func manageMembers() {
