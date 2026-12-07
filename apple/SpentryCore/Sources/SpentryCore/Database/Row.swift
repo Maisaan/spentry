@@ -18,8 +18,8 @@ public struct Row: Sendable, Equatable {
   public func optionalInt(_ column: String) -> Int? {
     switch self[column] {
     case .integer(let value): Int(value)
-    case .real(let value): Int(value)
     case .null: nil
+    case .real(let value): preconditionFailure("\(column) is real: \(value)")
     case .text(let value): preconditionFailure("\(column) is text: \(value)")
     case .blob: preconditionFailure("\(column) is a blob")
     }
@@ -34,15 +34,15 @@ public struct Row: Sendable, Equatable {
     switch self[column] {
     case .text(let value): value
     case .null: nil
-    case .integer(let value): String(value)
-    case .real(let value): String(value)
+    case .integer(let value): preconditionFailure("\(column) is an integer: \(value)")
+    case .real(let value): preconditionFailure("\(column) is real: \(value)")
     case .blob: preconditionFailure("\(column) is a blob")
     }
   }
 
   public func bool(_ column: String) -> Bool { int(column) != 0 }
 
-  /// Decodes by column name, like `getAllAsync<T>` in the TS stores. Keys must match the selected column names.
+  /// Decodes by column name; keys must match the selected column names.
   public func decode<T: Decodable>(_ type: T.Type) throws -> T {
     try T(from: RowDecoder(row: self))
   }
