@@ -6,17 +6,17 @@ func prettyCaptureReportJSON(_ report: CaptureReport) -> String {
   captureReportValue(report).stringified(indent: "")
 }
 
-private indirect enum JSValue {
+private indirect enum JSONValue {
   case null
   case bool(Bool)
   case number(Int64)
   case string(String)
-  case array([JSValue])
-  case object([(key: String, value: JSValue)])
+  case array([JSONValue])
+  case object([(key: String, value: JSONValue)])
 
-  static func integer(_ value: some BinaryInteger) -> JSValue { .number(Int64(value)) }
+  static func integer(_ value: some BinaryInteger) -> JSONValue { .number(Int64(value)) }
 
-  static func optional(_ value: JSValue?) -> JSValue { value ?? .null }
+  static func optional(_ value: JSONValue?) -> JSONValue { value ?? .null }
 
   func stringified(indent: String) -> String {
     let inner = indent + "  "
@@ -37,7 +37,7 @@ private indirect enum JSValue {
   }
 }
 
-private func captureReportValue(_ report: CaptureReport) -> JSValue {
+private func captureReportValue(_ report: CaptureReport) -> JSONValue {
   .object([
     ("loggingSince", .optional(report.loggingSince.map { .integer($0) })),
     (
@@ -55,7 +55,7 @@ private func captureReportValue(_ report: CaptureReport) -> JSValue {
   ])
 }
 
-private func missedPurchaseValue(_ purchase: MissedPurchase) -> JSValue {
+private func missedPurchaseValue(_ purchase: MissedPurchase) -> JSONValue {
   .object([
     ("merchant", .string(purchase.merchant)),
     ("occurredAt", .string(purchase.occurredAt)),
@@ -64,11 +64,11 @@ private func missedPurchaseValue(_ purchase: MissedPurchase) -> JSValue {
   ])
 }
 
-private func reportedRunValue(_ run: ReportedRun) -> JSValue {
+private func reportedRunValue(_ run: ReportedRun) -> JSONValue {
   .object([
     ("id", .string(run.id)),
     ("startedAt", .integer(run.startedAt)),
-    ("problem", .optional(run.problem.map(JSValue.string))),
+    ("problem", .optional(run.problem.map(JSONValue.string))),
     ("deviceWasLocked", .bool(run.deviceWasLocked)),
     ("wokeApp", .bool(run.wokeApp)),
     (
