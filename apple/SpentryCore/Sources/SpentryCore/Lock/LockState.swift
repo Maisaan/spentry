@@ -1,30 +1,9 @@
 import Foundation
 
-public enum AppActivity: String, Sendable {
+public enum AppActivity: Sendable {
   case active
   case inactive
   case background
-}
-
-public struct LockState: Equatable, Sendable {
-  public var isRequired: Bool
-  public var activity: AppActivity
-  public var isLocked: Bool
-  public var isAutoPromptPending: Bool
-  public var isAuthenticating: Bool
-  public var isOwnerPromptClosing: Bool
-
-  public init(
-    isRequired: Bool, activity: AppActivity, isLocked: Bool, isAutoPromptPending: Bool, isAuthenticating: Bool,
-    isOwnerPromptClosing: Bool
-  ) {
-    self.isRequired = isRequired
-    self.activity = activity
-    self.isLocked = isLocked
-    self.isAutoPromptPending = isAutoPromptPending
-    self.isAuthenticating = isAuthenticating
-    self.isOwnerPromptClosing = isOwnerPromptClosing
-  }
 }
 
 public enum LockEvent: Equatable, Sendable {
@@ -34,81 +13,80 @@ public enum LockEvent: Equatable, Sendable {
   case requirementChanged(isRequired: Bool)
 }
 
-public enum LockScreenMode: String, Sendable {
+public enum LockScreenMode: Sendable {
   case hidden
   case privacyCover
   case locked
 }
 
-public func initialLockState(isRequired: Bool, activity: AppActivity) -> LockState {
-  LockState(
-    isRequired: isRequired,
-    activity: activity,
-    isLocked: isRequired,
-    isAutoPromptPending: isRequired,
-    isAuthenticating: false,
-    isOwnerPromptClosing: false
-  )
-}
+public struct LockState: Equatable, Sendable {
+  public private(set) var isRequired: Bool
+  public private(set) var isLocked: Bool
+  public private(set) var isAuthenticating = false
+  private var activity: AppActivity
+  private var isAutoPromptPending: Bool
+  private var isOwnerPromptClosing = false
 
-// iOS resolves the Face ID prompt first and only reports the app active once its sheet has animated away.
-private func isBehindClosingPrompt(_ state: LockState) -> Bool {
-  state.activity == .inactive
-}
-
-private func changeActivity(_ state: LockState, _ activity: AppActivity) -> LockState {
-  var next = state
-  next.activity = activity
-  next.isOwnerPromptClosing = false
-  if activity == .background && state.isRequired {
-    next.isLocked = true
-    next.isAutoPromptPending = true
+  public init(isRequired: Bool, activity: AppActivity) {
+    self.isRequired = isRequired
+    self.activity = activity
+    isLocked = isRequired
+    isAutoPromptPending = isRequired
   }
-  return next
-}
 
-private func finishAuthentication(_ state: LockState, didUnlock: Bool) -> LockState {
-  // A success that resolves after the app left must not open it while it is away.
-  let unlocks = didUnlock && state.activity != .background
-  var next = state
-  next.isAuthenticating = false
-  next.isLocked = state.isLocked && !unlocks
-  next.isOwnerPromptClosing = unlocks && isBehindClosingPrompt(state)
-  return next
-}
-
-public func lockReducer(_ state: LockState, _ event: LockEvent) -> LockState {
-  var next = state
-  switch event {
-  case .activityChanged(let activity):
-    return changeActivity(state, activity)
-  case .authenticationStarted:
-    next.isAuthenticating = true
-    next.isAutoPromptPending = false
-  case .authenticationFinished(let didUnlock):
-    return finishAuthentication(state, didUnlock: didUnlock)
-  case .requirementChanged(true):
-    next.isRequired = true
-    next.isOwnerPromptClosing = isBehindClosingPrompt(state)
-  case .requirementChanged(false):
-    next.isRequired = false
-    next.isLocked = false
-    next.isAutoPromptPending = false
+  public mutating func handle(_ event: LockEvent) {
+    switch event {
+    case .activityChanged(let activity):
+      changeActivity(to: activity)
+    case .authenticationStarted:
+      isAuthenticating = true
+      isAutoPromptPending = false
+    case .authenticationFinished(let didUnlock):
+      finishAuthentication(didUnlock: didUnlock)
+    case .requirementChanged(true):
+      isRequired = true
+      isOwnerPromptClosing = isBehindClosingPrompt
+    case .requirementChanged(false):
+      isRequired = false
+      isLocked = false
+      isAutoPromptPending = false
+    }
   }
-  return next
-}
 
-public func canPromptForUnlock(_ state: LockState) -> Bool {
-  // iOS can start the app in the background to log a bank SMS, and a Face ID prompt fails there.
-  state.isLocked && !state.isAuthenticating && state.activity == .active
-}
+  public var canPromptForUnlock: Bool {
+    // iOS can start the app in the background to log a bank SMS, and a Face ID prompt fails there.
+    isLocked && !isAuthenticating && activity == .active
+  }
 
-public func shouldAutoPromptForUnlock(_ state: LockState) -> Bool {
-  state.isAutoPromptPending && canPromptForUnlock(state)
-}
+  public var shouldAutoPromptForUnlock: Bool {
+    isAutoPromptPending && canPromptForUnlock
+  }
 
-public func lockScreenMode(_ state: LockState) -> LockScreenMode {
-  if state.isLocked { return .locked }
-  if state.isRequired && state.activity != .active && !state.isOwnerPromptClosing { return .privacyCover }
-  return .hidden
+  public var screenMode: LockScreenMode {
+    if isLocked { return .locked }
+    if isRequired && activity != .active && !isOwnerPromptClosing { return .privacyCover }
+    return .hidden
+  }
+
+  // iOS resolves the Face ID prompt first and only reports the app active once its sheet has animated away.
+  private var isBehindClosingPrompt: Bool {
+    activity == .inactive
+  }
+
+  private mutating func changeActivity(to newActivity: AppActivity) {
+    activity = newActivity
+    isOwnerPromptClosing = false
+    if newActivity == .background && isRequired {
+      isLocked = true
+      isAutoPromptPending = true
+    }
+  }
+
+  private mutating func finishAuthentication(didUnlock: Bool) {
+    // A success that resolves after the app left must not open it while it is away.
+    let unlocks = didUnlock && activity != .background
+    isOwnerPromptClosing = unlocks && isBehindClosingPrompt
+    isAuthenticating = false
+    isLocked = isLocked && !unlocks
+  }
 }

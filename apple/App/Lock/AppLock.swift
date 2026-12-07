@@ -15,7 +15,7 @@ final class AppLock {
   @ObservationIgnored private var reportedActivity: AppActivity?
   @ObservationIgnored private var activityObservers: [any NSObjectProtocol] = []
 
-  var mode: LockScreenMode { lockScreenMode(state) }
+  var mode: LockScreenMode { state.screenMode }
   var isLocked: Bool { state.isLocked }
 
   init(settings: SettingsStore, activity: AppActivity) {
@@ -23,7 +23,7 @@ final class AppLock {
     let requirement = Self.readRequirement(settings)
     isRequirementUnread = requirement == nil
     // Fail closed: settings that can't be read lock the app until they can.
-    state = initialLockState(isRequired: requirement ?? true, activity: activity)
+    state = LockState(isRequired: requirement ?? true, activity: activity)
   }
 
   func watchAppActivity() {
@@ -44,7 +44,7 @@ final class AppLock {
   }
 
   func unlock() {
-    if canPromptForUnlock(state) { promptForUnlock() }
+    if state.canPromptForUnlock { promptForUnlock() }
   }
 
   func startRequiringFaceId() async throws -> DeviceOwnerConfirmation {
@@ -65,9 +65,9 @@ final class AppLock {
 
   private func dispatch(_ event: LockEvent) {
     let previousMode = mode
-    state = lockReducer(state, event)
+    state.handle(event)
     if mode != previousMode { onModeChange?(mode) }
-    if shouldAutoPromptForUnlock(state) { promptForUnlock() }
+    if state.shouldAutoPromptForUnlock { promptForUnlock() }
   }
 
   private func promptForUnlock() {
