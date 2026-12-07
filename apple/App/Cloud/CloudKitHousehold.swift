@@ -60,7 +60,7 @@ final class CloudKitHousehold: HouseholdCloud {
     return JoinedHousehold(myMemberId: joined.config.myMemberId, householdName: joined.householdName)
   }
 
-  func discardPendingInvite() async throws {
+  func discardPendingInvite() {
     HouseholdInvites.clear()
   }
 

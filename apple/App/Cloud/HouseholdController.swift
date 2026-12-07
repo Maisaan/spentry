@@ -89,8 +89,8 @@ final class HouseholdController {
     await syncNow().value
   }
 
-  func declineInvite() async throws {
-    try await cloud.discardPendingInvite()
+  func declineInvite() {
+    cloud.discardPendingInvite()
     invite = nil
   }
 

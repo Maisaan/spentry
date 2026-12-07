@@ -84,7 +84,7 @@ public protocol HouseholdCloud: HouseholdSyncCloud {
   func presentSharing() async throws
   func pendingInvite() async throws -> HouseholdInvite?
   func acceptPendingInvite() async throws -> JoinedHousehold
-  func discardPendingInvite() async throws
+  func discardPendingInvite()
   func leaveHousehold() async throws
   func syncNow() async throws
   /// A new stream per call, so every listener hears each event.

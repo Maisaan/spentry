@@ -425,7 +425,7 @@ private final class OfflineCloud: HouseholdCloud {
   func presentSharing() async throws { throw SpentryError("Offline") }
   func pendingInvite() async throws -> HouseholdInvite? { invite }
   func acceptPendingInvite() async throws -> JoinedHousehold { throw SpentryError("Offline") }
-  func discardPendingInvite() async throws {}
+  func discardPendingInvite() {}
   func leaveHousehold() async throws {}
   func syncNow() async throws {}
 

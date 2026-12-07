@@ -1,6 +1,5 @@
 import SpentryCore
 import SwiftUI
-import os
 
 struct HouseholdJoinScreen: View {
   @Environment(HouseholdController.self) private var controller
@@ -57,16 +56,8 @@ struct HouseholdJoinScreen: View {
     }
   }
 
-  // The Expo app closed the sheet whether or not discarding the invite worked, without saying.
   private func decline() {
-    Task {
-      do {
-        try await controller.declineInvite()
-      } catch {
-        Logger(subsystem: "com.maisaan.spentry", category: "Household")
-          .error("Couldn't discard the invite: \(error, privacy: .public)")
-      }
-      dismiss()
-    }
+    controller.declineInvite()
+    dismiss()
   }
 }
