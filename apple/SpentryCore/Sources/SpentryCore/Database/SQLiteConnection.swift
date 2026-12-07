@@ -186,7 +186,7 @@ public final class SQLiteConnection {
       switch param?.sqlValue ?? .null {
       case .integer(let value): status = sqlite3_bind_int64(statement, index, value)
       case .real(let value): status = sqlite3_bind_double(statement, index, value)
-      case .text(let value): status = sqlite3_bind_text(statement, index, value, -1, sqliteTransient)
+      case .text(let value): status = sqlite3_bind_text(statement, index, value, Int32(value.utf8.count), sqliteTransient)
       case .blob(let value):
         status = value.withUnsafeBytes { sqlite3_bind_blob(statement, index, $0.baseAddress, Int32($0.count), sqliteTransient) }
       case .null: status = sqlite3_bind_null(statement, index)
@@ -199,8 +199,7 @@ public final class SQLiteConnection {
     return statement
   }
 
-  // Mirrors expo-sqlite's column reading: text up to its first NUL, a NULL text pointer (out of memory) throws, and a
-  // zero-length blob comes back as a NULL pointer, read as empty.
+  // A NULL text pointer means SQLite ran out of memory; a zero-length blob also comes back as a NULL pointer.
   private func value(_ statement: OpaquePointer, _ column: Int32) throws -> SQLValue {
     switch sqlite3_column_type(statement, column) {
     case SQLITE_INTEGER:
@@ -216,7 +215,7 @@ public final class SQLiteConnection {
       guard let text = sqlite3_column_text(statement, column) else {
         throw SQLiteError.failure(code: sqlite3_errcode(try openHandle()), message: "Null text")
       }
-      return .text(String(cString: text))
+      return .text(String(decoding: UnsafeBufferPointer(start: text, count: Int(sqlite3_column_bytes(statement, column))), as: UTF8.self))
     }
   }
 
