@@ -336,28 +336,6 @@ struct ConversionSettingsTests {
 
 @MainActor
 @Suite struct NavigationTests {
-  @Test(arguments: [
-    ("spentry://", DeepLinkDestination.home),
-    ("spentry://review", .route(.review)),
-    ("spentry:///capture-log", .route(.captureLog)),
-    ("com.maisaan.spentry://settings", .route(.settings)),
-    ("spentry://category/food?month=2026-11&source=BML", .route(.category(id: "food", month: "2026-11", source: "BML"))),
-    ("spentry://category/food", .route(.category(id: "food", month: nil, source: nil))),
-    ("spentry://transaction/12", .sheet(.transaction(id: 12))),
-    ("spentry://choose-category?transactionId=7", .sheet(.chooseCategory(transactionId: 7))),
-    ("spentry://add-repayment?lendingId=3", .sheet(.addRepayment(lendingId: 3))),
-    ("spentry://add", .sheet(.add(slip: nil))),
-    ("spentry://household-ratio", .sheet(.householdRatio)),
-  ])
-  func mapsLinksToScreens(link: String, destination: DeepLinkDestination) throws {
-    #expect(deepLinkDestination(try #require(URL(string: link))) == destination)
-  }
-
-  @Test(arguments: ["spentry://nowhere", "spentry://transaction/abc", "https://review", "spentry://choose-category"])
-  func ignoresLinksToNoScreen(link: String) throws {
-    #expect(deepLinkDestination(try #require(URL(string: link))) == nil)
-  }
-
   @Test func dismissingASheetAlsoClosesTheOnesAboveIt() {
     let router = Router()
     router.present(.transaction(id: 1))

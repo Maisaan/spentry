@@ -18,7 +18,6 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     services.appWindow = window
     lockWindow = LockWindow(windowScene: windowScene, appLock: services.appLock, appWindow: window)
 
-    for context in connectionOptions.urlContexts { router.open(context.url) }
     if let metadata = connectionOptions.cloudKitShareMetadata { HouseholdInvites.receive(metadata) }
     Task {
       do {
@@ -31,10 +30,6 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
     // CKSyncEngine fetches on its own when a push says the household changed.
     UIApplication.shared.registerForRemoteNotifications()
-  }
-
-  func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
-    for context in URLContexts { router.open(context.url) }
   }
 
   func windowScene(_ windowScene: UIWindowScene, userDidAcceptCloudKitShareWith cloudKitShareMetadata: CKShare.Metadata) {

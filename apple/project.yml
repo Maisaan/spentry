@@ -46,8 +46,6 @@ targets:
         CFBundleDisplayName: spentry
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleURLTypes:
-          - CFBundleURLSchemes: [spentry, com.maisaan.spentry]
         CKSharingSupported: true
         ITSAppUsesNonExemptEncryption: false
         LSRequiresIPhoneOS: true

@@ -14,7 +14,7 @@ enum Route: Hashable, Sendable {
   case household
 }
 
-enum Sheet: Identifiable, Equatable, Sendable {
+enum Sheet: Identifiable, Sendable {
   case add(slip: TransferSlip?)
   case transaction(id: Int)
   case chooseCategory(transactionId: Int)
@@ -53,21 +53,6 @@ final class Router {
 
   func present(_ sheet: Sheet) {
     sheets.append(sheet)
-  }
-
-  func popToHome() {
-    sheets = []
-    path = []
-  }
-
-  /// Follows a `spentry://` or `com.maisaan.spentry://` link; does nothing when it names no screen.
-  func open(_ url: URL) {
-    switch deepLinkDestination(url) {
-    case .home: popToHome()
-    case .route(let route): push(route)
-    case .sheet(let sheet): present(sheet)
-    case nil: break
-    }
   }
 
   func sheetBinding(at level: Int) -> Binding<Sheet?> {
