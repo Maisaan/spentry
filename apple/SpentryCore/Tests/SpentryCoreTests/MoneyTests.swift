@@ -71,6 +71,19 @@ private let usdAt15_42: ConversionRates = ["USD": 15.42]
     #expect(parseConversionRate("-1") == nil)
     #expect(parseConversionRate("1,000") == nil)
   }
+
+  @Test("converts at the rate, rounding halves up", arguments: [(1, 3), (-1, -2), (3, 8), (-3, -7)])
+  func convertsRoundingHalvesUp(amountMinor: Int, homeAmountMinor: Int) {
+    #expect(toHomeCurrency(CurrencyTotal(currency: "USD", amountMinor: amountMinor), rates: ["USD": 2.5]) == homeAmountMinor)
+  }
+
+  @Test("shows a saved rate as it was typed", arguments: [
+    (15.42, "15.42"), (15, "15"), (0.5, "0.5"), (15.123456789, "15.123456789"), (100, "100"), (0.0001, "0.0001"),
+    (1234567.891, "1234567.891"), (0.30000000000000004, "0.30000000000000004"),
+  ])
+  func showsASavedRate(rate: Double, text: String) {
+    #expect(jsNumberString(rate) == text)
+  }
 }
 
 // Expected strings come from Node's Intl.NumberFormat('en', …) and String(number).

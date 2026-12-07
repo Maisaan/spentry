@@ -48,6 +48,15 @@ private func purchase(_ merchant: String, _ time: String, _ loggedBy: SmsPurchas
     #expect(report.totals == .init(runs: 2, whileLocked: 1, wokeApp: 1, withProblem: 0, missed: 0))
   }
 
+  @Test("rounds how late a purchase arrived to the second, halves up") func roundsHalfSecondsUp() {
+    let lateRun = CaptureRun(
+      id: "late", startedAt: at("10:00:22") + 500, messageLength: 120, deviceWasLocked: false, processAgeSeconds: 3600,
+      outcome: .completed, failure: nil, inboxReceivedAt: at("10:00:25")
+    )
+    let report = buildCaptureReport([lateRun], [purchase("STOCKMAN", "10:00:20", .automation, receivedTime: "10:00:25")])
+    #expect(report.runs.first?.purchase?.secondsAfterPurchase == 3)
+  }
+
   @Test("names what went wrong with a run") func namesProblems() {
     let report = buildCaptureReport(
       [

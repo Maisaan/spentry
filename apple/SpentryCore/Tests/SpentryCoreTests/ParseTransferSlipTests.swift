@@ -150,6 +150,12 @@ private func mibSlip(_ heroAmount: String, _ heroStatus: String, _ dateLabel: St
     #expect(parseTransferSlip(bmlFreshSlip)?.text.contains("To: Aisha Rasheed / 7730000123486") == true)
   }
 
+  @Test("rejects a slip for nothing or on a day that doesn't exist") func rejectsZeroAmountsAndImpossibleDays() {
+    #expect(parseTransferSlip(replacingText(replacingText(bmlFreshSlip, "MVR 1.00", with: "MVR 0.00"), "1.00", with: "0.00")) == nil)
+    #expect(parseTransferSlip(replacingText(bmlFreshSlip, "04/12/2026 18:01", with: "31/02/2026 18:01")) == nil)
+    #expect(parseTransferSlip(replacingText(bmlFreshSlip, "04/12/2026 18:01", with: "04/12/2026 24:01")) == nil)
+  }
+
   @Test("rejects images that are not bank slips") func rejectsNonSlips() {
     #expect(parseTransferSlip([line("Grocery list", 0.1, 0.1, 0.3, 0.02), line("Milk 12.00", 0.1, 0.2, 0.3, 0.02)]) == nil)
     #expect(parseTransferSlip(bmlFreshSlip.filter { !$0.text.contains("MVR") && !$0.text.contains("Amount") }) == nil)
