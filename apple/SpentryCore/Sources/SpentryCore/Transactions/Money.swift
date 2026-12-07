@@ -48,7 +48,7 @@ func totalsByCurrency(_ transactions: [some CurrencyAmount]) -> [CurrencyTotal] 
   }
   return currencies
     .map { CurrencyTotal(currency: $0, amountMinor: totals[$0]!) }
-    .sorted { homeCurrencyFirst($0.currency, $1.currency) < 0 }
+    .sorted { homeCurrencyFirst($0.currency, $1.currency) }
 }
 
 /// Home-currency units per one unit of each foreign currency.
@@ -126,13 +126,13 @@ func hundredths(_ text: some StringProtocol) -> Int? {
 }
 
 public func parseConversionRate(_ text: String) -> Double? {
-  let trimmed = text.jsTrimmed
+  let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
   guard trimmed.wholeMatch(of: /[0-9]+(?:\.[0-9]+)?/) != nil, let rate = Double(trimmed) else { return nil }
   return rate > 0 ? rate : nil
 }
 
-private func homeCurrencyFirst(_ a: String, _ b: String) -> Int {
-  if a == homeCurrency { return -1 }
-  if b == homeCurrency { return 1 }
-  return localeCompare(a, b)
+private func homeCurrencyFirst(_ a: String, _ b: String) -> Bool {
+  if a == homeCurrency { return b != homeCurrency }
+  if b == homeCurrency { return false }
+  return a.compare(b, locale: Locale(identifier: "en")) == .orderedAscending
 }

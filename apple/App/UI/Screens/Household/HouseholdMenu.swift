@@ -53,7 +53,7 @@ struct HouseholdMenu: View {
     let myName = myName
     let database = session.database
     showTextPrompt("Your Name", "How others in the household see you.", defaultValue: myName) { name in
-      guard name.jsTrimmed != myName else { return }
+      guard name.trimmingCharacters(in: .whitespacesAndNewlines) != myName else { return }
       startWrite(database, failureTitle: "Couldn’t save your name") { try setMyDisplayName($0, name) }
     }
   }

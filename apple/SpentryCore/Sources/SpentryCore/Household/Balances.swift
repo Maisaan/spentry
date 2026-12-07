@@ -41,7 +41,7 @@ public func outstandingBalances(_ entries: [SplitEntry], me: String) -> [MemberB
   for entry in entries {
     guard let split = entry.split else { continue }
     let payer = entry.memberId
-    for memberId in jsObjectKeyOrder(split.shares.keys) {
+    for memberId in split.shares.keys.sorted() {
       let share = split.shares[memberId]!
       if memberId == payer || share == 0 || split.paid.contains(memberId) { continue }
       if payer == me {

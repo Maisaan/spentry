@@ -40,7 +40,7 @@ func splitAmount(_ amountMinor: Int, _ ratio: Ratio) -> Shares {
 
 /// Largest remainder, ties to the lower member id, so every device arrives at the same shares.
 private func distribute(_ total: Int, _ weights: [String: Int]) -> [String: Int] {
-  let ids = weights.keys.sorted(by: jsStringPrecedes)
+  let ids = weights.keys.sorted()
   let weightSum = ids.reduce(0.0) { $0 + Double(weights[$1]!) }
   if weightSum == 0 { return Dictionary(uniqueKeysWithValues: ids.map { ($0, 0) }) }
 

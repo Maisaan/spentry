@@ -17,7 +17,7 @@ struct PossibleTransferCard: View {
   @State private var amountText = ""
 
   private var amount: ParsedAmount? { parseAmount(amountText) }
-  private var canSave: Bool { !recipient.jsTrimmed.isEmpty && amount != nil }
+  private var canSave: Bool { !recipient.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && amount != nil }
 
   var body: some View {
     ReviewCard {
@@ -43,7 +43,7 @@ struct PossibleTransferCard: View {
 
   private func save() {
     guard let amount else { return }
-    let details = TransferDetails(recipient: recipient.jsTrimmed, currency: amount.currency, amountMinor: amount.amountMinor)
+    let details = TransferDetails(recipient: recipient.trimmingCharacters(in: .whitespacesAndNewlines), currency: amount.currency, amountMinor: amount.amountMinor)
     let id = sms.id
     startWrite(session.database, failureTitle: "Couldn’t log the transfer") { try logTransfer($0, id, details) }
   }

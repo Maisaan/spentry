@@ -79,9 +79,8 @@ private struct ShareRows: View {
   let household: Household
   let change: (@escaping @Sendable (SQLiteConnection) throws -> Void) -> Void
 
-  // The order the Expo screen listed the shares in.
   private var memberIds: [String] {
-    jsObjectKeyOrder(split.shares.keys)
+    split.shares.keys.sorted()
   }
 
   var body: some View {

@@ -1,6 +1,16 @@
 import Foundation
 import SpentryCore
 
+private let stringEncoder: JSONEncoder = {
+  let encoder = JSONEncoder()
+  encoder.outputFormatting = .withoutEscapingSlashes
+  return encoder
+}()
+
+private func jsonString(_ text: String) -> String {
+  String(decoding: try! stringEncoder.encode(text), as: UTF8.self)
+}
+
 indirect enum JSONValue: Equatable {
   case null
   case bool(Bool)
@@ -24,7 +34,7 @@ indirect enum JSONValue: Equatable {
     case .null: output += "null"
     case .bool(let value): output += value ? "true" : "false"
     case .int(let value): output += String(value)
-    case .string(let value): output += jsonStringLiteral(value)
+    case .string(let value): output += jsonString(value)
     case .array(let items):
       if items.isEmpty {
         output += "[]"
@@ -47,7 +57,7 @@ indirect enum JSONValue: Equatable {
       let keys = fields.keys.sorted { $0.utf16.lexicographicallyPrecedes($1.utf16) }
       output += "{\n"
       for (index, key) in keys.enumerated() {
-        output += inner + jsonStringLiteral(key) + ": "
+        output += inner + jsonString(key) + ": "
         fields[key]!.write(to: &output, indent: inner)
         output += index == keys.count - 1 ? "\n" : ",\n"
       }

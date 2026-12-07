@@ -25,7 +25,7 @@ func parseMibCardTransactionSms(_ text: String) -> CardTransaction? {
     twoDigitYear: match.year, month: match.month, day: match.day, hour: match.hour, minute: match.minute, second: "00"
   )
   let amountMinor = hundredths(match.amount)
-  let merchant = String(match.merchant).jsTrimmed
+  let merchant = match.merchant.trimmingSmsWhitespace()
   guard let occurredAt, let amountMinor, !merchant.isEmpty else { return nil }
 
   return CardTransaction(

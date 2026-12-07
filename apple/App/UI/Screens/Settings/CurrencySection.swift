@@ -9,7 +9,7 @@ struct CurrencySection: View {
   }
 
   private var isInvalid: Bool {
-    rateText.jsTrimmed != "" && parseConversionRate(rateText) == nil
+    rateText.trimmingCharacters(in: .whitespacesAndNewlines) != "" && parseConversionRate(rateText) == nil
   }
 
   var body: some View {
@@ -36,7 +36,7 @@ struct CurrencySection: View {
 
   private func changeRate(_ text: String) {
     rateText = text
-    if text.jsTrimmed == "" {
+    if text.trimmingCharacters(in: .whitespacesAndNewlines) == "" {
       saveSetting { try ConversionSettings.shared.setUsdRate(nil) }
     } else if let rate = parseConversionRate(text) {
       saveSetting { try ConversionSettings.shared.setUsdRate(rate) }

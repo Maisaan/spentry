@@ -1,5 +1,5 @@
 import Foundation
 
 public func parseTransferSms(_ body: String) -> SmsTransfer? {
-  parseMibTransferSms(body.jsTrimmed)
+  parseMibTransferSms(body.trimmingSmsWhitespace())
 }

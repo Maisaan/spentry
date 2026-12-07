@@ -175,7 +175,7 @@ public func listTransactions(_ db: SQLiteConnection, _ filter: TransactionFilter
     conditions.append("\(sourceExpression) = ?")
     params.append(source.rawValue)
   }
-  if let searchText = filter.search?.jsTrimmed, !searchText.isEmpty {
+  if let searchText = filter.search?.trimmingCharacters(in: .whitespacesAndNewlines), !searchText.isEmpty {
     let pattern = "%\(escapeLikePattern(searchText))%"
     conditions.append("(t.merchant LIKE ? ESCAPE '\\' OR p.display_name LIKE ? ESCAPE '\\')")
     params.append(pattern)

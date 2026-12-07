@@ -46,9 +46,9 @@ import Testing
     #expect(utcIsoTimestamp(-1) == "1969-12-31T23:59:59.999Z")
   }
 
-  @Test func trimsLikeJavaScript() {
-    #expect("\u{FEFF} hi \n".jsTrimmed == "hi")
-    #expect("\u{85}hi".jsTrimmed == "\u{85}hi")
+  @Test func trimsSmsBodiesOfTheStoredWhitespaceSet() {
+    #expect("\u{FEFF} hi \n".trimmingSmsWhitespace() == "hi")
+    #expect("\u{85}hi".trimmingSmsWhitespace() == "\u{85}hi")
   }
 
   @Test func readsEmptyTextAndBlobsWithoutCrashing() throws {

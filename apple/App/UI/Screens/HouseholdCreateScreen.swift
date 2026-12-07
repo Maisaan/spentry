@@ -8,7 +8,7 @@ struct HouseholdCreateScreen: View {
   @State private var myName = ""
   @State private var isCreating = false
 
-  private var canCreate: Bool { name.jsTrimmed != "" && myName.jsTrimmed != "" && !isCreating }
+  private var canCreate: Bool { name.trimmingCharacters(in: .whitespacesAndNewlines) != "" && myName.trimmingCharacters(in: .whitespacesAndNewlines) != "" && !isCreating }
 
   var body: some View {
     VStack(spacing: 0) {

@@ -7,7 +7,7 @@ public func formatPercent(_ basisPoints: Int) -> String {
 
 /// A typed percentage as basis points, or nil unless it's 0–100 with at most two decimals.
 public func parsePercent(_ text: String) -> Int? {
-  var trimmed = text.jsTrimmed
+  var trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
   if trimmed.hasSuffix("%") { trimmed.removeLast() }
   guard trimmed.wholeMatch(of: /[0-9]{1,3}(?:\.[0-9]{1,2})?/) != nil else { return nil }
   guard let basisPoints = hundredths(trimmed), basisPoints <= fullRatio else { return nil }

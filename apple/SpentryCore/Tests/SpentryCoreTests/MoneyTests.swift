@@ -114,7 +114,7 @@ private let usdAt15_42: ConversionRates = ["USD": 15.42]
     #expect(toHomeCurrency(CurrencyTotal(currency: "USD", amountMinor: 0), rates: ["USD": .infinity]) == nil)
   }
 
-  @Test func sortsForeignCurrenciesLikeLocaleCompare() {
+  @Test func sortsForeignCurrenciesAlphabeticallyWithLowercaseFirst() {
     let totals = totalsByCurrency(["USD", "usd", "EUR", "eur", "MVR", "AB", "ABC", "Ab", "aB"].map { CurrencyTotal(currency: $0, amountMinor: 1) })
     #expect(totals.map(\.currency) == ["MVR", "aB", "Ab", "AB", "ABC", "eur", "EUR", "usd", "USD"])
   }

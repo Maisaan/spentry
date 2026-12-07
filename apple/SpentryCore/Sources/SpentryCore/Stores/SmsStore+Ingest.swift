@@ -16,14 +16,14 @@ public func logPastedSms(
   _ pastedAt: EpochMs,
   _ parse: SmsParser = parseCardTransactionSms
 ) throws -> PastedSmsOutcome {
-  let text = body.jsTrimmed
+  let text = body.trimmingSmsWhitespace()
   if try parse(text) == nil && parseTransferSms(text) == nil { return .unrecognized }
   let isNew = try storeSms(db, body: body, receivedAt: pastedAt, wasPasted: true, parse)
   return isNew ? .logged : .alreadyLogged
 }
 
 private func storeSms(_ db: SQLiteConnection, body: String, receivedAt: EpochMs, wasPasted: Bool, _ parse: SmsParser) throws -> Bool {
-  let text = body.jsTrimmed
+  let text = body.trimmingSmsWhitespace()
   if isIgnoredSms(text) { return false }
   return try db.write {
     let inserted = try db.run(
@@ -113,7 +113,7 @@ public func deleteUnrecognizedSms(_ db: SQLiteConnection, _ smsId: Int) throws {
 }
 
 public func findSmsIdByBody(_ db: SQLiteConnection, _ body: String) throws -> Int? {
-  try db.first("SELECT id FROM sms_messages WHERE body = ?", body.jsTrimmed)?.int("id")
+  try db.first("SELECT id FROM sms_messages WHERE body = ?", body.trimmingSmsWhitespace())?.int("id")
 }
 
 // A purchase you logged from its payment password is completed by its purchase SMS, however late that comes.

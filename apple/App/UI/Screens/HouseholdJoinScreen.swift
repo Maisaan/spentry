@@ -8,7 +8,7 @@ struct HouseholdJoinScreen: View {
   @State private var myName = ""
   @State private var isJoining = false
 
-  private var canJoin: Bool { myName.jsTrimmed != "" && controller.invite != nil && !isJoining }
+  private var canJoin: Bool { myName.trimmingCharacters(in: .whitespacesAndNewlines) != "" && controller.invite != nil && !isJoining }
 
   var body: some View {
     if let invite = controller.invite {

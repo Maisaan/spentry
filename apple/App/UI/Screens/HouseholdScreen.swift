@@ -237,7 +237,7 @@ private func memberName(_ memberId: String, in household: Household) -> String {
 
 private func unpaidShares(_ entry: HouseholdEntry) -> [(memberId: String, share: Int)] {
   guard let split = entry.split else { return [] }
-  return jsObjectKeyOrder(split.shares.keys).compactMap { id in
+  return split.shares.keys.sorted().compactMap { id in
     guard let share = split.shares[id], id != entry.memberId, share > 0, !split.paid.contains(id) else { return nil }
     return (id, share)
   }

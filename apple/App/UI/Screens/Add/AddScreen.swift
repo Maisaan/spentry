@@ -37,7 +37,7 @@ struct AddScreen: View {
   }
 
   private var amount: ParsedAmount? { parseAmount(amountText, defaultCurrency: currency) }
-  private var canSave: Bool { !merchant.jsTrimmed.isEmpty && amount != nil && !isSaving }
+  private var canSave: Bool { !merchant.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && amount != nil && !isSaving }
 
   var body: some View {
     // Inside a scroll view the sheet insets for the keyboard instead of lifting its content off the top, so the
@@ -77,8 +77,8 @@ struct AddScreen: View {
         Button("Done") { focusedField = nil }
       }
     }
-    .task(id: slip == nil ? merchant.jsTrimmed : "") {
-      await lastCashCategory.observe(session.database, name: slip == nil ? merchant.jsTrimmed : "")
+    .task(id: slip == nil ? merchant.trimmingCharacters(in: .whitespacesAndNewlines) : "") {
+      await lastCashCategory.observe(session.database, name: slip == nil ? merchant.trimmingCharacters(in: .whitespacesAndNewlines) : "")
     }
     .onAppear { if slip == nil { focusedField = .amount } }
   }
@@ -133,7 +133,7 @@ struct AddScreen: View {
   }
 
   private func makeWrite(amount: ParsedAmount) -> @Sendable (SQLiteConnection) throws -> Void {
-    let merchant = merchant.jsTrimmed
+    let merchant = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
     let occurredAt = epochMs(occurredAt)
     guard let slip else {
       let entry = CashEntry(
@@ -269,7 +269,7 @@ private final class LastCashCategoryQuery {
   private let query = DatabaseQuery<Loaded?> { _ in nil }
 
   func category(for merchant: String) -> CategoryId? {
-    guard let loaded = query.value ?? nil, loaded.name == merchant.jsTrimmed else { return nil }
+    guard let loaded = query.value ?? nil, loaded.name == merchant.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
     return loaded.category
   }
 

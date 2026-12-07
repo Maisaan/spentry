@@ -86,9 +86,9 @@ t.kind = 'transfer' AND t.bank = ?
 """
 private let nearestFirst = "ORDER BY abs(julianday(t.occurred_at) - julianday(?)) LIMIT 1"
 
-private func sameTransferParams(_ transfer: TransferToMatch) -> [(any SQLParam)?] {
+private func sameTransferParams(_ transfer: TransferToMatch) throws -> [(any SQLParam)?] {
   [
-    transfer.bank.rawValue, jsonStringArray(transfer.references), transfer.currency, transfer.amountMinor, transfer.occurredAt,
+    transfer.bank.rawValue, String(decoding: try JSONEncoder().encode(transfer.references), as: UTF8.self), transfer.currency, transfer.amountMinor, transfer.occurredAt,
     sameTransferWindowMs, transfer.occurredAt,
   ]
 }

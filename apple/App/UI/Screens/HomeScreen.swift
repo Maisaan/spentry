@@ -23,7 +23,7 @@ struct HomeScreen: View {
     _isSpendingBreakdownOpen = State(initialValue: isSpendingBreakdownSavedOpen(settings))
   }
 
-  private var isSearching: Bool { !search.jsTrimmed.isEmpty }
+  private var isSearching: Bool { !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
   // Expo remounted the summary whenever it came back, closing the household breakdown.
   private var isMonthSummaryShown: Bool {
@@ -32,7 +32,7 @@ struct HomeScreen: View {
 
   // The filter travels with its rows, so labels never describe a month or search the rows aren't from yet.
   private var request: OverviewRequest {
-    OverviewRequest(month: month, source: source, search: isSearching ? search.jsTrimmed : nil)
+    OverviewRequest(month: month, source: source, search: isSearching ? search.trimmingCharacters(in: .whitespacesAndNewlines) : nil)
   }
 
   var body: some View {

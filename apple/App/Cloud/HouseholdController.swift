@@ -66,7 +66,7 @@ final class HouseholdController {
 
   func create(name: String, myDisplayName: String) async throws {
     try await ensureICloud()
-    let name = name.jsTrimmed
+    let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
     let created = try await cloud.createHousehold(name: name)
     try await database.run {
       try startHousehold($0, name: name, myMemberId: created.myMemberId, isHead: true, myDisplayName: myDisplayName)

@@ -27,7 +27,7 @@ struct TransactionEditForm: View {
 
   private var isUnnamedTransfer: Bool { Self.isUnnamedTransfer(transaction) }
   private var amount: ParsedAmount? { parseAmount(amountText, defaultCurrency: transaction.currency) }
-  private var canSave: Bool { (!merchant.jsTrimmed.isEmpty || isUnnamedTransfer) && amount != nil }
+  private var canSave: Bool { (!merchant.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isUnnamedTransfer) && amount != nil }
 
   private var merchantInSms: String? {
     if case .card(let card) = transaction.kind { card.merchantInSms } else { nil }
@@ -83,7 +83,7 @@ struct TransactionEditForm: View {
 
   private func save() {
     guard let amount else { return }
-    let edit = TransactionEdit(merchant: merchant.jsTrimmed, currency: amount.currency, amountMinor: amount.amountMinor)
+    let edit = TransactionEdit(merchant: merchant.trimmingCharacters(in: .whitespacesAndNewlines), currency: amount.currency, amountMinor: amount.amountMinor)
     let id = transaction.id
     Task {
       do {

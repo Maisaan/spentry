@@ -18,7 +18,7 @@ public func startHousehold(
              VALUES (?, ?, ?, 1, 1)
       """,
       myMemberId,
-      myDisplayName.jsTrimmed,
+      myDisplayName.trimmingCharacters(in: .whitespacesAndNewlines),
       isHead ? 1 : 0
     )
   }
@@ -144,7 +144,7 @@ public func setSharePaid(_ db: SQLiteConnection, _ recordName: String, _ memberI
     }
     var paid = split.paid.filter { $0 != memberId }
     if isPaid { paid.append(memberId) }
-    split.paid = paid.sorted(by: jsStringPrecedes)
+    split.paid = paid.sorted()
     try db.run(
       "UPDATE household_entries SET split_json = ?, local_revision = local_revision + 1 WHERE record_name = ?",
       try splitJSON(split),
@@ -168,7 +168,7 @@ public func saveRatio(_ db: SQLiteConnection, _ ratio: Ratio) throws {
 }
 
 public func setMyDisplayName(_ db: SQLiteConnection, _ displayName: String) throws {
-  let name = displayName.jsTrimmed
+  let name = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
   if name.isEmpty { throw SpentryError("Enter a name.") }
   try db.write {
     try db.run(

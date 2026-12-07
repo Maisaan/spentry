@@ -39,7 +39,7 @@ public func lastCashCategoryFor(_ db: SQLiteConnection, _ merchant: String) thro
          WHERE kind = 'cash' AND merchant = ? COLLATE NOCASE AND category IS NOT NULL
          ORDER BY occurred_at DESC LIMIT 1
     """,
-    merchant.jsTrimmed
+    merchant.trimmingCharacters(in: .whitespacesAndNewlines)
   )
   return row.flatMap { CategoryId(rawValue: $0.string("category")) }
 }

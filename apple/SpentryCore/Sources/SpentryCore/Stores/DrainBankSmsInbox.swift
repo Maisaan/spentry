@@ -22,7 +22,7 @@ public func drainBankSmsInbox(_ inbox: some BankSmsInbox, _ ingest: (_ message: 
 
   for entry in try inbox.entries() {
     do {
-      if !entry.message.jsTrimmed.isEmpty { try ingest(entry.message, entry.receivedAt) }
+      if !entry.message.trimmingSmsWhitespace().isEmpty { try ingest(entry.message, entry.receivedAt) }
       try inbox.removeEntry(id: entry.id)
     } catch {
       failures.append(error)

@@ -29,7 +29,7 @@ private struct PasteBankRecord {
   // iOS hands over an empty clipboard when you tap Don't Allow on its paste prompt.
   func logPastedText() async throws {
     let text = UIPasteboard.general.string ?? ""
-    if text.jsTrimmed.isEmpty { return }
+    if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return }
     let pastedAt = nowMs()
     let outcome = try await database.run { try logPastedSms($0, text, pastedAt) }
     if !appLock.isLocked { showPastedSmsOutcome(outcome) }

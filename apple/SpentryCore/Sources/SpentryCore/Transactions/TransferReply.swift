@@ -26,7 +26,7 @@ public struct ParsedAmount: Equatable, Sendable {
 func parseTransferReply(_ reply: String) -> TransferDetails? {
   // Amounts can contain commas too, so try each comma as the name/amount split, leftmost first.
   for comma in reply.unicodeScalars.indices where reply.unicodeScalars[comma] == "," {
-    let recipient = String(reply.unicodeScalars[..<comma]).jsTrimmed
+    let recipient = String(reply.unicodeScalars[..<comma]).trimmingCharacters(in: .whitespacesAndNewlines)
     let amount = parseAmount(String(reply.unicodeScalars[reply.unicodeScalars.index(after: comma)...]))
     if !recipient.isEmpty, let amount {
       return TransferDetails(recipient: recipient, currency: amount.currency, amountMinor: amount.amountMinor)
@@ -39,7 +39,7 @@ func parseTransferReply(_ reply: String) -> TransferDetails? {
 public func parseAmount(_ text: String, defaultCurrency: String = homeCurrency) -> ParsedAmount? {
   let amountWithCurrency =
     /(?:(?<currencyBefore>[A-Za-z]{3})\s*)?(?<amount>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,2})?)(?:\s*(?<currencyAfter>[A-Za-z]{3}))?/
-  guard let match = text.jsTrimmed.wholeMatch(of: amountWithCurrency) else { return nil }
+  guard let match = text.trimmingCharacters(in: .whitespacesAndNewlines).wholeMatch(of: amountWithCurrency) else { return nil }
   if match.currencyBefore != nil && match.currencyAfter != nil { return nil }
 
   guard let amountMinor = hundredths(match.amount), amountMinor != 0 else { return nil }

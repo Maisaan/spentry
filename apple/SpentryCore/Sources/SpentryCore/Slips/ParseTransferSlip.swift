@@ -132,7 +132,7 @@ private func layOut(_ lines: [RecognizedLine]) -> (header: [String], fields: [Fi
   var labels = Set<Int>()
   var fields: [Field] = []
   for (index, line) in lines.enumerated() {
-    var label = line.text.jsTrimmed
+    var label = line.text.trimmingCharacters(in: .whitespacesAndNewlines)
     if label.hasSuffix(":") { label.removeLast() }
     guard let name = fieldLabels[label.lowercased()], !(line.left > labelColumnEnd) else { continue }
     labels.insert(index)
@@ -184,7 +184,7 @@ private func toRows(_ lines: [RecognizedLine]) -> [SlipRow] {
   return rows.map { row in
     // The TS sorts the row in place before reading its center, so the center is the leftmost line's.
     let byLeft = stableSorted(row) { $0.left - $1.left }
-    return SlipRow(text: byLeft.map { $0.text.jsTrimmed }.joined(separator: " "), center: centerOf(byLeft[0]))
+    return SlipRow(text: byLeft.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }.joined(separator: " "), center: centerOf(byLeft[0]))
   }
 }
 
@@ -272,7 +272,7 @@ private func nameIn(_ rows: [String]) -> String? {
 }
 
 private func isSamePerson(_ from: String?, _ to: String?) -> Bool {
-  let normalize = { (name: String) in name.lowercased().replacing(/\s+/, with: " ").jsTrimmed }
+  let normalize = { (name: String) in name.lowercased().replacing(/\s+/, with: " ").trimmingCharacters(in: .whitespacesAndNewlines) }
   guard let from, let to else { return false }
   return normalize(from).utf16.elementsEqual(normalize(to).utf16)
 }
