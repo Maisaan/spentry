@@ -1,9 +1,9 @@
 import Foundation
 
-public enum MigrationError: Error, LocalizedError, Equatable {
+enum MigrationError: Error, LocalizedError, Equatable {
   case schemaNewerThanBuild(applied: Int, supported: Int)
 
-  public var errorDescription: String? {
+  var errorDescription: String? {
     switch self {
     case .schemaNewerThanBuild(let applied, let supported):
       "The database schema (v\(applied)) is newer than this build supports (v\(supported)). Install the latest build."

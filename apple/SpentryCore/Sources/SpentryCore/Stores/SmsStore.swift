@@ -17,15 +17,15 @@ public struct TransactionDetail: Equatable, Sendable {
   }
 }
 
-public struct UnrecognizedSms: Equatable, Sendable, Identifiable {
-  public var id: Int
-  public var body: String
-  public var receivedAt: String
-  public var possibleTransferBank: Bank?
+struct UnrecognizedSms: Equatable, Sendable, Identifiable {
+  var id: Int
+  var body: String
+  var receivedAt: String
+  var possibleTransferBank: Bank?
   /// A card payment password whose purchase SMS hasn't arrived.
-  public var cardPassword: CardPassword?
+  var cardPassword: CardPassword?
 
-  public init(id: Int, body: String, receivedAt: String, possibleTransferBank: Bank?, cardPassword: CardPassword?) {
+  init(id: Int, body: String, receivedAt: String, possibleTransferBank: Bank?, cardPassword: CardPassword?) {
     self.id = id
     self.body = body
     self.receivedAt = receivedAt
@@ -45,7 +45,7 @@ public struct SmsToReview: Equatable, Sendable, Identifiable {
   /// Always a card purchase.
   public var nearbyCardPurchase: StoredTransaction?
 
-  public init(_ sms: UnrecognizedSms, passwordIssuedAt: String?, nearbyCardPurchase: StoredTransaction?) {
+  init(_ sms: UnrecognizedSms, passwordIssuedAt: String?, nearbyCardPurchase: StoredTransaction?) {
     id = sms.id
     body = sms.body
     receivedAt = sms.receivedAt
@@ -112,16 +112,16 @@ public struct TransactionsOverview: Equatable, Sendable {
 }
 
 @dynamicMemberLookup
-public struct HouseholdCandidate: Equatable, Sendable {
-  public var transaction: StoredTransaction
-  public var smsReceivedAt: String?
+struct HouseholdCandidate: Equatable, Sendable {
+  var transaction: StoredTransaction
+  var smsReceivedAt: String?
 
-  public init(transaction: StoredTransaction, smsReceivedAt: String?) {
+  init(transaction: StoredTransaction, smsReceivedAt: String?) {
     self.transaction = transaction
     self.smsReceivedAt = smsReceivedAt
   }
 
-  public subscript<T>(dynamicMember keyPath: KeyPath<StoredTransaction, T>) -> T {
+  subscript<T>(dynamicMember keyPath: KeyPath<StoredTransaction, T>) -> T {
     transaction[keyPath: keyPath]
   }
 }
@@ -205,7 +205,7 @@ private func escapeLikePattern(_ text: String) -> String {
 }
 
 /// Every transaction not hidden from the household, plus any it already shows.
-public func listHouseholdCandidates(_ db: SQLiteConnection) throws -> [HouseholdCandidate] {
+func listHouseholdCandidates(_ db: SQLiteConnection) throws -> [HouseholdCandidate] {
   let rows = try db.rows(
     """
     SELECT \(transactionColumns), s.received_at AS sms_received_at
@@ -274,7 +274,7 @@ public func loadTransactionsOverview(_ db: SQLiteConnection, _ filter: Transacti
   )
 }
 
-public func listUnrecognizedSms(_ db: SQLiteConnection) throws -> [UnrecognizedSms] {
+func listUnrecognizedSms(_ db: SQLiteConnection) throws -> [UnrecognizedSms] {
   let rows = try db.rows("SELECT s.id, s.body, s.received_at AS receivedAt \(unrecognizedSms) ORDER BY s.received_at DESC, s.id DESC")
   return rows.map { row in
     let body = row.string("body")

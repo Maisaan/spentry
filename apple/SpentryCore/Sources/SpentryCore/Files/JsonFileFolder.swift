@@ -10,7 +10,7 @@ public func timestampedEntryId(atMs ms: EpochMs) -> String {
 /// holding one JSON file per entry.
 public struct JsonFileFolder<Entry: Codable>: Sendable {
   public let name: String
-  public let parentDirectory: URL
+  private let parentDirectory: URL
 
   public init(name: String, in parentDirectory: URL = .applicationSupportDirectory) {
     self.name = name

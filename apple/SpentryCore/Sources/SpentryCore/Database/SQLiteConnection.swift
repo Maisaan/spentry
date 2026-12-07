@@ -58,7 +58,7 @@ public final class SQLiteConnection {
     sqlite3_busy_timeout(handle, 5_000)
   }
 
-  public static func inMemory() throws -> SQLiteConnection {
+  static func inMemory() throws -> SQLiteConnection {
     try SQLiteConnection(path: ":memory:")
   }
 

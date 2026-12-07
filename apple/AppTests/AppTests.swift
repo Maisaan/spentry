@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import SpentryCore
+@testable import SpentryCore
 import SwiftUI
 import Synchronization
 import Testing

@@ -18,7 +18,7 @@ public struct BankSmsInboxEntry: Codable, Equatable, Sendable {
 }
 
 public struct BankSmsInboxStore: Sendable {
-  public static let writingProtection: Data.WritingOptions = .completeFileProtectionUntilFirstUserAuthentication
+  static let writingProtection: Data.WritingOptions = .completeFileProtectionUntilFirstUserAuthentication
 
   private let folder: JsonFileFolder<BankSmsInboxEntry>
 

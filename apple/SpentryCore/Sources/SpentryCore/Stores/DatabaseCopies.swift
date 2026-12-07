@@ -9,7 +9,7 @@ func exportCopyName(now: EpochMs) -> String {
 }
 
 /// Kept beside spentry.db, in the folder excluded from iCloud and computer backups.
-public func snapshotDatabase(_ db: SQLiteConnection, name: String, in directory: URL) throws {
+func snapshotDatabase(_ db: SQLiteConnection, name: String, in directory: URL) throws {
   try copyDatabase(db, name: name, in: directory)
 }
 

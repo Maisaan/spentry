@@ -41,9 +41,9 @@ public struct CaptureRun: Codable, Equatable, Sendable {
 }
 
 public struct CaptureRunLog: Sendable {
-  public static let keptRunCount = 500
+  static let keptRunCount = 500
   // With no SMS text in it the file needs no protection, so it can record a run that fails because the phone is locked.
-  public static let writingProtection: Data.WritingOptions = .noFileProtection
+  static let writingProtection: Data.WritingOptions = .noFileProtection
 
   private let folder: JsonFileFolder<CaptureRun>
   private var log: Logger { Logger(subsystem: "com.maisaan.spentry", category: folder.name) }

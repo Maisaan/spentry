@@ -51,7 +51,7 @@ public struct TransferReplyEntry: Codable, Equatable, Sendable {
 public struct TransferReplyStore: Sendable {
   // Must match the app's and the transfer-reply extension's entitlements.
   public static let appGroup = "group.com.maisaan.spentry"
-  public static let writingProtection: Data.WritingOptions = .completeFileProtectionUntilFirstUserAuthentication
+  static let writingProtection: Data.WritingOptions = .completeFileProtectionUntilFirstUserAuthentication
 
   private let folder: JsonFileFolder<TransferReplyEntry>?
 
