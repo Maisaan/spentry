@@ -217,9 +217,15 @@ actor HouseholdSyncEngine: CKSyncEngineDelegate {
   }
 
   private func recordToSend(_ recordID: CKRecord.ID, syncEngine: CKSyncEngine) -> CKRecord? {
-    guard let outgoing = try? HouseholdSyncStore.outboxRecord(named: recordID.recordName),
-      let payload = outgoing.payload
-    else {
+    let outgoing: HouseholdOutboxRecord?
+    do {
+      outgoing = try HouseholdSyncStore.outboxRecord(named: recordID.recordName)
+    } catch {
+      // Still pending, so the next send tries it again.
+      log.error("Couldn't read \(recordID.recordName, privacy: .public) from the outbox: \(error, privacy: .public)")
+      return nil
+    }
+    guard let outgoing, let payload = outgoing.payload else {
       syncEngine.state.remove(pendingRecordZoneChanges: [.saveRecord(recordID)])
       return nil
     }
