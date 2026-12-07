@@ -160,6 +160,8 @@ private struct PaidToField: View {
   @Binding var merchant: String
   let isFocused: Bool
 
+  @Environment(\.cardFill) private var cardFill
+
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
     FractionOfWidth(0.8) {
@@ -176,7 +178,7 @@ private struct PaidToField: View {
       .submitLabel(.done)
       .padding(.vertical, 12)
       .padding(.horizontal, 14)
-      .background(Colors.groupedFill, in: shape)
+      .background(cardFill, in: shape)
       .overlay { shape.strokeBorder(isFocused ? Colors.accent : .clear, lineWidth: 1.5) }
       .accessibilityLabel("Paid to")
   }

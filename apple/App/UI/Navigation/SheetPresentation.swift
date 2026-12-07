@@ -15,7 +15,7 @@ private struct SheetLevel: ViewModifier {
     content.sheet(item: router.sheetBinding(at: level)) { sheet in
       SheetContent(sheet: sheet)
         .presentationDragIndicator(.visible)
-        .modifier(SheetBackground(sheet: sheet))
+        .modifier(SheetBackground())
         .modifier(SheetLevel(router: router, level: level + 1))
     }
   }
@@ -33,17 +33,10 @@ private struct SheetContent: View {
   }
 }
 
-/// A transaction's detail and the household help float on the system's Liquid Glass, like the home screen's selection bar; other sheets stay opaque.
+/// Every sheet floats on the system's Liquid Glass, like the home screen's selection bar.
 private struct SheetBackground: ViewModifier {
-  let sheet: Sheet
-
   func body(content: Content) -> some View {
-    if sheet.floatsOnGlass {
-      content.environment(\.cardFill, Colors.fill)
-    } else {
-      // Set again here, since a sheet opened from the glass one would otherwise inherit its translucent cards.
-      content.presentationBackground(Colors.background).environment(\.cardFill, Colors.groupedFill)
-    }
+    content.environment(\.cardFill, Colors.fill)
   }
 }
 
@@ -60,13 +53,6 @@ private struct FitContentDetent: ViewModifier {
 }
 
 extension Sheet {
-  var floatsOnGlass: Bool {
-    switch self {
-    case .transaction, .householdHelp: true
-    default: false
-    }
-  }
-
   @ViewBuilder
   @MainActor var screen: some View {
     switch self {
