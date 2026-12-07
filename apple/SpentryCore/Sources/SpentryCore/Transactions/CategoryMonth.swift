@@ -16,7 +16,7 @@ public func categoryMonth(
   _ category: CategoryId, monthTransactions: [StoredTransaction], selectedSource: Source?, rates: ConversionRates
 ) -> CategoryMonth {
   let inCategory = monthTransactions.filter { $0.category == category && $0.lending == nil && !$0.isSelfTransfer }
-  let sources = uniqueSources(inCategory).sorted { cashLast($0, $1) < 0 }
+  let sources = uniqueSources(inCategory).sorted(by: cashLast)
   let source = sources.first { $0 == selectedSource }
   let fromSource = { (transaction: StoredTransaction) in source == nil || sourceOf(transaction) == source }
   let shown = inCategory.filter(fromSource)
@@ -31,11 +31,7 @@ private func uniqueSources(_ transactions: [StoredTransaction]) -> [Source] {
   return transactions.map(sourceOf).filter { seen.insert($0).inserted }
 }
 
-private func cashLast(_ a: Source, _ b: Source) -> Int {
-  if a == .Cash || b == .Cash { return a == .Cash ? 1 : -1 }
-  switch a.rawValue.compare(b.rawValue, locale: Locale(identifier: "en")) {
-  case .orderedAscending: return -1
-  case .orderedSame: return 0
-  case .orderedDescending: return 1
-  }
+private func cashLast(_ a: Source, _ b: Source) -> Bool {
+  if a == .Cash || b == .Cash { return b == .Cash && a != .Cash }
+  return a.rawValue.compare(b.rawValue, locale: Locale(identifier: "en")) == .orderedAscending
 }
