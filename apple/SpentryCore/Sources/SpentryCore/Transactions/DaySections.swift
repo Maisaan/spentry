@@ -6,12 +6,6 @@ public struct DaySection: Equatable, Sendable, Identifiable {
   public var data: [StoredTransaction]
 
   public var id: String { date }
-
-  public init(date: LocalDate, totals: [CurrencyTotal], data: [StoredTransaction]) {
-    self.date = date
-    self.totals = totals
-    self.data = data
-  }
 }
 
 /// Expects transactions newest first, as the store returns them.

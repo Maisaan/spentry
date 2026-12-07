@@ -4,12 +4,6 @@ public struct CardPassword: Equatable, Sendable {
   public var currency: String
   public var amountMinor: Int
   public var merchant: String
-
-  public init(currency: String, amountMinor: Int, merchant: String) {
-    self.currency = currency
-    self.amountMinor = amountMinor
-    self.merchant = merchant
-  }
 }
 
 /// Sent when you pay online with a card; the purchase SMS normally follows within seconds.

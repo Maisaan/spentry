@@ -18,13 +18,6 @@ public struct MemberBalance: Equatable, Sendable {
   public var currency: String
   public var owedToMeMinor: Int
   public var iOweMinor: Int
-
-  public init(memberId: String, currency: String, owedToMeMinor: Int, iOweMinor: Int) {
-    self.memberId = memberId
-    self.currency = currency
-    self.owedToMeMinor = owedToMeMinor
-    self.iOweMinor = iOweMinor
-  }
 }
 
 public func outstandingBalances(_ entries: [SplitEntry], me: String) -> [MemberBalance] {
@@ -59,15 +52,9 @@ public struct ShareAdjustment: Equatable, Sendable {
   public var currency: String
   public var theirShareOfMineMinor: Int
   public var myShareOfTheirsMinor: Int
-
-  public init(currency: String, theirShareOfMineMinor: Int, myShareOfTheirsMinor: Int) {
-    self.currency = currency
-    self.theirShareOfMineMinor = theirShareOfMineMinor
-    self.myShareOfTheirsMinor = myShareOfTheirsMinor
-  }
 }
 
-public func shareAdjustments(_ entries: [SplitEntry], me: String) -> [ShareAdjustment] {
+func shareAdjustments(_ entries: [SplitEntry], me: String) -> [ShareAdjustment] {
   var adjustments: [ShareAdjustment] = []
   var indexByCurrency: [String: Int] = [:]
   for entry in entries {

@@ -5,11 +5,6 @@ private let passwordLifetimeMs: EpochMs = 2 * 60_000
 public struct PasswordValidity: Equatable, Sendable {
   public var issuedAt: EpochMs
   public var expiresAt: EpochMs
-
-  public init(issuedAt: EpochMs, expiresAt: EpochMs) {
-    self.issuedAt = issuedAt
-    self.expiresAt = expiresAt
-  }
 }
 
 // The SMS states when the password expires; the Shortcut's run time can lag by a minute or more.

@@ -5,13 +5,6 @@ public struct MonthBreakdown: Equatable, Sendable {
   public var myShareMinor: Int
   public var owedToMeMinor: Int
   public var iOweMinor: Int
-
-  public init(paidMinor: Int, myShareMinor: Int, owedToMeMinor: Int, iOweMinor: Int) {
-    self.paidMinor = paidMinor
-    self.myShareMinor = myShareMinor
-    self.owedToMeMinor = owedToMeMinor
-    self.iOweMinor = iOweMinor
-  }
 }
 
 /// In the home currency; amounts in a currency without a rate are left out.

@@ -33,22 +33,6 @@ public struct TransferSlip: Equatable, Sendable {
   public var isSuccessful: Bool
   /// The slip's text, laid out label by label, kept with the transfer.
   public var text: String
-
-  public init(
-    bank: Bank, occurredAt: String, currency: String, amountMinor: Int, recipient: String?, references: [String],
-    isSelfTransfer: Bool, isIncoming: Bool, isSuccessful: Bool, text: String
-  ) {
-    self.bank = bank
-    self.occurredAt = occurredAt
-    self.currency = currency
-    self.amountMinor = amountMinor
-    self.recipient = recipient
-    self.references = references
-    self.isSelfTransfer = isSelfTransfer
-    self.isIncoming = isIncoming
-    self.isSuccessful = isSuccessful
-    self.text = text
-  }
 }
 
 private enum FieldName {

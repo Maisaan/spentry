@@ -11,12 +11,6 @@ public struct Split: Equatable, Sendable, Codable {
   public var ratio: Ratio
   public var shares: Shares
   public var paid: [String]
-
-  public init(ratio: Ratio, shares: Shares, paid: [String]) {
-    self.ratio = ratio
-    self.shares = shares
-    self.paid = paid
-  }
 }
 
 func isCompleteRatio(_ ratio: Ratio, memberIds: [String]) -> Bool {

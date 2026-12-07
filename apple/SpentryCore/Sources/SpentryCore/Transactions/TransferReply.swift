@@ -15,11 +15,6 @@ public struct TransferDetails: Equatable, Sendable {
 public struct ParsedAmount: Equatable, Sendable {
   public var currency: String
   public var amountMinor: Int
-
-  public init(currency: String, amountMinor: Int) {
-    self.currency = currency
-    self.amountMinor = amountMinor
-  }
 }
 
 /// Reads replies like `Ali, 500`, `Ali Mohamed, 1,250.50` or `Netflix, USD 17.99`.

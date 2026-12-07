@@ -29,16 +29,10 @@ public struct SpendingGroup: Equatable, Sendable, Identifiable {
   public let icon: String
   public let lightColor: String
   public let darkColor: String
+}
 
-  public init(id: SpendingGroupId, label: String, icon: String, lightColor: String, darkColor: String) {
-    self.id = id
-    self.label = label
-    self.icon = icon
-    self.lightColor = lightColor
-    self.darkColor = darkColor
-  }
-
-  public init(_ category: Category) {
+extension SpendingGroup {
+  init(_ category: Category) {
     self.init(id: .category(category.id), label: category.label, icon: category.icon, lightColor: category.lightColor, darkColor: category.darkColor)
   }
 }
@@ -56,12 +50,6 @@ public struct Spending: CurrencyAmount, Equatable, Hashable, Sendable {
   public var group: SpendingGroupId
   public var currency: String
   public var amountMinor: Int
-
-  public init(group: SpendingGroupId, currency: String, amountMinor: Int) {
-    self.group = group
-    self.currency = currency
-    self.amountMinor = amountMinor
-  }
 }
 
 /// What `Pick<StoredTransaction, 'category' | 'currency' | 'amountMinor' | 'lending' | 'isSelfTransfer'>` gives `spendingOf`.
@@ -87,11 +75,6 @@ public func spendingOf(_ transactions: [some SpendingSource]) -> [Spending] {
 public struct GroupTotal: Equatable, Hashable, Sendable {
   public var group: SpendingGroupId
   public var amountMinor: Int
-
-  public init(group: SpendingGroupId, amountMinor: Int) {
-    self.group = group
-    self.amountMinor = amountMinor
-  }
 }
 
 /// Spending per group in the home currency, largest first; currencies without a rate are left out.

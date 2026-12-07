@@ -72,24 +72,12 @@ public struct ConvertedTotal: CurrencyAmount, Equatable, Hashable, Sendable {
   public var currency: String
   public var amountMinor: Int
   public var homeAmountMinor: Int
-
-  public init(currency: String, amountMinor: Int, homeAmountMinor: Int) {
-    self.currency = currency
-    self.amountMinor = amountMinor
-    self.homeAmountMinor = homeAmountMinor
-  }
 }
 
 public struct HomeCurrencySummary: Equatable, Sendable {
   public var totalMinor: Int
   public var convertedTotals: [ConvertedTotal]
   public var unconvertedTotals: [CurrencyTotal]
-
-  public init(totalMinor: Int, convertedTotals: [ConvertedTotal], unconvertedTotals: [CurrencyTotal]) {
-    self.totalMinor = totalMinor
-    self.convertedTotals = convertedTotals
-    self.unconvertedTotals = unconvertedTotals
-  }
 }
 
 public func summarizeInHomeCurrency(_ transactions: [some CurrencyAmount], rates: ConversionRates) -> HomeCurrencySummary {
