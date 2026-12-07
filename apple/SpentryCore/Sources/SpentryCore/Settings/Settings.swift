@@ -24,24 +24,14 @@ public struct SettingsStore: Sendable {
   public static let fileName = "Settings.json"
 
   public let fileURL: URL
-  private let legacyFiles: [URL]
 
-  /// `legacyFolders` are searched in order for the earlier build's settings file, imported on the first load.
-  public init(fileURL: URL, legacyFolders: [URL] = []) {
+  public init(fileURL: URL) {
     self.fileURL = fileURL
-    legacyFiles = legacyFolders.map { $0.appending(path: legacySettingsFileName, directoryHint: .notDirectory) }
   }
 
   public func load() throws -> Settings {
-    guard FileManager.default.fileExists(atPath: fileURL.path(percentEncoded: false)) else {
-      guard let legacyFile = legacyFiles.first(where: { FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) }) else {
-        return Settings()
-      }
-      return try importLegacySettings(from: legacyFile)
-    }
-    let settings = try read(fileURL)
-    try removeLegacyFiles()
-    return settings
+    guard FileManager.default.fileExists(atPath: fileURL.path(percentEncoded: false)) else { return Settings() }
+    return try JSONDecoder().decode(Settings.self, from: Data(contentsOf: fileURL))
   }
 
   @discardableResult
@@ -50,25 +40,6 @@ public struct SettingsStore: Sendable {
     change(&settings)
     try write(settings, to: fileURL)
     return settings
-  }
-
-  // The settings file only appears once the imported copy reads back the same, so a half-done import is redone.
-  private func importLegacySettings(from legacyFile: URL) throws -> Settings {
-    let imported = try readLegacySettings(legacyFile)
-    let staging = fileURL.deletingLastPathComponent().appending(path: ".\(Self.fileName).importing", directoryHint: .notDirectory)
-    try write(imported, to: staging)
-    guard try read(staging) == imported else { throw SpentryError("The imported settings didn't read back the same.") }
-    try FileManager.default.moveItem(at: staging, to: fileURL)
-    try removeLegacyFiles()
-    return imported
-  }
-
-  private func removeLegacyFiles() throws {
-    for file in legacyFiles { try removeDatabaseFiles(at: file) }
-  }
-
-  private func read(_ file: URL) throws -> Settings {
-    try JSONDecoder().decode(Settings.self, from: Data(contentsOf: file))
   }
 
   private func write(_ settings: Settings, to file: URL) throws {

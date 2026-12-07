@@ -5,25 +5,19 @@ import UIKit
 /// Where the app keeps its data; tests point these at temporary folders.
 struct AppDirectories: Sendable {
   var database: URL
-  /// Where the earlier build kept the database folder; moved to `database` on the first open.
-  var legacyDatabase: URL
   var applicationSupport: URL
   var appGroupContainer: URL?
 
   static var live: AppDirectories {
     AppDirectories(
       database: URL.applicationSupportDirectory.appending(path: "Database", directoryHint: .isDirectory),
-      legacyDatabase: URL.documentsDirectory.appending(path: "SQLite", directoryHint: .isDirectory),
       applicationSupport: .applicationSupportDirectory,
       appGroupContainer: FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: TransferReplyStore.appGroup)
     )
   }
 
   var settings: SettingsStore {
-    SettingsStore(
-      fileURL: applicationSupport.appending(path: SettingsStore.fileName, directoryHint: .notDirectory),
-      legacyFolders: [legacyDatabase, database]
-    )
+    SettingsStore(fileURL: applicationSupport.appending(path: SettingsStore.fileName, directoryHint: .notDirectory))
   }
 }
 
@@ -97,8 +91,7 @@ final class AppServices {
     let task = startBackgroundTask(named: "Open the database") { [self] in
       do {
         let database = try await Task.detached {
-          try moveLegacyDatabaseFolder(from: directories.legacyDatabase, to: directories.database)
-          return Database(connection: try openAppDatabase(in: directories.database))
+          Database(connection: try openAppDatabase(in: directories.database))
         }.value
         let session = AppSession(database: database, directories: directories, householdCloud: householdCloud)
         startup = .ready(session)
