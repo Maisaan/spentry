@@ -7,7 +7,7 @@ private let rowInset: CGFloat = 16
 private let iconGap: CGFloat = 14
 private let log = Logger(category: "SpendingBreakdown")
 
-/// The colour bar of the month's spending per group; tapping it switches between a legend and rows that open each group.
+/// The colour bar of the month's spending per group; tapping it shows rows that open each group.
 struct SpendingBreakdown: View {
   let spending: [Spending]
   let rates: ConversionRates
@@ -37,8 +37,6 @@ struct SpendingBreakdown: View {
               GroupRow(total: total, largestMinor: totals[0].amountMinor, hasDivider: index > 0) { open(total.group) }
             }
           }
-        } else {
-          legend(totals)
         }
       }
       .padding(.top, 16)
@@ -58,29 +56,6 @@ struct SpendingBreakdown: View {
     .padding(.vertical, -8)
     .accessibilityLabel("Spending breakdown")
     .accessibilityValue(isOpen ? "expanded" : "collapsed")
-  }
-
-  private func legend(_ totals: [GroupTotal]) -> some View {
-    WrappingRow(columnGap: 16, rowGap: 6) {
-      ForEach(totals, id: \.group) { total in
-        HStack(spacing: 6) {
-          RoundedRectangle(cornerRadius: 2)
-            .fill(categoryColor(total.group))
-            .frame(width: 8, height: 8)
-          Text("\(spendingGroupById(total.group).label) \(legendAmount(total))")
-            .appFont(size: 13)
-            .foregroundStyle(Colors.secondaryLabel)
-        }
-      }
-    }
-    .padding(.top, -2)
-  }
-
-  private func legendAmount(_ total: GroupTotal) -> Text {
-    Text(formatRoundedAmount(total.amountMinor))
-      .fontWeight(.semibold)
-      .monospacedDigit()
-      .foregroundStyle(Colors.label)
   }
 
   private func toggle() {
