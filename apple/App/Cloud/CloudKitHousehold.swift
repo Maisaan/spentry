@@ -120,7 +120,9 @@ final class HouseholdSharingDelegate: NSObject, UICloudSharingControllerDelegate
     csc.share?[CKShare.SystemFieldKey.title] as? String
   }
 
-  func cloudSharingController(_ csc: UICloudSharingController, failedToSaveShareWithError error: any Error) {}
+  func cloudSharingController(_ csc: UICloudSharingController, failedToSaveShareWithError error: any Error) {
+    Logger(category: "HouseholdSync").error("The sharing sheet couldn't save the household share: \(error, privacy: .public)")
+  }
 
   func cloudSharingControllerDidStopSharing(_ csc: UICloudSharingController) {
     Task { await HouseholdSyncEngine.shared.ownerStoppedSharing() }
