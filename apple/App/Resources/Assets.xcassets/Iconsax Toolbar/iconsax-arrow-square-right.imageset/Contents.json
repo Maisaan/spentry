@@ -1,17 +1,17 @@
 {
   "images": [
     {
-      "filename": "iconsax-arrow-right.png",
+      "filename": "iconsax-arrow-square-right.png",
       "idiom": "universal",
       "scale": "1x"
     },
     {
-      "filename": "iconsax-arrow-right@2x.png",
+      "filename": "iconsax-arrow-square-right@2x.png",
       "idiom": "universal",
       "scale": "2x"
     },
     {
-      "filename": "iconsax-arrow-right@3x.png",
+      "filename": "iconsax-arrow-square-right@3x.png",
       "idiom": "universal",
       "scale": "3x"
     }

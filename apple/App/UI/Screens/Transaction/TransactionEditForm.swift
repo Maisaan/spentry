@@ -99,8 +99,7 @@ private struct ClearTextButton: View {
 
   var body: some View {
     Button(action: action) {
-      Image(systemName: "xmark.circle.fill")
-        .foregroundStyle(Colors.tertiaryLabel)
+      IconsaxIcon(name: .closeCircle, size: 20, color: Colors.secondaryLabel)
     }
     .buttonStyle(.plain)
     .accessibilityLabel("Clear text")

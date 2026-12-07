@@ -135,9 +135,9 @@ private struct KeyboardToolbarButtons: View {
   private var index: Int? { focusedField.wrappedValue.flatMap { order.firstIndex(of: $0) } }
 
   var body: some View {
-    Button("Previous field", systemImage: "chevron.up") { move(-1) }
+    Button { move(-1) } label: { Label { Text("Previous field") } icon: { Image(ToolbarIcon.arrowSquareUp) } }
       .disabled(index.map { $0 == 0 } ?? true)
-    Button("Next field", systemImage: "chevron.down") { move(1) }
+    Button { move(1) } label: { Label { Text("Next field") } icon: { Image(ToolbarIcon.arrowSquareDown) } }
       .disabled(index.map { $0 == order.count - 1 } ?? true)
     Spacer()
     Button("Done") { focusedField.wrappedValue = nil }

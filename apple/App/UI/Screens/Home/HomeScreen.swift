@@ -114,10 +114,10 @@ struct HomeScreen: View {
 
   @ViewBuilder
   private func monthButtons(currentMonth: Month) -> some View {
-    Button { month = shiftMonth(month, -1) } label: { Image(ToolbarIcon.arrowLeft) }
+    Button { month = shiftMonth(month, -1) } label: { Image(ToolbarIcon.arrowSquareLeft) }
       .accessibilityLabel("Previous month")
       .disabled(overview.value.map { !$0.overview.hasEarlierTransactions } ?? false)
-    Button { month = shiftMonth(month, 1) } label: { Image(ToolbarIcon.arrowRight) }
+    Button { month = shiftMonth(month, 1) } label: { Image(ToolbarIcon.arrowSquareRight) }
       .accessibilityLabel("Next month")
       .disabled(month >= currentMonth)
   }
