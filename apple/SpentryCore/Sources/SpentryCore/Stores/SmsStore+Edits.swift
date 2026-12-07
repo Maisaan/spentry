@@ -74,14 +74,20 @@ public func editTransaction(_ db: SQLiteConnection, _ transactionId: Int, _ edit
   }
 }
 
-/// Like a rename, a card purchase's category applies to every purchase from that merchant.
 public func setTransactionCategory(_ db: SQLiteConnection, _ transactionId: Int, _ category: CategoryId) throws {
+  try setTransactionsCategory(db, [transactionId], category)
+}
+
+/// Like a rename, a card purchase's category applies to every purchase from that merchant.
+public func setTransactionsCategory(_ db: SQLiteConnection, _ transactionIds: [Int], _ category: CategoryId) throws {
   try db.write {
-    let row = try findTransactionKind(db, transactionId)
-    if row.kind == .card {
-      try updateMerchantProfile(db, row.merchant, .category(category))
-    } else {
-      try db.run("UPDATE transactions SET category = ? WHERE id = ?", category.rawValue, transactionId)
+    for transactionId in transactionIds {
+      let row = try findTransactionKind(db, transactionId)
+      if row.kind == .card {
+        try updateMerchantProfile(db, row.merchant, .category(category))
+      } else {
+        try db.run("UPDATE transactions SET category = ? WHERE id = ?", category.rawValue, transactionId)
+      }
     }
   }
 }
@@ -110,10 +116,16 @@ private func updateMerchantProfile(_ db: SQLiteConnection, _ merchantInSms: Stri
 }
 
 public func deleteTransaction(_ db: SQLiteConnection, _ transactionId: Int) throws {
+  try deleteTransactions(db, [transactionId])
+}
+
+public func deleteTransactions(_ db: SQLiteConnection, _ transactionIds: [Int]) throws {
   try db.write {
-    guard let row = try db.first("SELECT sms_id AS smsId FROM transactions WHERE id = ?", transactionId) else { return }
-    try db.run("DELETE FROM transactions WHERE id = ?", transactionId)
-    // The SMS goes too, or the next launch's reparse would recreate the transaction from it.
-    if let smsId = row.optionalInt("smsId") { try db.run("DELETE FROM sms_messages WHERE id = ?", smsId) }
+    for transactionId in transactionIds {
+      guard let row = try db.first("SELECT sms_id AS smsId FROM transactions WHERE id = ?", transactionId) else { continue }
+      try db.run("DELETE FROM transactions WHERE id = ?", transactionId)
+      // The SMS goes too, or the next launch's reparse would recreate the transaction from it.
+      if let smsId = row.optionalInt("smsId") { try db.run("DELETE FROM sms_messages WHERE id = ?", smsId) }
+    }
   }
 }

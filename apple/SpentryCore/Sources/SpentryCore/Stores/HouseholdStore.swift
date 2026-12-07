@@ -96,12 +96,18 @@ public func transactionHouseholdState(_ db: SQLiteConnection, _ transactionId: I
 }
 
 public func setHouseholdVisibility(_ db: SQLiteConnection, _ transactionId: Int, _ isVisible: Bool) throws {
+  try setHouseholdVisibility(db, [transactionId], isVisible)
+}
+
+public func setHouseholdVisibility(_ db: SQLiteConnection, _ transactionIds: [Int], _ isVisible: Bool) throws {
   try db.write {
-    try db.run(
-      "UPDATE transactions SET household_visibility = ? WHERE id = ?",
-      isVisible ? "visible" : "hidden",
-      transactionId
-    )
+    for transactionId in transactionIds {
+      try db.run(
+        "UPDATE transactions SET household_visibility = ? WHERE id = ?",
+        isVisible ? "visible" : "hidden",
+        transactionId
+      )
+    }
     try applyReconcilePlan(db, try planReconcileFromDatabase(db))
   }
 }

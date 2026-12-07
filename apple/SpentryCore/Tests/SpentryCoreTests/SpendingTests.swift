@@ -133,3 +133,27 @@ private func owing(_ owedMinor: Int, _ repaidMinor: Int) -> Lending {
     #expect(formatShare(100, of: 0) == "0%")
   }
 }
+
+@Suite("summarizeSelection") struct SummarizeSelectionTests {
+  @Test("totals the picked spending in the home currency, counting self transfers apart")
+  func totalsPickedSpending() {
+    let summary = summarizeSelection(
+      [
+        Purchase(category: .food, currency: "MVR", amountMinor: 10000, lending: nil, isSelfTransfer: false),
+        Purchase(category: .subscriptions, currency: "USD", amountMinor: 1000, lending: nil, isSelfTransfer: false),
+        Purchase(category: .transfers, currency: "MVR", amountMinor: 200000, lending: nil, isSelfTransfer: true),
+        Purchase(category: .food, currency: "EUR", amountMinor: 500, lending: nil, isSelfTransfer: false),
+      ],
+      rates: ["USD": 15.42]
+    )
+    #expect(summary.count == 4)
+    #expect(summary.total.totalMinor == 25420)
+    #expect(summary.total.unconvertedTotals == [CurrencyTotal(currency: "EUR", amountMinor: 500)])
+    #expect(summary.groupTotals == [
+      GroupTotal(group: .category(.subscriptions), amountMinor: 15420),
+      GroupTotal(group: .category(.food), amountMinor: 10000),
+    ])
+    #expect(summary.selfTransferCount == 1)
+    #expect(summary.selfTransferTotals == [CurrencyTotal(currency: "MVR", amountMinor: 200000)])
+  }
+}

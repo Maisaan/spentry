@@ -413,6 +413,32 @@ private struct ParserCrashed: Error, LocalizedError {
     #expect(try listTransactions(db).map(\.category) == [.shopping, .shopping])
   }
 
+  @Test("sets one category on several transactions at once, by merchant for card purchases") func setsCategoryOnSeveral() throws {
+    let db = try migratedDatabase()
+    try ingestSms(db, BML_SMS, RECEIVED_AT)
+    try ingestSms(db, BML_SMS.replacingOccurrences(of: "19:00:21", with: "20:00:00"), RECEIVED_AT)
+    try addCashTransaction(db, CashEntry(merchant: "Taxi", currency: "MVR", amountMinor: 3000, category: .transport, occurredAt: RECEIVED_AT))
+    let cash = try listTransactions(db, TransactionFilter(source: .Cash))[0]
+    let card = try listTransactions(db, TransactionFilter(source: .BML))[0]
+
+    try setTransactionsCategory(db, [card.id, cash.id], .bills)
+
+    #expect(try listTransactions(db).map(\.category) == [.bills, .bills, .bills])
+  }
+
+  @Test("deletes several transactions and their SMS in one go") func deletesSeveral() throws {
+    let db = try migratedDatabase()
+    try ingestSms(db, BML_SMS, RECEIVED_AT)
+    try ingestSms(db, MIB_SMS, RECEIVED_AT)
+    let ids = try listTransactions(db).map(\.id)
+
+    try deleteTransactions(db, ids)
+    try reparseUnrecognizedSms(db)
+
+    #expect(try listTransactions(db).isEmpty)
+    #expect(try db.first("SELECT COUNT(*) AS n FROM sms_messages")?.int("n") == 0)
+  }
+
   @Test("files transfers under Transfers unless told otherwise, one at a time") func filesTransfers() throws {
     let db = try migratedDatabase()
     try ingestSms(db, BML_PASSWORD_SMS, RECEIVED_AT)
