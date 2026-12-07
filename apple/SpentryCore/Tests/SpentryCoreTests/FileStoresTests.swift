@@ -140,6 +140,20 @@ private func jsonObject(_ file: URL) throws -> NSDictionary {
     #expect(runs.last == newest)
   }
 
+  @Test func dropsRunsOlderThan30Days() throws {
+    let support = try temporaryFolder()
+    defer { try? FileManager.default.removeItem(at: support) }
+    let log = CaptureRunLog(applicationSupportDirectory: support)
+    let now: EpochMs = 1_765_000_000_000
+    let day: EpochMs = 24 * 60 * 60 * 1000
+    for age in [31 * day, 30 * day + 1, 30 * day, 2 * day] {
+      log.save(CaptureRun(id: timestampedEntryId(atMs: now - age), startedAt: now - age, messageLength: 1, deviceWasLocked: false, processAgeSeconds: nil))
+    }
+    let newest = log.begin(message: "sms", deviceWasLocked: false, startedAt: now, processAgeSeconds: nil)
+
+    #expect(try log.runs().map(\.startedAt) == [now - 30 * day, now - 2 * day, newest.startedAt])
+  }
+
   @Test func writesTheTimesAsMilliseconds() throws {
     let support = try temporaryFolder()
     defer { try? FileManager.default.removeItem(at: support) }
@@ -209,6 +223,7 @@ private func jsonObject(_ file: URL) throws -> NSDictionary {
   @Test func writesRunsWithoutFileProtection() {
     #expect(CaptureRunLog.writingProtection == .noFileProtection)
     #expect(CaptureRunLog.keptRunCount == 500)
+    #expect(CaptureRunLog.keptRunAgeMs == 30 * 24 * 60 * 60 * 1000)
   }
 
   @Test func measuresThisProcessAge() throws {

@@ -42,6 +42,7 @@ public struct CaptureRun: Codable, Equatable, Sendable {
 
 public struct CaptureRunLog: Sendable {
   static let keptRunCount = 500
+  static let keptRunAgeMs: EpochMs = 30 * 24 * 60 * 60 * 1000
   // With no SMS text in it the file needs no protection, so it can record a run that fails because the phone is locked.
   static let writingProtection: Data.WritingOptions = .noFileProtection
 
@@ -64,7 +65,7 @@ public struct CaptureRunLog: Sendable {
     )
     save(run)
     do {
-      try dropOldestRuns()
+      try dropRuns(startedBefore: startedAt - Self.keptRunAgeMs)
     } catch {
       log.error("Couldn't drop old capture runs: \(error, privacy: .public)")
     }
@@ -84,10 +85,17 @@ public struct CaptureRunLog: Sendable {
     try folder.entries()
   }
 
-  private func dropOldestRuns() throws {
-    for file in try folder.files().dropLast(Self.keptRunCount) {
+  private func dropRuns(startedBefore cutoff: EpochMs) throws {
+    let files = try folder.files()
+    let tooOldCount = files.prefix { file in runStart(file).map { $0 < cutoff } ?? false }.count
+    let overCapCount = files.count - Self.keptRunCount
+    for file in files.prefix(max(tooOldCount, overCapCount, 0)) {
       try FileManager.default.removeItem(at: file)
     }
+  }
+
+  private func runStart(_ file: URL) -> EpochMs? {
+    file.lastPathComponent.split(separator: "-", maxSplits: 1).first.flatMap { EpochMs($0) }
   }
 }
 
