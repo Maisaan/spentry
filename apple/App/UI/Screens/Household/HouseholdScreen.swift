@@ -2,8 +2,6 @@ import SpentryCore
 import SwiftUI
 
 private let recentCount = 50
-private let householdPitch =
-  "Share spending with a partner or housemates through iCloud. They see the transactions you log from then on, as yours; anything older stays private. You choose what to split."
 
 private struct LoadedHousehold: Sendable {
   let household: Household
@@ -63,17 +61,81 @@ private struct NoHousehold: View {
   @Environment(Router.self) private var router
 
   var body: some View {
-    MessageScroll {
-      Text("You’re not in a household")
-        .appFont(size: 20, weight: .semibold)
-        .foregroundStyle(Colors.label)
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-      ScreenMessage(householdPitch)
-      GlassButton("Create Household", prominent: true, fullWidth: true) {
-        router.present(.householdCreate)
+    ScrollView {
+      VStack(spacing: 36) {
+        VStack(spacing: 16) {
+          IconsaxIcon(name: .people, size: 44, color: Colors.accent)
+            .frame(width: 88, height: 88)
+            .background(Colors.accent.opacity(0.14), in: .circle)
+          VStack(spacing: 8) {
+            Text("Share spending at home")
+              .appFont(size: 24, weight: .bold)
+              .foregroundStyle(Colors.label)
+            Text("Invite a partner or housemates through iCloud and see where the money goes, together.")
+              .appFont(size: 15, lineHeight: 20)
+              .foregroundStyle(Colors.secondaryLabel)
+          }
+          .multilineTextAlignment(.center)
+        }
+        VStack(alignment: .leading, spacing: 22) {
+          HouseholdPoint(
+            icon: .eye,
+            title: "New spending is shared",
+            detail: "Transactions you log from now on show up for the household as yours, unless you hide them."
+          )
+          HouseholdPoint(
+            icon: .lock,
+            title: "Your history stays private",
+            detail: "Nothing you logged before joining is shared."
+          )
+          HouseholdPoint(
+            icon: .percentageCircle,
+            title: "You choose what to split",
+            detail: "Mark an expense shared to split it by the household ratio, then track who’s paid back."
+          )
+        }
       }
+      .padding(.horizontal, 24)
+      .padding(.top, 12)
+      .padding(.bottom, 24)
+      .frame(maxWidth: .infinity)
     }
+    .scrollBounceBehavior(.basedOnSize)
+    .safeAreaInset(edge: .bottom) {
+      VStack(spacing: 12) {
+        GlassButton("Create Household", prominent: true, fullWidth: true) {
+          router.present(.householdCreate)
+        }
+        Text("Got an invite? Open the link you were sent to join.")
+          .appFont(size: 13)
+          .foregroundStyle(Colors.secondaryLabel)
+          .multilineTextAlignment(.center)
+      }
+      .padding(.horizontal, 20)
+      .padding(.bottom, 8)
+    }
+  }
+}
+
+private struct HouseholdPoint: View {
+  let icon: IconsaxIconName
+  let title: String
+  let detail: String
+
+  var body: some View {
+    HStack(alignment: .top, spacing: 16) {
+      IconsaxIcon(name: icon, size: 28, color: Colors.accent)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(title)
+          .appFont(size: 16, weight: .semibold)
+          .foregroundStyle(Colors.label)
+        Text(detail)
+          .appFont(size: 15, lineHeight: 20)
+          .foregroundStyle(Colors.secondaryLabel)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .accessibilityElement(children: .combine)
   }
 }
 

@@ -6,6 +6,7 @@ import SwiftUI
 enum IconsaxIconName: String, Sendable {
   case cart, reserve, bag, health, car, receipt, videoPlay, swap, happyEmoji, brush, category
   case moneySend, moneyReceive, addCircle, sms, clipboardText, dollarCircle, arrowSwapHorizontal, lock, export
+  case people, eye, percentageCircle
   case arrowRight, arrowDown, arrowUp
 
   /// A Core category or spending group icon; those are fixed names, so an unknown one is a programming error.
