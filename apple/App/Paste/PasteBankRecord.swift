@@ -1,29 +1,51 @@
+import PhotosUI
 import SpentryCore
-import UIKit
+import SwiftUI
 
 /// Logs a copied bank SMS, or opens a copied transfer slip image for review before logging it.
 /// Shows nothing if the app locked meanwhile: alerts and sheets would open above the lock screen.
 @MainActor
 func pasteBankRecord(session: AppSession, router: Router, appLock: AppLock) async {
-  let paste = PasteBankRecord(database: session.database, router: router, appLock: appLock)
+  let paste = BankRecordImport(source: .clipboard, database: session.database, router: router, appLock: appLock)
   do {
     let pasteboard = UIPasteboard.general
     if pasteboard.hasImages { return try await paste.reviewPastedSlip() }
     if pasteboard.hasStrings { return try await paste.logPastedText() }
     showAlert("Nothing to paste", "Copy a bank SMS or a transfer slip image first.")
   } catch {
-    paste.showPasteError(error)
+    paste.showError(error)
   }
 }
 
+/// Opens a transfer slip chosen in the system photo picker for review before logging it.
 @MainActor
-private struct PasteBankRecord {
+func reviewPickedSlip(_ item: PhotosPickerItem, session: AppSession, router: Router, appLock: AppLock) async {
+  let pick = BankRecordImport(source: .photos, database: session.database, router: router, appLock: appLock)
+  do {
+    guard let imageData = try await item.loadTransferable(type: Data.self) else { throw UnreadableImageError() }
+    try await pick.reviewSlip(imageData)
+  } catch {
+    pick.showError(error)
+  }
+}
+
+private enum BankRecordSource {
+  case clipboard, photos
+}
+
+@MainActor
+private struct BankRecordImport {
+  let source: BankRecordSource
   let database: Database
   let router: Router
   let appLock: AppLock
 
-  func showPasteError(_ error: any Error) {
-    if !appLock.isLocked { showAlert("Couldn’t paste", error.localizedDescription) }
+  func showError(_ error: any Error) {
+    if appLock.isLocked { return }
+    switch source {
+    case .clipboard: showAlert("Couldn’t paste", error.localizedDescription)
+    case .photos: showAlert("Couldn’t open the photo", error.localizedDescription)
+    }
   }
 
   // iOS hands over an empty clipboard when you tap Don't Allow on its paste prompt.
@@ -38,12 +60,13 @@ private struct PasteBankRecord {
   func reviewPastedSlip() async throws {
     guard let image = UIPasteboard.general.image else { return }
     guard let jpeg = await fullQualityJpeg(image) else { throw UnreadableImageError() }
+    try await reviewSlip(jpeg)
+  }
 
-    let slip = parseTransferSlip(try await recognizeText(in: jpeg))
+  func reviewSlip(_ imageData: Data) async throws {
+    let slip = parseTransferSlip(try await recognizeText(in: imageData))
     if appLock.isLocked { return }
-    guard let slip else {
-      return showAlert("Not a transfer slip", "Copy a BML or MIB transfer slip, or a bank SMS.")
-    }
+    guard let slip else { return showAlert("Not a transfer slip", notASlipHint) }
     guard slip.isSuccessful else {
       return showAlert("Transfer didn’t go through", "This slip doesn’t show a successful transfer.")
     }
@@ -55,13 +78,20 @@ private struct PasteBankRecord {
           AlertButton(title: "Cancel", style: .cancel),
           AlertButton(title: "Add Anyway") {
             Task {
-              do { try await offerReview(slip) } catch { showPasteError(error) }
+              do { try await offerReview(slip) } catch { showError(error) }
             }
           },
         ]
       )
     }
     try await offerReview(slip)
+  }
+
+  private var notASlipHint: String {
+    switch source {
+    case .clipboard: "Copy a BML or MIB transfer slip, or a bank SMS."
+    case .photos: "Pick a screenshot or saved image of a BML or MIB transfer slip."
+    }
   }
 
   private func offerReview(_ slip: TransferSlip) async throws {

@@ -1,3 +1,4 @@
+import PhotosUI
 import SpentryCore
 import SwiftUI
 
@@ -16,6 +17,8 @@ struct HomeScreen: View {
   @State private var isHouseholdBreakdownOpen = false
   @State private var isSpendingBreakdownOpen: Bool
   @State private var selection = TransactionSelection()
+  @State private var isPickingSlip = false
+  @State private var pickedSlip: PhotosPickerItem?
 
   init(settings: SettingsStore) {
     let request = OverviewRequest(month: monthOf(maldivesToday(nowMs())), source: nil, search: nil)
@@ -57,10 +60,12 @@ struct HomeScreen: View {
             }
           }
         }
+        ToolbarSpacer(.flexible, placement: .bottomBar)
         DefaultToolbarItem(kind: .search, placement: .bottomBar)
       }
       .toolbarVisibility(selection.isActive ? .hidden : .automatic, for: .bottomBar)
       .searchable(text: $search, prompt: "Search transactions")
+      .searchToolbarBehavior(.minimize)
       .environment(\.transactionSelection, selection)
       .safeAreaInset(edge: .bottom) {
         if selection.isActive, let loaded = overview.value {
@@ -79,6 +84,12 @@ struct HomeScreen: View {
       }
       .onChange(of: isMonthSummaryShown) { _, isShown in
         if !isShown { isHouseholdBreakdownOpen = false }
+      }
+      .photosPicker(isPresented: $isPickingSlip, selection: $pickedSlip, matching: .images)
+      .onChange(of: pickedSlip) { _, item in
+        guard let item else { return }
+        pickedSlip = nil
+        Task { await reviewPickedSlip(item, session: session, router: router, appLock: appLock) }
       }
   }
 
@@ -139,6 +150,9 @@ struct HomeScreen: View {
         Task { await pasteBankRecord(session: session, router: router, appLock: appLock) }
       } label: {
         Label { Text("Paste SMS or slip") } icon: { Image(ToolbarIcon.clipboardImport) }
+      }
+      Button { isPickingSlip = true } label: {
+        Label { Text("Slip from Photos") } icon: { Image(ToolbarIcon.galleryImport) }
       }
     } label: {
       Image(ToolbarIcon.add)

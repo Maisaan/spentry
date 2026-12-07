@@ -3,7 +3,7 @@ import SpentryCore
 import Vision
 
 struct UnreadableImageError: LocalizedError {
-  var errorDescription: String? { "The pasted image couldn't be read." }
+  var errorDescription: String? { "The image couldn't be read." }
 }
 
 /// The lines of text Vision finds in an image, placed from the top left for the slip parser.
