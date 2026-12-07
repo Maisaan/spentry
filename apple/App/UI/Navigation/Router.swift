@@ -15,7 +15,7 @@ enum Route: Hashable, Sendable {
 }
 
 enum Sheet: Identifiable, Equatable, Sendable {
-  case add(slip: SlipDraft?)
+  case add(slip: TransferSlip?)
   case transaction(id: Int)
   case chooseCategory(transactionId: Int)
   case addRepayment(lendingId: Int)

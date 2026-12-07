@@ -10,7 +10,7 @@ enum DeepLinkDestination: Equatable, Sendable {
 private let deepLinkSchemes: Set<String> = ["spentry", "com.maisaan.spentry"]
 
 /// The Expo Router paths: `spentry://review`, `spentry://category/food?month=2026-11&source=BML`,
-/// `spentry://transaction/12`, `spentry://add?slip=…`, `spentry://choose-category?transactionId=12`, ….
+/// `spentry://transaction/12`, `spentry://add`, `spentry://choose-category?transactionId=12`, ….
 func deepLinkDestination(_ url: URL) -> DeepLinkDestination? {
   guard let scheme = url.scheme?.lowercased(), deepLinkSchemes.contains(scheme),
     let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
@@ -34,7 +34,7 @@ func deepLinkDestination(_ url: URL) -> DeepLinkDestination? {
   case ["household"]: return .route(.household)
   case let segments where segments.count == 2 && segments[0] == "category":
     return .route(.category(id: segments[1], month: query["month"], source: query["source"]))
-  case ["add"]: return .sheet(.add(slip: decodeSlipParam(query["slip"])))
+  case ["add"]: return .sheet(.add(slip: nil))
   case let segments where segments.count == 2 && segments[0] == "transaction":
     return Int(segments[1]).map { .sheet(.transaction(id: $0)) }
   case ["choose-category"]: return query["transactionId"].flatMap(Int.init).map { .sheet(.chooseCategory(transactionId: $0)) }

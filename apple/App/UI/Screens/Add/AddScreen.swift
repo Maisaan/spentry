@@ -5,7 +5,7 @@ private let alwaysOfferedCurrencies = [homeCurrency, "USD"]
 
 /// Adds cash spending, or a transfer read from a pasted slip once you've checked it.
 struct AddScreen: View {
-  let slip: SlipDraft?
+  let slip: TransferSlip?
 
   @Environment(AppSession.self) private var session
   @Environment(\.dismiss) private var dismiss
@@ -23,7 +23,7 @@ struct AddScreen: View {
     case amount, merchant
   }
 
-  init(slip: SlipDraft?) {
+  init(slip: TransferSlip?) {
     self.slip = slip
     _amountText = State(initialValue: slip.map { amountFixed2($0.amountMinor) } ?? "")
     _currency = State(initialValue: slip?.currency ?? homeCurrency)

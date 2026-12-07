@@ -65,9 +65,8 @@ private struct PasteBankRecord {
   }
 
   private func offerReview(_ slip: TransferSlip) async throws {
-    // The Add sheet gets the slip the way the Expo route param carried it, so it sees exactly what it decoded there.
     let router = router
-    let openReview: @MainActor @Sendable () -> Void = { router.present(.add(slip: decodeSlipParam(encodeSlipParam(slip)))) }
+    let openReview: @MainActor @Sendable () -> Void = { router.present(.add(slip: slip)) }
     let match = TransferToMatch(slip)
     let logged = try await database.run { try findTransferLikeSlip($0, match) }
     if appLock.isLocked { return }
