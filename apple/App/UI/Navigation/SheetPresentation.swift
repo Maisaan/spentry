@@ -52,6 +52,8 @@ extension Sheet {
     case .add(let slip): AddScreen(slip: slip)
     case .transaction(let id): TransactionScreen(id: id)
     case .chooseCategory(let transactionId): ChooseCategoryScreen(transactionId: transactionId)
+    case .chooseCategoryForMany(let transactionIds, let current, let includesCardPurchases):
+      ChooseCategoryForManyScreen(transactionIds: transactionIds, current: current, includesCardPurchases: includesCardPurchases)
     case .addRepayment(let lendingId): AddRepaymentScreen(lendingId: lendingId)
     case .householdCreate: HouseholdCreateScreen()
     case .householdJoin: HouseholdJoinScreen()

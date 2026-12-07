@@ -16,6 +16,7 @@ enum Sheet: Identifiable, Sendable {
   case add(slip: TransferSlip?)
   case transaction(id: Int)
   case chooseCategory(transactionId: Int)
+  case chooseCategoryForMany(transactionIds: [Int], current: CategoryId?, includesCardPurchases: Bool)
   case addRepayment(lendingId: Int)
   case householdCreate
   case householdJoin
@@ -26,6 +27,7 @@ enum Sheet: Identifiable, Sendable {
     case .add: "add"
     case .transaction(let id): "transaction-\(id)"
     case .chooseCategory(let transactionId): "choose-category-\(transactionId)"
+    case .chooseCategoryForMany: "choose-category-for-many"
     case .addRepayment(let lendingId): "add-repayment-\(lendingId)"
     case .householdCreate: "household-create"
     case .householdJoin: "household-join"

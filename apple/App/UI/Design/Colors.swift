@@ -20,6 +20,7 @@ enum Colors {
   static let destructive = Color(uiColor: .systemRed)
   static let tint = Color(uiColor: .link)
   static let accent = Color(uiColor: .systemBlue)
+  static let pickedRow = Color(uiColor: .systemBlue).opacity(0.12)
 
   /// Fixed hex pairs for icon tints.
   enum IconHex {

@@ -15,6 +15,7 @@ struct HomeScreen: View {
   // Held here, outside the lazy list, which can drop the state of a header scrolled far out of view.
   @State private var isHouseholdBreakdownOpen = false
   @State private var isSpendingBreakdownOpen: Bool
+  @State private var selection = TransactionSelection()
 
   init(settings: SettingsStore) {
     let request = OverviewRequest(month: monthOf(maldivesToday(nowMs())), source: nil, search: nil)
@@ -43,21 +44,37 @@ struct HomeScreen: View {
       .backButtonTitle(title)
       .navigationBarTitleDisplayMode(.large)
       .toolbar {
-        ToolbarItemGroup(placement: .topBarLeading) {
-          moreMenu
-          addMenu
-        }
-        ToolbarItemGroup(placement: .topBarTrailing) {
-          if !isSearching {
-            monthButtons(currentMonth: monthOf(today))
+        if selection.isActive {
+          ToolbarItem(placement: .topBarLeading) { endPickingButton }
+          ToolbarItem(placement: .topBarTrailing) { pickAllButton }
+        } else {
+          ToolbarItemGroup(placement: .topBarLeading) {
+            moreMenu
+            addMenu
+          }
+          ToolbarItemGroup(placement: .topBarTrailing) {
+            if !isSearching {
+              monthButtons(currentMonth: monthOf(today))
+            }
           }
         }
         DefaultToolbarItem(kind: .search, placement: .bottomBar)
       }
+      .toolbarVisibility(selection.isActive ? .hidden : .automatic, for: .bottomBar)
       .searchable(text: $search, prompt: "Search transactions")
+      .environment(\.transactionSelection, selection)
+      .safeAreaInset(edge: .bottom) {
+        if selection.isActive, let loaded = overview.value {
+          SelectionBar(picked: loaded.overview.transactions.filter { selection.contains($0.id) }, selection: selection)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+      }
+      .sensoryFeedback(.impact(weight: .medium), trigger: selection.isActive) { _, isActive in isActive }
       .task(id: request) { [request] in
         await overview.observe(session.database) { try loadOverview($0, request) }
       }
+      // Picks belong to the rows they were made on, so another month, source or search starts afresh.
+      .onChange(of: request) { endPicking() }
       .onChange(of: household.inviteArrivals, initial: true) {
         if household.invite != nil { router.present(.householdJoin) }
       }
@@ -83,6 +100,24 @@ struct HomeScreen: View {
         isSpendingBreakdownOpen: $isSpendingBreakdownOpen
       ) { source = $0 }
     }
+  }
+
+  private var endPickingButton: some View {
+    Button(action: endPicking) { Image(systemName: "xmark") }
+      .accessibilityLabel("Done selecting")
+  }
+
+  @ViewBuilder
+  private var pickAllButton: some View {
+    let ids = overview.value?.overview.transactions.map(\.id) ?? []
+    let isAllPicked = !ids.isEmpty && selection.containsAll(ids)
+    Button(isAllPicked ? "Deselect all" : "Select all") {
+      if isAllPicked { selection.deselect(ids) } else { selection.select(ids) }
+    }
+  }
+
+  private func endPicking() {
+    withAnimation(.smooth(duration: 0.3)) { selection.end() }
   }
 
   private var moreMenu: some View {

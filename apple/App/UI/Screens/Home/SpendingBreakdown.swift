@@ -37,7 +37,7 @@ struct SpendingBreakdown: View {
               GroupRows(totals: totals, open: open)
             }
           }
-          .transition(RevealTransition())
+          .transition(BreakdownRevealTransition())
         } else {
           barToggle(totals)
             .transition(.opacity)
@@ -107,12 +107,12 @@ func isSpendingBreakdownSavedOpen(_ settings: SettingsStore) -> Bool {
 }
 
 extension EnvironmentValues {
-  @Entry fileprivate var isBreakdownRevealed = true
+  @Entry var isBreakdownRevealed = true
 }
 
 /// Fades the open breakdown in and tells its rows, which stagger their own entrance off it.
 /// A transition only runs on an animated insertion, so rows already open at launch or scrolled back into view stay still.
-private struct RevealTransition: Transition {
+struct BreakdownRevealTransition: Transition {
   func body(content: Content, phase: TransitionPhase) -> some View {
     content
       .opacity(phase.isIdentity ? 1 : 0)
@@ -121,7 +121,7 @@ private struct RevealTransition: Transition {
 }
 
 /// Each group's share of the bar is its share of the total, with 2-point gaps between them.
-private struct SpendingBar: View {
+struct SpendingBar: View {
   let totals: [GroupTotal]
 
   var body: some View {
@@ -144,7 +144,7 @@ private struct SpendingBar: View {
   }
 }
 
-private struct BreakdownGroup<Content: View>: View {
+struct BreakdownGroup<Content: View>: View {
   @ViewBuilder let content: Content
 
   var body: some View {
@@ -156,7 +156,7 @@ private struct BreakdownGroup<Content: View>: View {
 
 /// The home currency's own spending, then each converted currency with its original amount beside the code;
 /// the right column is all home currency, so it adds up to the month's total.
-private struct CurrencyRow: View {
+struct CurrencyRow: View {
   let total: ConvertedTotal
   let hasDivider: Bool
 
@@ -190,15 +190,15 @@ private struct CurrencyRow: View {
   }
 }
 
-private struct GroupRows: View {
+struct GroupRows: View {
   let totals: [GroupTotal]
-  let open: (SpendingGroupId) -> Void
+  var open: ((SpendingGroupId) -> Void)?
 
   var body: some View {
     let sum = totals.reduce(0) { $0 + $1.amountMinor }
     BreakdownGroup {
       ForEach(Array(totals.enumerated()), id: \.element.group) { index, total in
-        GroupRow(total: total, sumMinor: sum, largestMinor: totals[0].amountMinor, index: index) { open(total.group) }
+        GroupRow(total: total, sumMinor: sum, largestMinor: totals[0].amountMinor, index: index, onPress: open.map { open in { open(total.group) } })
       }
     }
   }
@@ -210,51 +210,59 @@ private struct GroupRow: View {
   let sumMinor: Int
   let largestMinor: Int
   let index: Int
-  let onPress: () -> Void
+  let onPress: (() -> Void)?
 
   @Environment(\.isBreakdownRevealed) private var isRevealed
 
   var body: some View {
     let group = spendingGroupById(total.group)
+    let label = "\(group.label), \(formatRoundedAmount(total.amountMinor)), \(formatShare(total.amountMinor, of: sumMinor))"
+    if let onPress {
+      Button(action: onPress) { content(group) }
+        .buttonStyle(PressHighlightButtonStyle(pressed: Colors.fill))
+        .accessibilityLabel(label)
+    } else {
+      content(group)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+    }
+  }
+
+  private func content(_ group: SpendingGroup) -> some View {
     let color = categoryColor(total.group)
-    let amount = formatRoundedAmount(total.amountMinor)
-    let share = formatShare(total.amountMinor, of: sumMinor)
     let fraction = CGFloat(total.amountMinor) / CGFloat(largestMinor)
-    Button(action: onPress) {
-      HStack(spacing: 10) {
-        IconsaxIcon(name: IconsaxIconName(group.icon), size: 18, color: color)
-        Text(group.label)
-          .appFont(size: 17, lineHeight: 22)
-          .foregroundStyle(Colors.label)
-        Spacer(minLength: 0)
-        Text(amount)
-          .appFont(size: 17, lineHeight: 22)
-          .monospacedDigit()
-          .foregroundStyle(Colors.label)
-        Text(share)
-          .appFont(size: 13)
-          .monospacedDigit()
-          .foregroundStyle(Colors.secondaryLabel)
-          .frame(minWidth: 32, alignment: .trailing)
-      }
-      .opacity(isRevealed ? 1 : 0)
-      .offset(y: isRevealed ? 0 : -3)
-      .animation(revealAnimation(after: 0.08), value: isRevealed)
-      .padding(.horizontal, 14)
-      .padding(.vertical, 11)
-      .background(alignment: .leading) {
-        GeometryReader { geometry in
-          color.opacity(shareFillOpacity)
-            .frame(width: geometry.size.width * (isRevealed ? fraction : 0))
-            .animation(revealAnimation(after: 0.12), value: isRevealed)
-        }
-      }
-      .overlay(alignment: .top) {
-        if index > 0 { Hairline() }
+    return HStack(spacing: 10) {
+      IconsaxIcon(name: IconsaxIconName(group.icon), size: 18, color: color)
+      Text(group.label)
+        .appFont(size: 17, lineHeight: 22)
+        .foregroundStyle(Colors.label)
+      Spacer(minLength: 0)
+      Text(formatRoundedAmount(total.amountMinor))
+        .appFont(size: 17, lineHeight: 22)
+        .monospacedDigit()
+        .foregroundStyle(Colors.label)
+      Text(formatShare(total.amountMinor, of: sumMinor))
+        .appFont(size: 13)
+        .monospacedDigit()
+        .foregroundStyle(Colors.secondaryLabel)
+        .frame(minWidth: 32, alignment: .trailing)
+    }
+    .opacity(isRevealed ? 1 : 0)
+    .offset(y: isRevealed ? 0 : -3)
+    .animation(revealAnimation(after: 0.08), value: isRevealed)
+    .padding(.horizontal, 14)
+    .padding(.vertical, 11)
+    .background(alignment: .leading) {
+      GeometryReader { geometry in
+        color.opacity(shareFillOpacity)
+          .frame(width: geometry.size.width * (isRevealed ? fraction : 0))
+          .animation(revealAnimation(after: 0.12), value: isRevealed)
       }
     }
-    .buttonStyle(PressHighlightButtonStyle(pressed: Colors.fill))
-    .accessibilityLabel("\(group.label), \(amount), \(share)")
+    .overlay(alignment: .top) {
+      if index > 0 { Hairline() }
+    }
+    .contentShape(Rectangle())
   }
 
   private func revealAnimation(after delay: Double) -> Animation {
