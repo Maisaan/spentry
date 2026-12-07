@@ -37,7 +37,7 @@ actor HouseholdSyncEngine: CKSyncEngineDelegate {
   /// Throws when the saved household can't be read, so that's never mistaken for having no household.
   func startIfConfigured() throws {
     guard engine == nil, let saved = try HouseholdSyncStore.config() else { return }
-    start(with: saved)
+    try start(with: saved)
   }
 
   func currentConfig() throws -> HouseholdConfig? {
@@ -72,7 +72,7 @@ actor HouseholdSyncEngine: CKSyncEngineDelegate {
       role: .owner, zoneName: zoneID.zoneName, zoneOwnerName: zoneID.ownerName, myMemberId: myMemberId)
     try HouseholdSyncStore.clearInbox()
     try HouseholdSyncStore.saveConfig(created)
-    start(with: created)
+    try start(with: created)
     return created
   }
 
@@ -96,7 +96,7 @@ actor HouseholdSyncEngine: CKSyncEngineDelegate {
       role: .participant, zoneName: zoneID.zoneName, zoneOwnerName: zoneID.ownerName, myMemberId: myMemberId)
     try HouseholdSyncStore.clearInbox()
     try HouseholdSyncStore.saveConfig(joined)
-    start(with: joined)
+    try start(with: joined)
     emitRoster(from: share)
     return (joined, share[CKShare.SystemFieldKey.title] as? String ?? "Household")
   }
@@ -185,14 +185,15 @@ actor HouseholdSyncEngine: CKSyncEngineDelegate {
 
   // MARK: - Private
 
-  private func start(with config: HouseholdConfig) {
+  /// Throws, leaving the engine unstarted, when the outbox can't be read: starting without it would lose unsent changes.
+  private func start(with config: HouseholdConfig) throws {
+    let unsent = try HouseholdSyncStore.outboxRecords()
     self.config = config
     let database = config.role == .owner ? container.privateCloudDatabase : container.sharedCloudDatabase
     let configuration = CKSyncEngine.Configuration(
       database: database, stateSerialization: HouseholdSyncStore.state(), delegate: self)
     let engine = CKSyncEngine(configuration)
     self.engine = engine
-    let unsent = (try? HouseholdSyncStore.outboxRecords()) ?? []
     engine.state.add(pendingRecordZoneChanges: unsent.map { pendingChange(for: $0, in: config.zoneID) })
   }
 
