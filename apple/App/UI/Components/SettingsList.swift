@@ -62,7 +62,7 @@ struct SettingsRow<Control: View>: View {
   }
 
   let label: String
-  var icon: IconsaxIconName?
+  var icon: SettingsTileIcon?
   var iconColor: TileColor = .gray
   var value: String?
   var isDisabled = false
@@ -72,7 +72,7 @@ struct SettingsRow<Control: View>: View {
 
   init(
     _ label: String,
-    icon: IconsaxIconName? = nil,
+    icon: SettingsTileIcon? = nil,
     iconColor: TileColor = .gray,
     value: String? = nil,
     isDisabled: Bool = false,
@@ -105,9 +105,13 @@ struct SettingsRow<Control: View>: View {
   private var content: some View {
     HStack(spacing: 12) {
       if let icon {
-        IconsaxIcon(name: icon, size: 20, color: iconColor.color)
+        Image(icon)
+          .resizable()
+          .frame(width: 19, height: 19)
+          .foregroundStyle(.white)
+          .accessibilityHidden(true)
           .frame(width: tileSize, height: tileSize)
-          .background(iconColor.color.opacity(0.16))
+          .background(iconColor.color)
           .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
       }
       Text(label)
@@ -136,7 +140,7 @@ struct SettingsRow<Control: View>: View {
 extension SettingsRow where Control == EmptyView {
   init(
     _ label: String,
-    icon: IconsaxIconName? = nil,
+    icon: SettingsTileIcon? = nil,
     iconColor: TileColor = .gray,
     value: String? = nil,
     isDisabled: Bool = false,

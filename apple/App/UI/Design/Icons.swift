@@ -5,7 +5,7 @@ import SwiftUI
 /// spending groups, so they must not change.
 enum IconsaxIconName: String, Sendable {
   case cart, reserve, bag, health, car, receipt, videoPlay, swap, happyEmoji, brush, category
-  case moneySend, moneyReceive, addCircle, sms, clipboardText, dollarCircle, arrowSwapHorizontal, lock, export
+  case moneySend, moneyReceive, addCircle, lock
   case people, eye, percentageCircle
   case arrowRight, arrowDown, arrowUp
 
@@ -21,6 +21,13 @@ enum IconsaxIconName: String, Sendable {
     default: "iconsax-bulk-\(kebabCase(rawValue))"
     }
   }
+}
+
+/// Iconsax Bold, except `arrowSwapHorizontal`, whose Bold form is a filled square, so it uses Outline.
+enum SettingsTileIcon: String, Sendable {
+  case sms, clipboardText, dollarCircle, arrowSwapHorizontal, lock, export
+
+  var assetName: String { "iconsax-tile-\(kebabCase(rawValue))" }
 }
 
 /// Template PNGs for toolbars and menus.
@@ -44,6 +51,10 @@ enum IconsaxSymbol: String, Sendable {
 extension Image {
   /// Tint it with `foregroundStyle`; it scales with `resizable()`.
   init(_ icon: IconsaxIconName) {
+    self = Image(icon.assetName).renderingMode(.template)
+  }
+
+  init(_ icon: SettingsTileIcon) {
     self = Image(icon.assetName).renderingMode(.template)
   }
 
