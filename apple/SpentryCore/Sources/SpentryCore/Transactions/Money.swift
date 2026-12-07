@@ -26,6 +26,14 @@ public func formatAmount(_ amountMinor: Int) -> String {
   (Double(amountMinor) / 100).formatted(amountFormat.precision(.fractionLength(2)))
 }
 
+/// `1234.00`: no grouping, for a field the amount will be typed over.
+public func editableAmountText(_ amountMinor: Int) -> String {
+  let sign = amountMinor < 0 ? "-" : ""
+  let magnitude = amountMinor.magnitude
+  let cents = magnitude % 100
+  return "\(sign)\(magnitude / 100).\(cents < 10 ? "0" : "")\(cents)"
+}
+
 /// To the nearest whole unit, for compact summaries.
 public func formatRoundedAmount(_ amountMinor: Int) -> String {
   let units = (Double(amountMinor) / 100).roundedHalfUp()

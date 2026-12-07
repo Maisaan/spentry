@@ -143,3 +143,15 @@ private func nearestRunOffsetSeconds(_ runs: [CaptureRun], _ purchaseAt: EpochMs
 private func wholeSeconds(_ milliseconds: EpochMs) -> Int {
   Int((Double(milliseconds) / 1000).roundedHalfUp())
 }
+
+/// `45 s`, `12 min`, `3 h`, `2 days`: a wait shown in the capture log.
+public func durationText(seconds: Int) -> String {
+  if seconds < 90 { return "\(seconds) s" }
+  if seconds < 90 * 60 { return "\(wholeUnits(seconds, of: 60)) min" }
+  if seconds < 48 * 3600 { return "\(wholeUnits(seconds, of: 3600)) h" }
+  return "\(wholeUnits(seconds, of: 86_400)) days"
+}
+
+private func wholeUnits(_ seconds: Int, of unitSeconds: Int) -> Int {
+  Int((Double(seconds) / Double(unitSeconds)).roundedHalfUp())
+}

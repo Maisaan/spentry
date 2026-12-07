@@ -25,7 +25,7 @@ struct AddScreen: View {
 
   init(slip: TransferSlip?) {
     self.slip = slip
-    _amountText = State(initialValue: slip.map { amountFixed2($0.amountMinor) } ?? "")
+    _amountText = State(initialValue: slip.map { editableAmountText($0.amountMinor) } ?? "")
     _currency = State(initialValue: slip?.currency ?? homeCurrency)
     _merchant = State(initialValue: slip?.recipient ?? "")
     _occurredAt = State(initialValue: slip.flatMap { parseInstant($0.occurredAt) }.map { date(fromEpochMs: $0) } ?? Date())
@@ -278,12 +278,4 @@ private final class LastCashCategoryQuery {
       Loaded(name: name, category: name.isEmpty ? nil : try lastCashCategoryFor(db, name))
     }
   }
-}
-
-/// `(amountMinor / 100).toFixed(2)`, exact for any whole number of minor units.
-private func amountFixed2(_ amountMinor: Int) -> String {
-  let sign = amountMinor < 0 ? "-" : ""
-  let magnitude = amountMinor.magnitude
-  let cents = magnitude % 100
-  return "\(sign)\(magnitude / 100).\(cents < 10 ? "0" : "")\(cents)"
 }

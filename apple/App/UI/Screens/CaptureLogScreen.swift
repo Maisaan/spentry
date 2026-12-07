@@ -44,22 +44,6 @@ struct CaptureLogScreen: View {
   }
 }
 
-private let runTimeFormat = englishGBFormatter(date: .medium, time: .medium)
-private let logStartFormat = englishGBFormatter(date: .medium, time: .short)
-
-/// `new Intl.DateTimeFormat('en-GB', { dateStyle, timeStyle })`, in the phone's own time zone.
-private func englishGBFormatter(date: DateFormatter.Style, time: DateFormatter.Style) -> DateFormatter {
-  let formatter = DateFormatter()
-  formatter.locale = Locale(identifier: "en_GB")
-  formatter.dateStyle = date
-  formatter.timeStyle = time
-  return formatter
-}
-
-private func formatted(_ formatter: DateFormatter, _ instant: EpochMs) -> String {
-  formatter.string(from: date(fromEpochMs: instant))
-}
-
 private struct CaptureSummary: View {
   let report: CaptureReport
 
@@ -67,7 +51,7 @@ private struct CaptureSummary: View {
     if let loggingSince = report.loggingSince {
       VStack(alignment: .leading, spacing: 16) {
         IntroText(
-          "Every text the Shortcuts automation has handed to Spentry since \(formatted(logStartFormat, loggingSince)). A purchase you pasted in, or logged from its payment password, counts as missed."
+          "Every text the Shortcuts automation has handed to Spentry since \(captureLogStartText(loggingSince)). A purchase you pasted in, or logged from its payment password, counts as missed."
         )
         Totals(totals: report.totals)
         GlassButton("Copy log", fullWidth: true, icon: .documentCopy) {
@@ -181,7 +165,7 @@ private struct MissedRow: View {
     let loggedBy = purchase.loggedBy == .pasted ? "Pasted in" : "Logged from its password"
     LogCard(title: purchase.merchant) {
       Text(fullDateTime(purchase.occurredAt))
-      Text("\(loggedBy) · nearest automation run \(formatDuration(abs(offset))) \(offset < 0 ? "before" : "after")")
+      Text("\(loggedBy) · nearest automation run \(durationText(seconds: abs(offset))) \(offset < 0 ? "before" : "after")")
     }
   }
 }
@@ -191,7 +175,7 @@ private struct RunRow: View {
 
   var body: some View {
     let circumstances = [run.deviceWasLocked ? "Phone locked" : nil, run.wokeApp ? "Woke Spentry" : nil].compactMap { $0 }
-    LogCard(title: formatted(runTimeFormat, run.startedAt)) {
+    LogCard(title: captureRunTimeText(run.startedAt)) {
       Text(run.purchase.map(describeSavedPurchase) ?? "No purchase logged from it")
       if !circumstances.isEmpty {
         Text(circumstances.joined(separator: " · "))
@@ -205,16 +189,5 @@ private struct RunRow: View {
 
 private func describeSavedPurchase(_ purchase: ReportedRun.SavedPurchase) -> String {
   if purchase.secondsAfterPurchase <= 0 { return "\(purchase.merchant) · arrived right away" }
-  return "\(purchase.merchant) · arrived \(formatDuration(purchase.secondsAfterPurchase)) after the purchase"
-}
-
-private func formatDuration(_ seconds: Int) -> String {
-  if seconds < 90 { return "\(seconds) s" }
-  if seconds < 90 * 60 { return "\(wholeUnits(seconds, of: 60)) min" }
-  if seconds < 48 * 3600 { return "\(wholeUnits(seconds, of: 3600)) h" }
-  return "\(wholeUnits(seconds, of: 86_400)) days"
-}
-
-private func wholeUnits(_ seconds: Int, of unitSeconds: Int) -> Int {
-  Int((Double(seconds) / Double(unitSeconds)).roundedHalfUp())
+  return "\(purchase.merchant) · arrived \(durationText(seconds: purchase.secondsAfterPurchase)) after the purchase"
 }

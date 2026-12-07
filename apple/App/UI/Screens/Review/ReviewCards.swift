@@ -21,7 +21,7 @@ struct PossibleTransferCard: View {
 
   var body: some View {
     ReviewCard {
-      ReviewMeta(text: "\(bank.rawValue) one-time password · \(receivedText(sms.passwordIssuedAt ?? sms.receivedAt))")
+      ReviewMeta(text: "\(bank.rawValue) one-time password · \(receivedTimeText(sms.passwordIssuedAt ?? sms.receivedAt))")
       if let purchase = sms.nearbyCardPurchase { NearbyCardPurchaseLink(purchase: purchase) }
       VStack(spacing: 8) {
         ReviewInput(placeholder: "Paid to", text: $recipient)
@@ -54,7 +54,7 @@ private struct NearbyCardPurchaseLink: View {
   @Environment(Router.self) private var router
 
   var body: some View {
-    let description = "\(purchase.merchant) · \(formatMoney(purchase)) at \(purchaseTimeText(purchase.occurredAt))"
+    let description = "\(purchase.merchant) · \(formatMoney(purchase)) at \(clockTimeText(purchase.occurredAt))"
     Button {
       router.present(.transaction(id: purchase.id))
     } label: {
@@ -90,7 +90,7 @@ struct MissedPurchaseCard: View {
   var body: some View {
     let money = formatMoney(CurrencyTotal(currency: password.currency, amountMinor: password.amountMinor))
     ReviewCard {
-      ReviewMeta(text: "Card payment password · \(receivedText(sms.passwordIssuedAt ?? sms.receivedAt))")
+      ReviewMeta(text: "Card payment password · \(receivedTimeText(sms.passwordIssuedAt ?? sms.receivedAt))")
       ReviewBody(text: "\(money) at \(password.merchant)")
       ReviewActions {
         GlassButton("Dismiss", fullWidth: true) { dismissSms(session.database, sms.id) }
@@ -111,7 +111,7 @@ struct UnreadableSmsCard: View {
 
   var body: some View {
     ReviewCard {
-      ReviewMeta(text: receivedText(sms.receivedAt))
+      ReviewMeta(text: receivedTimeText(sms.receivedAt))
       ReviewBody(text: sms.body).textSelection(.enabled)
       ReviewActions {
         GlassButton("Copy", fullWidth: true) { UIPasteboard.general.string = sms.body }
@@ -174,34 +174,4 @@ private struct ReviewActions<Buttons: View>: View {
     HStack(spacing: 8) { buttons }
       .padding(.top, 6)
   }
-}
-
-// The Expo app's Intl en-GB medium date and short time showed "1 Dec 2026 at 19:52", in the device's time zone.
-// These patterns pin that output.
-@MainActor private let receivedFormatter: DateFormatter = {
-  let formatter = DateFormatter()
-  formatter.locale = Locale(identifier: "en_GB")
-  formatter.dateFormat = "d MMM y 'at' HH:mm"
-  return formatter
-}()
-
-@MainActor private let purchaseTimeFormatter: DateFormatter = {
-  let formatter = DateFormatter()
-  formatter.locale = Locale(identifier: "en_GB")
-  formatter.dateFormat = "HH:mm"
-  return formatter
-}()
-
-@MainActor private func receivedText(_ isoInstant: String) -> String {
-  formatInstant(isoInstant, with: receivedFormatter)
-}
-
-@MainActor private func purchaseTimeText(_ isoInstant: String) -> String {
-  formatInstant(isoInstant, with: purchaseTimeFormatter)
-}
-
-@MainActor private func formatInstant(_ isoInstant: String, with formatter: DateFormatter) -> String {
-  guard let instant = parseInstant(isoInstant) else { return "" }
-  formatter.timeZone = .current
-  return formatter.string(from: Date(timeIntervalSince1970: Double(instant) / 1000))
 }
