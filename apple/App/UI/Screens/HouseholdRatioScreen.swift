@@ -65,7 +65,7 @@ private struct RatioForm: View {
       SheetGroup {
         ForEach(members, id: \.memberId) { member in
           SheetField {
-            Text(label(for: member)).sheetLabelStyle()
+            Text(household.memberLabel(member.memberId)).sheetLabelStyle()
             percentField(member)
             Text("%").sheetUnitStyle()
           }
@@ -85,11 +85,6 @@ private struct RatioForm: View {
     } else {
       Text(texts[member.memberId] ?? "").sheetInputStyle()
     }
-  }
-
-  private func label(for member: HouseholdMember) -> String {
-    if member.memberId == household.myMemberId { return "You" }
-    return member.displayName.isEmpty ? "Member" : member.displayName
   }
 
   private var footnote: String {

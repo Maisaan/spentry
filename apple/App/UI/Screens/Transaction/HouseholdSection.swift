@@ -86,13 +86,13 @@ private struct ShareRows: View {
   var body: some View {
     ForEach(memberIds, id: \.self) { memberId in
       DetailField(hasDivider: true, spacing: 10) {
-        HouseholdLabel(text: "\(nameOf(memberId)) · \(formatAmount(split.shares[memberId] ?? 0))")
+        HouseholdLabel(text: "\(household.memberLabel(memberId)) · \(formatAmount(split.shares[memberId] ?? 0))")
         if memberId == entry.memberId {
           ShareValue(text: "Your share")
         } else {
           HStack(spacing: 8) {
             ShareValue(text: "Paid")
-            NativeSwitch(label: "\(nameOf(memberId)) paid", value: split.paid.contains(memberId)) { isOn in
+            NativeSwitch(label: "\(household.memberLabel(memberId)) paid", value: split.paid.contains(memberId)) { isOn in
               let recordName = entry.recordName
               change { try setSharePaid($0, recordName, memberId, isOn) }
             }
@@ -100,12 +100,6 @@ private struct ShareRows: View {
         }
       }
     }
-  }
-
-  private func nameOf(_ memberId: String) -> String {
-    if memberId == household.myMemberId { return "You" }
-    let name = household.members.first { $0.memberId == memberId }?.displayName ?? ""
-    return name.isEmpty ? "Member" : name
   }
 }
 

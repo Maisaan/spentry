@@ -88,6 +88,24 @@ public struct Household: Equatable, Sendable {
   }
 }
 
+extension Household {
+  /// The name a member set for themselves, or `Member` when they haven't.
+  public func memberName(_ memberId: String) -> String {
+    let displayName = members.first { $0.memberId == memberId }?.displayName ?? ""
+    return displayName.isEmpty ? "Member" : displayName
+  }
+
+  /// `You` for this phone's member, otherwise their name.
+  public func memberLabel(_ memberId: String) -> String {
+    memberId == myMemberId ? "You" : memberName(memberId)
+  }
+
+  /// The name this phone's member set, empty when they haven't.
+  public var myDisplayName: String {
+    members.first { $0.memberId == myMemberId }?.displayName ?? ""
+  }
+}
+
 public struct HouseholdEntry: Equatable, Sendable {
   public var recordName: String
   /// Your own transaction behind this entry, when it's yours.

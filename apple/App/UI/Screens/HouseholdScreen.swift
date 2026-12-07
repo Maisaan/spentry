@@ -157,7 +157,7 @@ private struct HouseholdBalances: View {
   private var balanceLines: [String] {
     let splitEntries = entries.map { SplitEntry(memberId: $0.memberId, currency: $0.currency, split: $0.split) }
     return outstandingBalances(splitEntries, me: household.myMemberId).flatMap { balance -> [String] in
-      let name = memberName(balance.memberId, in: household)
+      let name = household.memberName(balance.memberId)
       var lines: [String] = []
       if balance.owedToMeMinor > 0 {
         lines.append("\(name) owes you \(formatMoney(CurrencyTotal(currency: balance.currency, amountMinor: balance.owedToMeMinor)))")
@@ -230,11 +230,6 @@ private struct HouseholdEntryRow: View {
   }
 }
 
-private func memberName(_ memberId: String, in household: Household) -> String {
-  let displayName = household.members.first { $0.memberId == memberId }?.displayName ?? ""
-  return displayName.isEmpty ? "Member" : displayName
-}
-
 private func unpaidShares(_ entry: HouseholdEntry) -> [(memberId: String, share: Int)] {
   guard let split = entry.split else { return [] }
   return split.shares.keys.sorted().compactMap { id in
@@ -249,7 +244,7 @@ private func entryDetail(_ entry: HouseholdEntry, section: EntrySection, househo
   switch section {
   case .notSettled:
     let owing = unpaidShares(entry).map { id, share in
-      let name = id == household.myMemberId ? "you" : memberName(id, in: household)
+      let name = id == household.myMemberId ? "you" : household.memberName(id)
       return "\(name) \(formatAmount(share))"
     }
     return "\(who) paid · owed by \(owing.joined(separator: ", "))"

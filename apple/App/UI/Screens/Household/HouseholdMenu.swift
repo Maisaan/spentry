@@ -9,14 +9,10 @@ struct HouseholdMenu: View {
   @Environment(HouseholdController.self) private var controller
   @Environment(Router.self) private var router
 
-  private var myName: String {
-    household.members.first { $0.memberId == household.myMemberId }?.displayName ?? ""
-  }
-
   var body: some View {
     Menu {
       Button(action: renameMe) {
-        menuLabel("Your Name", subtitle: myName, icon: .profileCircle)
+        menuLabel("Your Name", subtitle: household.myDisplayName, icon: .profileCircle)
       }
       Button {
         router.present(.householdRatio)
@@ -50,7 +46,7 @@ struct HouseholdMenu: View {
   }
 
   private func renameMe() {
-    let myName = myName
+    let myName = household.myDisplayName
     let database = session.database
     showTextPrompt("Your Name", "How others in the household see you.", defaultValue: myName) { name in
       guard name.trimmingCharacters(in: .whitespacesAndNewlines) != myName else { return }
