@@ -33,7 +33,6 @@ enum ToolbarIcon: String, Sendable {
 /// Custom SF Symbols, for buttons and labels next to text.
 enum IconsaxSymbol: String, Sendable {
   case arrowDown = "arrow-down"
-  case check
   case documentCopy = "document-copy"
   case exportSquare = "export-square"
   case scan

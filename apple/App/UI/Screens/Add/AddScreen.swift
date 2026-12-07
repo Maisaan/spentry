@@ -221,15 +221,7 @@ private struct CurrencyMenu: View {
   var body: some View {
     Menu {
       ForEach(offered, id: \.self) { option in
-        Button {
-          currency = option
-        } label: {
-          if option == currency {
-            Label { Text(option) } icon: { Image(IconsaxSymbol.check) }
-          } else {
-            Text(option)
-          }
-        }
+        Button(option) { currency = option }
       }
     } label: {
       HStack(spacing: 4) {
