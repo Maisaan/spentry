@@ -10,7 +10,7 @@ final class AppLock {
 
   /// Called right after every change of what the lock window shows.
   @ObservationIgnored var onModeChange: ((LockScreenMode) -> Void)?
-  private let keyValueStore: KeyValueStore
+  private let settings: SettingsStore
   @ObservationIgnored private var isRequirementUnread: Bool
   @ObservationIgnored private var reportedActivity: AppActivity?
   @ObservationIgnored private var activityObservers: [any NSObjectProtocol] = []
@@ -18,9 +18,9 @@ final class AppLock {
   var mode: LockScreenMode { lockScreenMode(state) }
   var isLocked: Bool { state.isLocked }
 
-  init(keyValueStore: KeyValueStore, activity: AppActivity) {
-    self.keyValueStore = keyValueStore
-    let requirement = Self.readRequirement(keyValueStore)
+  init(settings: SettingsStore, activity: AppActivity) {
+    self.settings = settings
+    let requirement = Self.readRequirement(settings)
     isRequirementUnread = requirement == nil
     // Fail closed: settings that can't be read lock the app until they can.
     state = initialLockState(isRequired: requirement ?? true, activity: activity)
@@ -50,7 +50,7 @@ final class AppLock {
   func startRequiringFaceId() async throws -> DeviceOwnerConfirmation {
     let confirmation = await confirmDeviceOwner("Confirm to lock Spentry")
     if confirmation == .confirmed {
-      try setFaceIdRequired(true, in: keyValueStore)
+      try settings.update { $0.requiresFaceId = true }
       isRequirementUnread = false
       dispatch(.requirementChanged(isRequired: true))
     }
@@ -58,7 +58,7 @@ final class AppLock {
   }
 
   func stopRequiringFaceId() throws {
-    try setFaceIdRequired(false, in: keyValueStore)
+    try settings.update { $0.requiresFaceId = false }
     isRequirementUnread = false
     dispatch(.requirementChanged(isRequired: false))
   }
@@ -90,14 +90,14 @@ final class AppLock {
   }
 
   private func retryUnreadRequirement() {
-    guard isRequirementUnread, let isRequired = Self.readRequirement(keyValueStore) else { return }
+    guard isRequirementUnread, let isRequired = Self.readRequirement(settings) else { return }
     isRequirementUnread = false
     if !isRequired { dispatch(.requirementChanged(isRequired: false)) }
   }
 
-  private static func readRequirement(_ keyValueStore: KeyValueStore) -> Bool? {
+  private static func readRequirement(_ settings: SettingsStore) -> Bool? {
     do {
-      return try isFaceIdRequired(in: keyValueStore)
+      return try settings.load().requiresFaceId
     } catch {
       Logger(subsystem: "com.maisaan.spentry", category: "AppLock")
         .error("Couldn't read the Face ID setting: \(error, privacy: .public)")

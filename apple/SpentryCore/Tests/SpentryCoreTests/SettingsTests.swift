@@ -2,195 +2,229 @@ import Foundation
 import Testing
 @testable import SpentryCore
 
-private func temporaryStorageURL() -> URL {
-  FileManager.default.temporaryDirectory
-    .appendingPathComponent("SpentryCoreTests-\(UUID().uuidString)", isDirectory: true)
-    .appendingPathComponent("SQLite", isDirectory: true)
-    .appendingPathComponent("ExpoSQLiteStorage")
+private struct SettingsFolders {
+  let root = FileManager.default.temporaryDirectory.appending(path: "SettingsTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+  var applicationSupport: URL { root.appending(path: "Application Support", directoryHint: .isDirectory) }
+  var legacyDatabase: URL { root.appending(path: "Documents/SQLite", directoryHint: .isDirectory) }
+  var database: URL { applicationSupport.appending(path: "Database", directoryHint: .isDirectory) }
+  var settingsFile: URL { applicationSupport.appending(path: SettingsStore.fileName, directoryHint: .notDirectory) }
+  var legacyFile: URL { legacyDatabase.appending(path: legacySettingsFileName, directoryHint: .notDirectory) }
+
+  var store: SettingsStore { SettingsStore(fileURL: settingsFile, legacyFolders: [legacyDatabase, database]) }
+
+  func remove() { try? FileManager.default.removeItem(at: root) }
+
+  func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) }
 }
 
-private func removeTemporaryFolder(of fileURL: URL) {
-  try? FileManager.default.removeItem(at: fileURL.deletingLastPathComponent().deletingLastPathComponent())
-}
-
-/// A file as expo-sqlite's SQLiteStorage leaves it: plain sqlite3_open, its baseline table, user_version 1.
-private func makeExpoStorageFile(at fileURL: URL, items: [(String, String)]) throws {
-  try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-  let db = try SQLiteConnection(path: fileURL.path)
-  try db.execute("BEGIN")
-  try db.execute("CREATE TABLE IF NOT EXISTS storage (key TEXT PRIMARY KEY NOT NULL, value TEXT);")
-  try db.execute("PRAGMA user_version = 1")
-  try db.execute("COMMIT")
-  for (key, value) in items {
-    try db.run("INSERT INTO storage (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value;", key, value)
-  }
-  db.close()
-}
-
-private func rawItems(at fileURL: URL) throws -> [String: String?] {
-  let db = try SQLiteConnection(path: fileURL.path)
+/// The earlier build's key-value file: a plain SQLite file with one `storage` table at user_version 1.
+private func makeLegacySettingsFile(at file: URL, items: [(String, String?)]) throws {
+  try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+  let db = try SQLiteConnection(path: file.path(percentEncoded: false))
   defer { db.close() }
-  return Dictionary(uniqueKeysWithValues: try db.rows("SELECT key, value FROM storage").map { ($0.string("key"), $0.optionalString("value")) })
+  try db.execute("CREATE TABLE storage (key TEXT PRIMARY KEY NOT NULL, value TEXT); PRAGMA user_version = 1;")
+  for (key, value) in items {
+    try db.run("INSERT INTO storage (key, value) VALUES (?, ?)", key, value)
+  }
 }
 
-@Suite struct KeyValueStoreTests {
-  @Test func setsUpAFreshFileTheWayExpoDoes() throws {
-    let fileURL = temporaryStorageURL()
-    defer { removeTemporaryFolder(of: fileURL) }
-    let store = KeyValueStore(fileURL: fileURL)
-    #expect(try store.getItem("anything") == nil)
-    store.close()
+@Suite struct SettingsStoreTests {
+  @Test func startsUnsetWhenNothingIsStored() throws {
+    let folders = SettingsFolders()
+    defer { folders.remove() }
+    #expect(try folders.store.load() == Settings())
+    #expect(!folders.exists(folders.settingsFile))
+  }
 
-    let db = try SQLiteConnection(path: fileURL.path)
-    defer { db.close() }
-    #expect(try db.first("PRAGMA user_version")?.int("user_version") == 1)
-    #expect(try db.first("PRAGMA journal_mode")?.string("journal_mode") == "delete")
+  @Test func savesEachChangeOverTheOthers() throws {
+    let folders = SettingsFolders()
+    defer { folders.remove() }
+    try folders.store.update { $0.requiresFaceId = true }
+    try folders.store.update { $0.usdRate = 15.42 }
+    try folders.store.update { $0.convertsUsd = true }
+    try folders.store.update { $0.isSpendingBreakdownOpen = true }
+
     #expect(
-      try db.rows("SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_autoindex%'").map { [$0.string("type"), $0.string("name"), $0.string("sql")] }
-        == [["table", "storage", "CREATE TABLE storage (key TEXT PRIMARY KEY NOT NULL, value TEXT)"]]
+      try folders.store.load() == Settings(requiresFaceId: true, convertsUsd: true, usdRate: 15.42, isSpendingBreakdownOpen: true)
     )
   }
 
-  @Test func readsAndWritesAFileExpoMade() throws {
-    let fileURL = temporaryStorageURL()
-    defer { removeTemporaryFolder(of: fileURL) }
-    try makeExpoStorageFile(at: fileURL, items: [("settings.requireFaceId", "true"), ("home.categoryBreakdownOpen", "false")])
+  @Test func importsTheEarlierBuildsSettingsThenDeletesItsFile() throws {
+    let folders = SettingsFolders()
+    defer { folders.remove() }
+    try makeLegacySettingsFile(
+      at: folders.legacyFile,
+      items: [
+        ("settings.requireFaceId", "true"), ("settings.usdToMvrRate", "15.42"), ("settings.convertsUsd", "true"),
+        ("home.categoryBreakdownOpen", "true"),
+      ]
+    )
 
-    let store = KeyValueStore(fileURL: fileURL)
-    #expect(try store.getItem("settings.requireFaceId") == "true")
-    #expect(try store.getItem("home.categoryBreakdownOpen") == "false")
-    try store.setItem("home.categoryBreakdownOpen", "true")
-    try store.setItem("settings.usdToMvrRate", "15.42")
-    #expect(try store.removeItem("settings.requireFaceId"))
-    #expect(try !store.removeItem("settings.requireFaceId"))
-    store.close()
+    let imported = try folders.store.load()
 
-    #expect(try rawItems(at: fileURL) == ["home.categoryBreakdownOpen": "true", "settings.usdToMvrRate": "15.42"])
+    #expect(imported == Settings(requiresFaceId: true, convertsUsd: true, usdRate: 15.42, isSpendingBreakdownOpen: true))
+    #expect(!folders.exists(folders.legacyFile))
+    #expect(try FileManager.default.contentsOfDirectory(atPath: folders.applicationSupport.path(percentEncoded: false)) == [SettingsStore.fileName])
+    #expect(try SettingsStore(fileURL: folders.settingsFile).load() == imported)
   }
 
-  @Test func readsANullValueAsUnset() throws {
-    let fileURL = temporaryStorageURL()
-    defer { removeTemporaryFolder(of: fileURL) }
-    try makeExpoStorageFile(at: fileURL, items: [])
-    let db = try SQLiteConnection(path: fileURL.path)
-    try db.run("INSERT INTO storage (key, value) VALUES ('empty', NULL)")
-    db.close()
+  @Test func importsFromTheMovedDatabaseFolderToo() throws {
+    let folders = SettingsFolders()
+    defer { folders.remove() }
+    let movedFile = folders.database.appending(path: legacySettingsFileName, directoryHint: .notDirectory)
+    try makeLegacySettingsFile(at: movedFile, items: [("settings.requireFaceId", "true")])
 
-    #expect(try KeyValueStore(fileURL: fileURL).getItem("empty") == nil)
+    #expect(try folders.store.load() == Settings(requiresFaceId: true))
+    #expect(!folders.exists(movedFile))
   }
 
-  @Test func repairsAFileLeftWithoutItsTable() throws {
-    let fileURL = temporaryStorageURL()
-    defer { removeTemporaryFolder(of: fileURL) }
-    try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-    let db = try SQLiteConnection(path: fileURL.path)
+  @Test func readsMissingOrNullOrOtherValuesAsOff() throws {
+    let folders = SettingsFolders()
+    defer { folders.remove() }
+    try makeLegacySettingsFile(
+      at: folders.legacyFile,
+      items: [("settings.requireFaceId", "1"), ("settings.convertsUsd", "TRUE"), ("home.categoryBreakdownOpen", nil)]
+    )
+    #expect(try folders.store.load() == Settings())
+  }
+
+  @Test func anUnsetSwitchFollowsASavedRate() throws {
+    let folders = SettingsFolders()
+    defer { folders.remove() }
+    try makeLegacySettingsFile(at: folders.legacyFile, items: [("settings.usdToMvrRate", "15.42")])
+    #expect(try folders.store.load() == Settings(convertsUsd: true, usdRate: 15.42))
+
+    let unreadableRate = SettingsFolders()
+    defer { unreadableRate.remove() }
+    try makeLegacySettingsFile(at: unreadableRate.legacyFile, items: [("settings.usdToMvrRate", "1e+21")])
+    let settings = try unreadableRate.store.load()
+    #expect(settings == Settings(convertsUsd: true, usdRate: nil))
+    #expect(settings.conversionRates == noConversionRates)
+  }
+
+  @Test func importsAFileThatNeverGotItsTable() throws {
+    let folders = SettingsFolders()
+    defer { folders.remove() }
+    try FileManager.default.createDirectory(at: folders.legacyDatabase, withIntermediateDirectories: true)
+    let db = try SQLiteConnection(path: folders.legacyFile.path(percentEncoded: false))
     try db.execute("PRAGMA user_version = 1")
     db.close()
 
-    let store = KeyValueStore(fileURL: fileURL)
-    try store.setItem("settings.convertsUsd", "true")
-    #expect(try store.getItem("settings.convertsUsd") == "true")
+    #expect(try folders.store.load() == Settings())
+    #expect(!folders.exists(folders.legacyFile))
   }
 
-  @Test func triesToOpenAgainAfterAFailedOpen() throws {
-    let fileURL = temporaryStorageURL()
-    defer { removeTemporaryFolder(of: fileURL) }
-    try FileManager.default.createDirectory(at: fileURL, withIntermediateDirectories: true)
-    let store = KeyValueStore(fileURL: fileURL)
-    #expect(throws: (any Error).self) { try store.getItem("settings.requireFaceId") }
+  @Test func importsOnlyOnceAndDropsALeftoverOldFile() throws {
+    let folders = SettingsFolders()
+    defer { folders.remove() }
+    try makeLegacySettingsFile(at: folders.legacyFile, items: [("settings.requireFaceId", "true")])
+    #expect(try folders.store.load() == Settings(requiresFaceId: true))
+    try folders.store.update { $0.requiresFaceId = false }
 
-    try FileManager.default.removeItem(at: fileURL)
-    #expect(try store.getItem("settings.requireFaceId") == nil)
-  }
-}
+    try makeLegacySettingsFile(at: folders.legacyFile, items: [("settings.requireFaceId", "true")])
 
-@Suite struct ConversionRateSettingsTests {
-  @Test func storesTheRateAsJSWritesTheNumber() throws {
-    let fileURL = temporaryStorageURL()
-    defer { removeTemporaryFolder(of: fileURL) }
-    let store = KeyValueStore(fileURL: fileURL)
-
-    try setUsdRate(15.42, in: store)
-    #expect(try store.getItem("settings.usdToMvrRate") == "15.42")
-    #expect(try getUsdRate(in: store) == 15.42)
-
-    try setUsdRate(15, in: store)
-    #expect(try store.getItem("settings.usdToMvrRate") == "15")
-    #expect(try getUsdRate(in: store) == 15)
-
-    try setUsdRate(nil, in: store)
-    #expect(try store.getItem("settings.usdToMvrRate") == nil)
-    #expect(try getUsdRate(in: store) == nil)
+    #expect(try folders.store.load() == Settings())
+    #expect(!folders.exists(folders.legacyFile))
   }
 
-  @Test func readsNoRateFromTextThatIsNotARate() throws {
-    let fileURL = temporaryStorageURL()
-    defer { removeTemporaryFolder(of: fileURL) }
-    let store = KeyValueStore(fileURL: fileURL)
-    try store.setItem("settings.usdToMvrRate", "1e+21")
-    #expect(try getUsdRate(in: store) == nil)
+  @Test func redoesAnImportThatStoppedBeforeItsFileWasInPlace() throws {
+    let folders = SettingsFolders()
+    defer { folders.remove() }
+    try makeLegacySettingsFile(at: folders.legacyFile, items: [("settings.requireFaceId", "true")])
+    try FileManager.default.createDirectory(at: folders.applicationSupport, withIntermediateDirectories: true)
+    try Data("{\"half".utf8).write(to: folders.applicationSupport.appending(path: ".\(SettingsStore.fileName).importing"))
+
+    #expect(try folders.store.load() == Settings(requiresFaceId: true))
+    #expect(try SettingsStore(fileURL: folders.settingsFile).load() == Settings(requiresFaceId: true))
   }
 
-  @Test func storesTheSwitchAsTrueOrFalse() throws {
-    let fileURL = temporaryStorageURL()
-    defer { removeTemporaryFolder(of: fileURL) }
-    let store = KeyValueStore(fileURL: fileURL)
+  @Test func anUnreadableOldFileIsLeftAloneAndNothingReadsAsUnset() throws {
+    let folders = SettingsFolders()
+    defer { folders.remove() }
+    try FileManager.default.createDirectory(at: folders.legacyFile, withIntermediateDirectories: true)
 
-    try setConvertsUsd(true, in: store)
-    #expect(try store.getItem("settings.convertsUsd") == "true")
-    #expect(try convertsUsd(in: store))
-
-    try setConvertsUsd(false, in: store)
-    #expect(try store.getItem("settings.convertsUsd") == "false")
-    #expect(try !convertsUsd(in: store))
+    #expect(throws: (any Error).self) { try folders.store.load() }
+    #expect(throws: (any Error).self) { try folders.store.update { $0.requiresFaceId = false } }
+    #expect(folders.exists(folders.legacyFile))
+    #expect(!folders.exists(folders.settingsFile))
   }
 
-  @Test func anUnsetSwitchFollowsTheSavedRate() throws {
-    let fileURL = temporaryStorageURL()
-    defer { removeTemporaryFolder(of: fileURL) }
-    let store = KeyValueStore(fileURL: fileURL)
-    #expect(try !convertsUsd(in: store))
-    #expect(try conversionRates(in: store) == noConversionRates)
+  @Test func anUnreadableSettingsFileThrows() throws {
+    let folders = SettingsFolders()
+    defer { folders.remove() }
+    try FileManager.default.createDirectory(at: folders.applicationSupport, withIntermediateDirectories: true)
+    try Data("not json".utf8).write(to: folders.settingsFile)
 
-    try store.setItem("settings.usdToMvrRate", "15.42")
-    #expect(try convertsUsd(in: store))
-    #expect(try conversionRates(in: store) == ["USD": 15.42])
-
-    // Any saved text counts, even one that doesn't read as a rate.
-    #expect(convertsUsd(storedConvertsUsd: nil, storedUsdRate: "abc"))
-    #expect(conversionRates(storedUsdRate: "abc", storedConvertsUsd: nil) == noConversionRates)
+    #expect(throws: (any Error).self) { try folders.store.load() }
   }
 
-  @Test func convertsOnlyWhenSwitchedOnAndTheRateReads() {
-    #expect(conversionRates(storedUsdRate: "15.42", storedConvertsUsd: "true") == ["USD": 15.42])
-    #expect(conversionRates(storedUsdRate: "15.42", storedConvertsUsd: "false") == noConversionRates)
-    #expect(conversionRates(storedUsdRate: nil, storedConvertsUsd: "true") == noConversionRates)
-    #expect(conversionRates(storedUsdRate: "0", storedConvertsUsd: "true") == noConversionRates)
-    #expect(!convertsUsd(storedConvertsUsd: "TRUE", storedUsdRate: "15.42"))
+  @Test func convertsOnlyWhenSwitchedOnWithARate() {
+    #expect(Settings(convertsUsd: true, usdRate: 15.42).conversionRates == ["USD": 15.42])
+    #expect(Settings(convertsUsd: false, usdRate: 15.42).conversionRates == noConversionRates)
+    #expect(Settings(convertsUsd: true, usdRate: nil).conversionRates == noConversionRates)
   }
 }
 
-@Suite struct FaceIdRequirementTests {
-  @Test func isNotRequiredUntilSwitchedOn() throws {
-    let fileURL = temporaryStorageURL()
-    defer { removeTemporaryFolder(of: fileURL) }
-    let store = KeyValueStore(fileURL: fileURL)
-    #expect(try !isFaceIdRequired(in: store))
+@Suite struct LegacyDatabaseFolderTests {
+  @Test func movesTheFolderWithRowsStillInTheWal() throws {
+    let folders = SettingsFolders()
+    defer { folders.remove() }
+    let source = folders.root.appending(path: "source", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+    let live = try SQLiteConnection(path: source.appending(path: databaseFileName).path(percentEncoded: false))
+    try migrateDatabase(live)
+    try live.execute("PRAGMA wal_autocheckpoint = 0")
+    try ingestSms(live, "Your OTP is 123456", 0)
+    // Copied while open, the WAL still holds the row that the main file lacks.
+    try FileManager.default.createDirectory(at: folders.legacyDatabase.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try FileManager.default.copyItem(at: source, to: folders.legacyDatabase)
+    live.close()
+    let wal = folders.legacyDatabase.appending(path: databaseFileName + "-wal").path(percentEncoded: false)
+    #expect(try (FileManager.default.attributesOfItem(atPath: wal)[.size] as? Int ?? 0) > 0)
 
-    try setFaceIdRequired(true, in: store)
-    #expect(try store.getItem("settings.requireFaceId") == "true")
-    #expect(try isFaceIdRequired(in: store))
+    try moveLegacyDatabaseFolder(from: folders.legacyDatabase, to: folders.database)
 
-    try setFaceIdRequired(false, in: store)
-    #expect(try store.getItem("settings.requireFaceId") == nil)
-    #expect(try !isFaceIdRequired(in: store))
+    #expect(!folders.exists(folders.legacyDatabase))
+    let db = try openAppDatabase(in: folders.database)
+    defer { db.close() }
+    #expect(try db.rows("SELECT body FROM sms_messages").map { $0.string("body") } == ["Your OTP is 123456"])
   }
 
-  @Test func countsOnlyTheExactTextTrue() throws {
-    let fileURL = temporaryStorageURL()
-    defer { removeTemporaryFolder(of: fileURL) }
-    let store = KeyValueStore(fileURL: fileURL)
-    try store.setItem("settings.requireFaceId", "1")
-    #expect(try !isFaceIdRequired(in: store))
+  @Test func refusesWhenBothFoldersExistAndTouchesNeither() throws {
+    let folders = SettingsFolders()
+    defer { folders.remove() }
+    for folder in [folders.legacyDatabase, folders.database] {
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      try Data(folder.lastPathComponent.utf8).write(to: folder.appending(path: databaseFileName))
+    }
+    try Data("old".utf8).write(to: folders.legacyDatabase.appending(path: "spentry-before-native.db"))
+
+    #expect(throws: SpentryError.self) { try moveLegacyDatabaseFolder(from: folders.legacyDatabase, to: folders.database) }
+
+    #expect(try Data(contentsOf: folders.legacyDatabase.appending(path: databaseFileName)) == Data("SQLite".utf8))
+    #expect(try Data(contentsOf: folders.database.appending(path: databaseFileName)) == Data("Database".utf8))
+    #expect(folders.exists(folders.legacyDatabase.appending(path: "spentry-before-native.db")))
+  }
+
+  @Test func deletesThePreNativeSnapshotAndDoesNothingOnTheNextRun() throws {
+    let folders = SettingsFolders()
+    defer { folders.remove() }
+    try FileManager.default.createDirectory(at: folders.legacyDatabase, withIntermediateDirectories: true)
+    for name in [databaseFileName, "spentry-v10.db", "spentry-before-native.db", "spentry-before-native.db-journal"] {
+      try Data(name.utf8).write(to: folders.legacyDatabase.appending(path: name))
+    }
+
+    try moveLegacyDatabaseFolder(from: folders.legacyDatabase, to: folders.database)
+    try moveLegacyDatabaseFolder(from: folders.legacyDatabase, to: folders.database)
+
+    #expect(try FileManager.default.contentsOfDirectory(atPath: folders.database.path(percentEncoded: false)).sorted() == ["spentry-v10.db", databaseFileName])
+    #expect(try Data(contentsOf: folders.database.appending(path: databaseFileName)) == Data(databaseFileName.utf8))
+  }
+
+  @Test func leavesAFreshInstallAlone() throws {
+    let folders = SettingsFolders()
+    defer { folders.remove() }
+    try moveLegacyDatabaseFolder(from: folders.legacyDatabase, to: folders.database)
+    #expect(!folders.exists(folders.database))
   }
 }

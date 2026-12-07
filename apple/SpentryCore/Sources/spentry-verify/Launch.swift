@@ -6,26 +6,26 @@ struct LaunchReport {
   let passed: Bool
 }
 
-/// Runs the app's real bootstrap on a copy and reports every row it added, removed or changed.
+/// Lays a copy out in the earlier build's folder, runs the app's real folder move and bootstrap on it, and reports
+/// every row they added, removed or changed.
 func launch(_ input: String, work: WorkFolder) throws -> LaunchReport {
-  let appFolder = try work.folder("app/Documents/SQLite")
-  let copy = try safeCopy(input, to: appFolder, work: work)
-  let before = try fingerprint(copy.path)
+  let legacyFolder = try work.folder("app/Documents/SQLite")
+  let databaseFolder = work.url.appendingPathComponent("app/Library/Application Support/Database", isDirectory: true)
+  let before = try fingerprint(try safeCopy(input, to: legacyFolder, work: work).path)
 
-  let db = try openAppDatabase(in: appFolder)
+  try moveLegacyDatabaseFolder(from: legacyFolder, to: databaseFolder)
+  let db = try openAppDatabase(in: databaseFolder)
   db.close()
 
-  let after = try fingerprint(copy.path)
-  let snapshotPath = appFolder.appendingPathComponent(preNativeSnapshotName).path
-  let snapshot = FileManager.default.fileExists(atPath: snapshotPath) ? try fingerprint(snapshotPath) : nil
+  let after = try fingerprint(databaseFolder.appendingPathComponent(databaseFileName).path)
   let tableDiffs = diffTables(before.tables, after.tables)
-  let files = try FileManager.default.contentsOfDirectory(atPath: appFolder.path).sorted()
+  let files = try FileManager.default.contentsOfDirectory(atPath: databaseFolder.path).sorted()
 
   let schemaUnchanged = before.schemaSha256 == after.schemaSha256
   let versionUnchanged = before.userVersion == after.userVersion
-  let snapshotMatchesInput = snapshot?.contentSha256 == before.contentSha256
+  let legacyFolderMoved = !FileManager.default.fileExists(atPath: legacyFolder.path)
   let migrationSnapshots = files.filter { $0.hasPrefix("spentry-v") }
-  let passed = tableDiffs.isEmpty && schemaUnchanged && versionUnchanged && snapshotMatchesInput && after.isHealthy
+  let passed = tableDiffs.isEmpty && schemaUnchanged && versionUnchanged && legacyFolderMoved && after.isHealthy
     && migrationSnapshots.isEmpty
 
   return LaunchReport(
@@ -43,11 +43,7 @@ func launch(_ input: String, work: WorkFolder) throws -> LaunchReport {
       ]),
       "schemaUnchanged": .bool(schemaUnchanged),
       "userVersionUnchanged": .bool(versionUnchanged),
-      "preNativeSnapshot": .object([
-        "created": .bool(snapshot != nil),
-        "matchesInput": .bool(snapshotMatchesInput),
-        "contentSha256": .optional(snapshot?.contentSha256),
-      ]),
+      "legacyFolderMoved": .bool(legacyFolderMoved),
       "migrationSnapshots": .array(migrationSnapshots.map(JSONValue.string)),
       "filesAfterLaunch": .array(files.map(JSONValue.string)),
       "tableDifferences": .array(tableDiffs),

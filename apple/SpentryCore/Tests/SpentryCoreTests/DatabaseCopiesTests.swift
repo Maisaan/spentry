@@ -2,6 +2,8 @@ import Foundation
 import Testing
 @testable import SpentryCore
 
+private let snapshotName = "spentry-v4.db"
+
 @Suite struct DatabaseCopiesTests {
   private func temporaryDirectory() throws -> URL {
     let directory = FileManager.default.temporaryDirectory.appending(path: "DatabaseCopiesTests-\(UUID().uuidString)", directoryHint: .isDirectory)
@@ -34,7 +36,7 @@ import Testing
     let db = try SQLiteConnection.inMemory()
     db.close()
 
-    #expect(throws: SQLiteError.self) { try snapshotDatabase(db, name: preNativeSnapshotName, in: directory) }
+    #expect(throws: SQLiteError.self) { try snapshotDatabase(db, name: snapshotName, in: directory) }
 
     #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false)) == [])
   }
@@ -42,24 +44,24 @@ import Testing
   @Test func aSnapshotReplacesACopyLeftHalfWrittenByAnEarlierAttempt() throws {
     let directory = try temporaryDirectory()
     defer { try? FileManager.default.removeItem(at: directory) }
-    let leftover = directory.appending(path: inProgressCopyName(preNativeSnapshotName)).path(percentEncoded: false)
+    let leftover = directory.appending(path: inProgressCopyName(snapshotName)).path(percentEncoded: false)
     FileManager.default.createFile(atPath: leftover, contents: Data("half a database".utf8))
     FileManager.default.createFile(atPath: leftover + "-journal", contents: Data("stale journal".utf8))
     let db = try SQLiteConnection.inMemory()
     try migrateDatabase(db)
     try ingestSms(db, "Your OTP is 123456", 0)
 
-    try snapshotDatabase(db, name: preNativeSnapshotName, in: directory)
+    try snapshotDatabase(db, name: snapshotName, in: directory)
 
-    #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false)) == [preNativeSnapshotName])
-    let snapshot = try SQLiteConnection(path: directory.appending(path: preNativeSnapshotName).path(percentEncoded: false))
+    #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false)) == [snapshotName])
+    let snapshot = try SQLiteConnection(path: directory.appending(path: snapshotName).path(percentEncoded: false))
     #expect(try snapshot.rows("SELECT body FROM sms_messages").map { $0.string("body") } == ["Your OTP is 123456"])
   }
 
   @Test func aSnapshotDropsTheSidecarsOfTheCopyItReplaces() throws {
     let directory = try temporaryDirectory()
     defer { try? FileManager.default.removeItem(at: directory) }
-    let olderCopy = directory.appending(path: preNativeSnapshotName).path(percentEncoded: false)
+    let olderCopy = directory.appending(path: snapshotName).path(percentEncoded: false)
     for path in [olderCopy, olderCopy + "-journal", olderCopy + "-wal", olderCopy + "-shm"] {
       FileManager.default.createFile(atPath: path, contents: Data("from an older copy".utf8))
     }
@@ -67,9 +69,9 @@ import Testing
     try migrateDatabase(db)
     try ingestSms(db, "Your OTP is 123456", 0)
 
-    try snapshotDatabase(db, name: preNativeSnapshotName, in: directory)
+    try snapshotDatabase(db, name: snapshotName, in: directory)
 
-    #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false)) == [preNativeSnapshotName])
+    #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false)) == [snapshotName])
     let snapshot = try SQLiteConnection(path: olderCopy)
     #expect(try snapshot.rows("SELECT body FROM sms_messages").map { $0.string("body") } == ["Your OTP is 123456"])
   }

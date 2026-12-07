@@ -2,8 +2,6 @@ import SpentryCore
 import SwiftUI
 import os
 
-// Key predates the currency rows; renaming it would reset everyone's saved open state.
-private let isOpenKey = "home.categoryBreakdownOpen"
 private let iconSize: CGFloat = 32
 private let rowInset: CGFloat = 16
 private let iconGap: CGFloat = 14
@@ -17,7 +15,7 @@ struct SpendingBreakdown: View {
   let month: Month
   let source: Source?
   @Binding var isOpen: Bool
-  let keyValueStore: KeyValueStore
+  let settings: SettingsStore
 
   @Environment(Router.self) private var router
 
@@ -87,7 +85,7 @@ struct SpendingBreakdown: View {
 
   private func toggle() {
     do {
-      try keyValueStore.setItem(isOpenKey, String(!isOpen))
+      try settings.update { $0.isSpendingBreakdownOpen = !isOpen }
     } catch {
       log.error("Couldn't save the breakdown's open state: \(error, privacy: .public)")
     }
@@ -103,9 +101,9 @@ struct SpendingBreakdown: View {
   }
 }
 
-func isSpendingBreakdownSavedOpen(_ keyValueStore: KeyValueStore) -> Bool {
+func isSpendingBreakdownSavedOpen(_ settings: SettingsStore) -> Bool {
   do {
-    return try keyValueStore.getItem(isOpenKey) == "true"
+    return try settings.load().isSpendingBreakdownOpen
   } catch {
     log.error("Couldn't read the breakdown's open state: \(error, privacy: .public)")
     return false

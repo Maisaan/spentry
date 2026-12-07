@@ -16,11 +16,11 @@ struct HomeScreen: View {
   @State private var isHouseholdBreakdownOpen = false
   @State private var isSpendingBreakdownOpen: Bool
 
-  init(keyValueStore: KeyValueStore) {
+  init(settings: SettingsStore) {
     let request = OverviewRequest(month: monthOf(maldivesToday(nowMs())), source: nil, search: nil)
     _month = State(initialValue: request.month)
     _overview = State(initialValue: DatabaseQuery { try loadOverview($0, request) })
-    _isSpendingBreakdownOpen = State(initialValue: isSpendingBreakdownSavedOpen(keyValueStore))
+    _isSpendingBreakdownOpen = State(initialValue: isSpendingBreakdownSavedOpen(settings))
   }
 
   private var isSearching: Bool { !search.jsTrimmed.isEmpty }

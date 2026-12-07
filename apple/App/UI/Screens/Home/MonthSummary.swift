@@ -34,7 +34,7 @@ struct MonthSummary: View {
         month: month,
         source: source,
         isOpen: $isSpendingBreakdownOpen,
-        keyValueStore: services.keyValueStore
+        settings: services.settings
       )
     }
     .padding(.horizontal, 20)

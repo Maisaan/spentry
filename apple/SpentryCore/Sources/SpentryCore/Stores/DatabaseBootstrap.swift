@@ -1,10 +1,7 @@
 import Foundation
 
 public let databaseFileName = "spentry.db"
-/// Written once, before the native app's first write, so the Expo-era data survives anything the port gets wrong.
-public let preNativeSnapshotName = "spentry-before-native.db"
 
-/// Opens the app's database the way the Expo app's `prepareDatabase` did, plus the one-time pre-native snapshot.
 /// Never deletes, moves or recreates the database: a failure is thrown for the caller to show and retry.
 public func openAppDatabase(in directory: URL) throws -> SQLiteConnection {
   var directory = directory
@@ -14,12 +11,6 @@ public func openAppDatabase(in directory: URL) throws -> SQLiteConnection {
 
   let db = try SQLiteConnection(path: directory.appendingPathComponent(databaseFileName).path)
   do {
-    try db.execute("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;")
-    let appliedCount = try db.first("PRAGMA user_version")?.int("user_version") ?? 0
-    let preNativeSnapshot = directory.appendingPathComponent(preNativeSnapshotName)
-    if appliedCount > 0 && !FileManager.default.fileExists(atPath: preNativeSnapshot.path) {
-      try snapshotDatabase(db, name: preNativeSnapshotName, in: directory)
-    }
     try migrateDatabase(db) { appliedCount in
       try snapshotDatabase(db, name: migrationSnapshotName(appliedCount: appliedCount), in: directory)
     }

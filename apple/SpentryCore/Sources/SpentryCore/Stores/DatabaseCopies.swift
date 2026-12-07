@@ -44,7 +44,7 @@ private func copyDatabase(_ db: SQLiteConnection, name: String, in directory: UR
 
 private let sidecarSuffixes = ["-journal", "-wal", "-shm"]
 
-private func removeDatabaseFiles(at url: URL) throws {
+func removeDatabaseFiles(at url: URL) throws {
   try removeFiles([url.path(percentEncoded: false)] + sidecarPaths(of: url))
 }
 

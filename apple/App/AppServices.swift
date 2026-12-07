@@ -4,16 +4,25 @@ import UIKit
 
 /// Where the app keeps its data; tests point these at temporary folders.
 struct AppDirectories: Sendable {
-  /// `Documents/SQLite`, where expo-sqlite kept `spentry.db` and the kv-store file.
   var database: URL
+  /// Where the earlier build kept the database folder; moved to `database` on the first open.
+  var legacyDatabase: URL
   var applicationSupport: URL
   var appGroupContainer: URL?
 
   static var live: AppDirectories {
     AppDirectories(
-      database: URL.documentsDirectory.appending(path: "SQLite", directoryHint: .isDirectory),
+      database: URL.applicationSupportDirectory.appending(path: "Database", directoryHint: .isDirectory),
+      legacyDatabase: URL.documentsDirectory.appending(path: "SQLite", directoryHint: .isDirectory),
       applicationSupport: .applicationSupportDirectory,
       appGroupContainer: FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: TransferReplyStore.appGroup)
+    )
+  }
+
+  var settings: SettingsStore {
+    SettingsStore(
+      fileURL: applicationSupport.appending(path: SettingsStore.fileName, directoryHint: .notDirectory),
+      legacyFolders: [legacyDatabase, database]
     )
   }
 }
@@ -37,7 +46,7 @@ final class AppServices {
   private(set) var startup: Startup = .opening
 
   let directories: AppDirectories
-  let keyValueStore: KeyValueStore
+  let settings: SettingsStore
   let appLock: AppLock
   let notificationResponder: TransferNotificationResponder
   let householdCloud: any HouseholdCloud
@@ -54,8 +63,8 @@ final class AppServices {
   init(directories: AppDirectories, householdCloud: any HouseholdCloud) {
     self.directories = directories
     self.householdCloud = householdCloud
-    keyValueStore = KeyValueStore(fileURL: directories.database.appendingPathComponent("ExpoSQLiteStorage"))
-    appLock = AppLock(keyValueStore: keyValueStore, activity: currentAppActivity())
+    settings = directories.settings
+    appLock = AppLock(settings: settings, activity: currentAppActivity())
     notificationResponder = TransferNotificationResponder(replies: TransferReplyStore(appGroupContainer: directories.appGroupContainer))
   }
 
@@ -84,11 +93,14 @@ final class AppServices {
   func openDatabase() -> Task<Void, Never> {
     if let opening { return opening }
     startup = .opening
-    let directory = directories.database
+    let directories = directories
     // On a background launch for the intent, iOS could suspend the app before the inbox drain that follows.
     let task = startBackgroundTask(named: "Open the database") { [self] in
       do {
-        let database = try await Task.detached { Database(connection: try openAppDatabase(in: directory)) }.value
+        let database = try await Task.detached {
+          try moveLegacyDatabaseFolder(from: directories.legacyDatabase, to: directories.database)
+          return Database(connection: try openAppDatabase(in: directories.database))
+        }.value
         let session = AppSession(database: database, directories: directories, householdCloud: householdCloud)
         startup = .ready(session)
         session.start()

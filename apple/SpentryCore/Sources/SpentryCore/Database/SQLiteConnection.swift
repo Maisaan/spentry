@@ -44,10 +44,11 @@ public final class SQLiteConnection {
 
   public let path: String
 
-  public init(path: String) throws {
+  public init(path: String, readOnly: Bool = false) throws {
     self.path = path
     var handle: OpaquePointer?
-    let status = sqlite3_open_v2(path, &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_NOMUTEX, nil)
+    let access = readOnly ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
+    let status = sqlite3_open_v2(path, &handle, access | SQLITE_OPEN_NOMUTEX, nil)
     guard status == SQLITE_OK, let handle else {
       let message = handle.map { String(cString: sqlite3_errmsg($0)) } ?? "Couldn't open the database."
       sqlite3_close_v2(handle)

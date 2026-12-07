@@ -20,7 +20,7 @@ struct RootView: View {
       StartFailureView(message: message) { services.openDatabase() }
     case .ready(let session):
       NavigationStack(path: $router.path) {
-        HomeScreen(keyValueStore: services.keyValueStore)
+        HomeScreen(settings: services.settings)
           .navigationDestination(for: Route.self) { $0.screen }
       }
       .sheetStack(router)

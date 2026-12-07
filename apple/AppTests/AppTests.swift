@@ -64,20 +64,18 @@ struct LogBankSmsIntentTests {
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct StartupTests {
-  @Test func opensAnExpoEraDatabaseCopyAndSnapshotsItBeforeTheFirstNativeWrite() async throws {
-    let expoData = try makeTemporaryDirectory()
-    let copy = try makeTemporaryDirectory()
-    defer {
-      try? FileManager.default.removeItem(at: expoData)
-      try? FileManager.default.removeItem(at: copy)
-    }
-    let expoDatabase = try openAppDatabase(in: expoData)
-    try ingestSms(expoDatabase, cardPurchaseSms, 1_764_929_700_000)
-    try snapshotDatabase(expoDatabase, name: databaseFileName, in: copy)
-    expoDatabase.close()
-    #expect(!FileManager.default.fileExists(atPath: copy.appendingPathComponent(preNativeSnapshotName).path))
+  @Test func movesTheEarlierBuildsDatabaseFolderIntoPlaceAndOpensIt() async throws {
+    let parent = try makeTemporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: parent) }
+    let legacyFolder = parent.appendingPathComponent("Documents/SQLite")
+    let earlierDatabase = try openAppDatabase(in: legacyFolder)
+    try ingestSms(earlierDatabase, cardPurchaseSms, 1_764_929_700_000)
+    earlierDatabase.close()
+    try Data("snapshot".utf8).write(to: legacyFolder.appendingPathComponent("spentry-before-native.db"))
+    var directories = try temporaryAppDirectories(database: parent.appendingPathComponent("Application Support/Database"))
+    directories.legacyDatabase = legacyFolder
 
-    let services = AppServices(directories: try temporaryAppDirectories(database: copy), householdCloud: OfflineCloud())
+    let services = AppServices(directories: directories, householdCloud: OfflineCloud())
     await services.openDatabase().value
 
     let session = try #require(services.session)
@@ -85,9 +83,23 @@ struct StartupTests {
     #expect(userVersion == migrations.count)
     let bodies = try await session.database.run { try $0.rows("SELECT body FROM sms_messages").map { $0.string("body") } }
     #expect(bodies == [cardPurchaseSms])
-    let snapshot = try SQLiteConnection(path: copy.appendingPathComponent(preNativeSnapshotName).path)
-    defer { snapshot.close() }
-    #expect(try snapshot.first("SELECT COUNT(*) AS count FROM sms_messages")?.int("count") == 1)
+    #expect(!FileManager.default.fileExists(atPath: legacyFolder.path))
+    #expect(!FileManager.default.fileExists(atPath: directories.database.appendingPathComponent("spentry-before-native.db").path))
+  }
+
+  @Test func anUnreadableEarlierSettingsFileKeepsFaceIdRequired() throws {
+    let parent = try makeTemporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: parent) }
+    var directories = try temporaryAppDirectories(database: parent.appendingPathComponent("Database"))
+    directories.legacyDatabase = parent.appendingPathComponent("SQLite")
+    try FileManager.default.createDirectory(
+      at: directories.legacyDatabase.appendingPathComponent("ExpoSQLiteStorage"), withIntermediateDirectories: true
+    )
+
+    let services = AppServices(directories: directories, householdCloud: OfflineCloud())
+
+    #expect(services.appLock.state.isRequired)
+    #expect(services.appLock.isLocked)
   }
 
   @Test func showsTheFailureAndOpensOnRetryWithoutDeletingAnything() async throws {
@@ -342,7 +354,10 @@ private func makeTemporaryDirectory() throws -> URL {
 
 private func temporaryAppDirectories(database: URL) throws -> AppDirectories {
   let other = try makeTemporaryDirectory()
-  return AppDirectories(database: database, applicationSupport: other, appGroupContainer: other)
+  return AppDirectories(
+    database: database, legacyDatabase: other.appendingPathComponent("Documents/SQLite"), applicationSupport: other,
+    appGroupContainer: other
+  )
 }
 
 private func makeMigratedDatabase() throws -> Database {

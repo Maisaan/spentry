@@ -2,53 +2,46 @@ import Observation
 import SpentryCore
 import os
 
-/// The USD switch and rate, kept in the kv-store and observed by every screen that
-/// converts amounts. Reading `rates` in a view body re-renders it when either setting changes.
+/// The USD switch and rate, observed by every screen that converts amounts.
+/// Reading `rates` in a view body re-renders it when either setting changes.
 @Observable
 @MainActor
 final class ConversionSettings {
-  static let shared = ConversionSettings(keyValueStore: AppServices.shared.keyValueStore)
+  static let shared = ConversionSettings(store: AppServices.shared.settings)
 
-  private var storedUsdRate: String?
-  private var storedConvertsUsd: String?
-  private let keyValueStore: KeyValueStore
+  private(set) var convertsUsd: Bool
+  private(set) var usdRate: Double?
+  private let store: SettingsStore
 
-  init(keyValueStore: KeyValueStore) {
-    self.keyValueStore = keyValueStore
-    storedUsdRate = Self.read(usdRateKey, from: keyValueStore)
-    storedConvertsUsd = Self.read(convertsUsdKey, from: keyValueStore)
-  }
-
-  var convertsUsd: Bool {
-    SpentryCore.convertsUsd(storedConvertsUsd: storedConvertsUsd, storedUsdRate: storedUsdRate)
-  }
-
-  var usdRate: Double? {
-    storedUsdRate.flatMap(parseConversionRate)
+  init(store: SettingsStore) {
+    self.store = store
+    let settings = Self.read(store)
+    convertsUsd = settings.convertsUsd
+    usdRate = settings.usdRate
   }
 
   var rates: ConversionRates {
-    conversionRates(storedUsdRate: storedUsdRate, storedConvertsUsd: storedConvertsUsd)
+    Settings(convertsUsd: convertsUsd, usdRate: usdRate).conversionRates
   }
 
   func setUsdRate(_ rate: Double?) throws {
-    try SpentryCore.setUsdRate(rate, in: keyValueStore)
-    storedUsdRate = rate.map(jsNumberString)
+    try store.update { $0.usdRate = rate }
+    usdRate = rate
   }
 
   func setConvertsUsd(_ converts: Bool) throws {
-    try SpentryCore.setConvertsUsd(converts, in: keyValueStore)
-    storedConvertsUsd = String(converts)
+    try store.update { $0.convertsUsd = converts }
+    convertsUsd = converts
   }
 
-  // An unreadable settings file reads as unset: amounts show unconverted rather than the app failing to start.
-  private static func read(_ key: String, from keyValueStore: KeyValueStore) -> String? {
+  // Unreadable settings read as unset: amounts show unconverted rather than the app failing to start.
+  private static func read(_ store: SettingsStore) -> Settings {
     do {
-      return try keyValueStore.getItem(key)
+      return try store.load()
     } catch {
       Logger(subsystem: "com.maisaan.spentry", category: "Settings")
-        .error("Couldn't read \(key, privacy: .public): \(error, privacy: .public)")
-      return nil
+        .error("Couldn't read the conversion settings: \(error, privacy: .public)")
+      return Settings()
     }
   }
 }
